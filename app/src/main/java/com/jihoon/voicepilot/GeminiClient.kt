@@ -33,7 +33,8 @@ object GeminiClient {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 90_000
     private const val MAX_UI_TREE_CHARS = 12_000
-    private const val MAX_OUTPUT_TOKENS = 800
+    // 0.5.2: 800 → 2048. 한국어·일본어가 유니코드 이스케이프로 길어지면 800 토큰에서 JSON 이 쉽게 잘렸습니다.
+    private const val MAX_OUTPUT_TOKENS = 2048
     private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
     private const val MAX_ACTIONS = 5
 
@@ -136,7 +137,7 @@ Scroll direction always means the part of the CONTENT the user wants to see, NOT
 
 Only include actions when the user explicitly wants something done on the phone. Never invent actions. If you cannot tell the answer, say so briefly in "speech" with "actions": []. If the user asks for something phone actions cannot do, explain briefly.
 "lang" is the ISO language code of your answer (for example ko, ja, en).
-"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). "stop" must be true ONLY when the user clearly asks to end hands-free mode or VoicePilot itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
+"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). Keep "heard" short: at most 50 characters (a short excerpt is fine if the user spoke longer). Write Korean, Japanese and any non-Latin text directly as UTF-8 characters (for example "오버나"), NEVER as \uXXXX unicode escapes. Always output one complete, valid JSON object — never cut off the closing brace. "stop" must be true ONLY when the user clearly asks to end hands-free mode or VoicePilot itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -530,14 +531,11 @@ Only include actions when the user explicitly wants something done on the phone.
      * Gemini 의 답변 글자(JSON 이어야 함)를 [Reply] 로 바꿉니다.
      * ```json ... ``` 백틱, 앞뒤 잡음, 빠진 필드에서도 최대한 살아남습니다.
      */
-    fun parseReply(modelText: String): Reply {
+    fun parseReply(modelText: String): Reply = parseReplyInternal(modelText, 0)
+
+    private fun parseReplyInternal(modelText: String, depth: Int): Reply {
         val obj = extractJsonObject(modelText)
-            ?: return Reply(
-                ok = true,
-                lang = "",
-                speech = stripFences(modelText).ifEmpty { modelText.trim() },
-                actionJson = null
-            )
+            ?: return recoverTruncatedReply(modelText, depth)
 
         val lang = obj.optString("lang", "").trim().lowercase(Locale.ROOT)
             .let { it.substringBefore('-').substringBefore('_') }
@@ -549,6 +547,18 @@ Only include actions when the user explicitly wants something done on the phone.
         if (speech.isEmpty()) speech = obj.optString("text", "").trim()
         if (speech.isEmpty()) speech = obj.optString("message", "").trim()
         if (speech == "null") speech = ""
+
+        // 0.5.2: speech 안에 JSON 객체가 통째로 문자열로 들어온 경우(이중 인코딩)는 펼쳐서 다시 읽고,
+        // 그래도 JSON 원문이면 말하지 않도록 비웁니다.
+        if (isJsonLikeSpeech(speech)) {
+            if (depth < 2) {
+                val nested = parseReplyInternal(speech, depth + 1)
+                if (nested.speech.isNotEmpty() || nested.actionsJson.isNotEmpty()) {
+                    return nested
+                }
+            }
+            speech = ""
+        }
 
         val actionsJson = extractActions(obj)
         val actionJson = actionsJson.firstOrNull()
@@ -568,6 +578,163 @@ Only include actions when the user explicitly wants something done on the phone.
             actionsJson = actionsJson,
             continueLoop = continueLoop
         )
+    }
+
+    /**
+     * 0.5.2: 응답이 MAX_OUTPUT_TOKENS 등으로 중간에 잘려 JSONObject 파싱이 실패했을 때의 방어 파싱입니다.
+     * - 정규식으로 speech · heard · lang · stop · continue_loop · actions 를 최대한 복구하고
+     *   \uXXXX 이스케이프도 실제 글자로 풀어 줍니다.
+     * - 절대 잘린 JSON 원문을 speech 로 반환하지 않습니다.
+     * - 복구된 speech 도 없고 actions 도 없으면 조용히 빈 응답(speech="", actions=[])으로 처리합니다.
+     */
+    private fun recoverTruncatedReply(raw: String, depth: Int): Reply {
+        val text = stripFences(raw)
+        if (text.isEmpty()) return Reply(ok = true)
+
+        val looksLikeJson = text.startsWith("{") || text.startsWith("[") ||
+            text.contains("\"speech\"") || text.contains("\"heard\"") || text.contains("\"actions\"")
+
+        // JSON 형태가 전혀 아닌 평범한 문장이면(모델이 형식을 어겼을 때) 그 문장만 읽습니다.
+        if (!looksLikeJson) {
+            return Reply(ok = true, speech = text)
+        }
+
+        val lang = extractJsonStringField(text, "lang")?.trim()?.lowercase(Locale.ROOT)
+            ?.substringBefore('-')?.substringBefore('_').orEmpty()
+
+        var speech = extractJsonStringField(text, "speech")?.trim().orEmpty()
+        if (speech == "null") speech = ""
+        if (speech.isEmpty()) speech = extractJsonStringField(text, "answer")?.trim().orEmpty()
+        if (speech == "null") speech = ""
+        if (speech.isEmpty()) speech = extractJsonStringField(text, "text")?.trim().orEmpty()
+        if (speech.isEmpty()) speech = extractJsonStringField(text, "message")?.trim().orEmpty()
+        if (speech == "null") speech = ""
+
+        // 0.5.2: 복구한 speech 가 다시 JSON 원문이면 화면에 내보내지 않습니다.
+        if (isJsonLikeSpeech(speech)) {
+            if (depth < 2) {
+                val nested = parseReplyInternal(speech, depth + 1)
+                if (nested.speech.isNotEmpty() || nested.actionsJson.isNotEmpty()) return nested
+            }
+            speech = ""
+        }
+
+        var heard = extractJsonStringField(text, "heard")?.trim().orEmpty()
+        if (heard == "null") heard = ""
+        val stop = extractJsonBooleanField(text, "stop") ?: false
+        val continueLoop = extractJsonBooleanField(text, "continue_loop")
+            ?: extractJsonBooleanField(text, "continueLoop")
+            ?: false
+        val actionsJson = recoverActions(text)
+
+        return Reply(
+            ok = true,
+            lang = lang,
+            speech = speech,
+            actionJson = actionsJson.firstOrNull(),
+            heard = heard,
+            stop = stop,
+            actionsJson = actionsJson,
+            continueLoop = continueLoop
+        )
+    }
+
+    /** 0.5.2: 글자 그대로 JSON 객체 원문처럼 보이는지 (화면에 말로 읽어 주면 안 되는 값) */
+    private fun isJsonLikeSpeech(speech: String): Boolean {
+        val t = speech.trim()
+        return t.startsWith("{") && (t.contains("\":") || t.endsWith("}"))
+    }
+
+    /**
+     * 0.5.2: 깨진/잘린 JSON 텍스트에서 "name": "value" 문자열 값을 정규식으로 찾아 꺼냅니다.
+     * JSON 이스케이프(\" \\ \n \t \uXXXX 등)를 실제 글자로 풀어 주며,
+     * 닫는 따옴표가 없을 만큼 중간에 잘렸으면 남은 부분까지를 값으로 봅니다.
+     */
+    private fun extractJsonStringField(text: String, name: String): String? {
+        val match = Regex("\"" + name + "\"\\s*:\\s*\"").find(text) ?: return null
+        val sb = StringBuilder()
+        var i = match.range.last + 1
+        while (i < text.length) {
+            val c = text[i]
+            when {
+                c == '"' -> break
+                c == '\\' && i + 1 < text.length -> {
+                    val next = text[i + 1]
+                    when (next) {
+                        '"' -> { sb.append('"'); i += 2 }
+                        '\\' -> { sb.append('\\'); i += 2 }
+                        '/' -> { sb.append('/'); i += 2 }
+                        'n' -> { sb.append('\n'); i += 2 }
+                        'r' -> { sb.append('\r'); i += 2 }
+                        't' -> { sb.append('\t'); i += 2 }
+                        'b' -> { sb.append('\b'); i += 2 }
+                        'f' -> { sb.append('\u000C'); i += 2 }
+                        'u' -> {
+                            val hex = if (i + 6 <= text.length) text.substring(i + 2, i + 6) else ""
+                            val valid = hex.length == 4 && hex.all {
+                                it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F'
+                            }
+                            if (valid) {
+                                sb.append(hex.toInt(16).toChar())
+                                i += 6
+                            } else {
+                                // 중간에 잘린 \uXXXX 는 해석할 수 없으므로 거기서 멈춥니다.
+                                i = text.length
+                            }
+                        }
+                        else -> { sb.append(next); i += 2 }
+                    }
+                }
+                else -> { sb.append(c); i++ }
+            }
+        }
+        return sb.toString()
+    }
+
+    /** 0.5.2: 잘린 JSON 텍스트에서 "name": true|false 불리언 값을 찾습니다. ("true"/"false" 문자열도 허용) */
+    private fun extractJsonBooleanField(text: String, name: String): Boolean? {
+        val match = Regex("\"" + name + "\"\\s*:\\s*\"?(true|false)\"?").find(text) ?: return null
+        return match.groupValues[1].equals("true", ignoreCase = true)
+    }
+
+    /**
+     * 0.5.2: 잘린 JSON 텍스트에서 "actions":[...] 배열이 닫혀 있으면 그대로 꺼내
+     * 실행 가능한 액션 목록으로 돌려줍니다. 배열이 잘려 닫히지 않았으면 빈 목록을 돌려줍니다.
+     */
+    private fun recoverActions(text: String): List<String> {
+        val match = Regex("\"actions\"\\s*:\\s*\\[").find(text) ?: return emptyList()
+        val start = match.range.last
+        var depth = 0
+        var inString = false
+        var escaped = false
+        var end = -1
+        var i = start
+        while (i < text.length) {
+            val c = text[i]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+            } else {
+                when (c) {
+                    '"' -> inString = true
+                    '[' -> depth++
+                    ']' -> {
+                        depth--
+                        if (depth == 0) {
+                            end = i
+                            break
+                        }
+                    }
+                }
+            }
+            i++
+        }
+        if (end < 0) return emptyList()
+        val array = tryParseArray(text.substring(start, end + 1)) ?: return emptyList()
+        return parseActionsArray(array)
     }
 
     /** 응답 문자열에서 첫 JSON 객체를 안전하게 꺼냅니다. (백틱·앞뒤 글자 제거) */
@@ -638,19 +805,26 @@ Only include actions when the user explicitly wants something done on the phone.
             else -> null
         }
         if (rawArray != null) {
-            for (i in 0 until rawArray.length()) {
-                val item = rawArray.opt(i) ?: continue
-                val candidate = when (item) {
-                    is JSONObject -> item
-                    is String -> parseActionItem(item)
-                    else -> null
-                } ?: continue
-                if (isRealAction(candidate)) out.add(candidate.toString())
-                if (out.size >= MAX_ACTIONS) break
-            }
+            out.addAll(parseActionsArray(rawArray))
         }
         if (out.isEmpty()) {
             extractAction(obj)?.let { out.add(it) }
+        }
+        return out
+    }
+
+    /** 0.5.2: actions 배열(JSONArray)을 실행 가능한 액션 JSON 문자열 목록으로 바꿉니다. (최대 5개) */
+    private fun parseActionsArray(rawArray: JSONArray): List<String> {
+        val out = ArrayList<String>()
+        for (i in 0 until rawArray.length()) {
+            val item = rawArray.opt(i) ?: continue
+            val candidate = when (item) {
+                is JSONObject -> item
+                is String -> parseActionItem(item)
+                else -> null
+            } ?: continue
+            if (isRealAction(candidate)) out.add(candidate.toString())
+            if (out.size >= MAX_ACTIONS) break
         }
         return out
     }

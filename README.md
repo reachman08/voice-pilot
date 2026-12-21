@@ -1,4 +1,4 @@
-# VoicePilot · 5.0.1 (503/429 자동 폴백 · 핸즈프리 안정화 · 작은 목소리 인식률 개선)
+# VoicePilot · 5.0.2 (잘린 JSON 원문 노출 수정)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**입니다.
 5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 VP 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
@@ -14,9 +14,20 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 9 / versionName 0.5.1**
+- 버전: **versionCode 10 / versionName 0.5.2**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0.2 변경 사항 (잘린 JSON 원문 노출 수정)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 최대 출력 토큰 확대 | `GeminiClient.kt` | `MAX_OUTPUT_TOKENS` 800 → 2048. 한국어·일본어가 유니코드 이스케이프로 길어져도 응답 JSON 이 중간에 잘리지 않게 함 |
+| `heard` 길이 제한 · 원문 출력 지시 | `GeminiClient.kt` | `SYSTEM_PROMPT` 에 `heard`(받아쓰기)는 **최대 50자 이내**로 짧게, 한국어·일본어는 유니코드 이스케이프 없이 UTF-8 원문 그대로 적고, 항상 닫는 중괄호까지 완전한 JSON 하나로 답하라고 명시 |
+| 잘린 JSON 방어 파싱 | `GeminiClient.kt` | `parseReply()` 가 `JSONObject` 파싱에 실패해도 절대 JSON 원문을 `speech` 로 반환하지 않음. 정규식으로 `speech`·`heard`·`lang`·`stop`·`continue_loop`·`actions` 를 복구하고(유니코드 이스케이프 해석 포함, 잘린 문자열은 끝까지 읽음) 복구된 `speech` 와 `actions` 가 모두 없으면 조용히 빈 응답(`speech=""`, `actions=[]`)으로 처리. `speech` 안에 JSON 이 통째로 들어온 이중 인코딩도 펼쳐서 방어 |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 10`, `versionName "0.5.2"`. `config.json` `latestVersionCode: 10`, `latestVersionName: "0.5.2"`, 새 `releaseNotes` |
 
 ---
 
@@ -163,7 +174,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 9 / versionName 0.5.1)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 10 / versionName 0.5.2)
 > 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
@@ -282,7 +293,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.1, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.2, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
