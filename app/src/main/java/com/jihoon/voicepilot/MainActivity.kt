@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
@@ -12,14 +13,16 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 
 /**
- * VoicePilot 1단계 메인 화면.
+ * VoicePilot 2단계 메인 화면.
  *
- * 권한 4가지(다른 앱 위에 표시 / 접근성 서비스 / 마이크·알림 / 화면 캡처)의 상태를 보여 주고
- * 설정 화면으로 이동하거나 테스트를 실행하는 버튼을 제공합니다.
+ * 1단계의 권한 4가지(다른 앱 위에 표시 / 접근성 서비스 / 마이크·알림 / 화면 캡처) 카드에 더해,
+ * 2단계 로컬 동작(스크롤 ↓/↑, 박수 스크롤 ON/OFF, 앱 열기, 글자 입력)을 바로 시험해 볼 수 있는
+ * 테스트 카드를 제공합니다.
  * 화면의 모든 글자는 res/values-언어/strings.xml 에서 가져오므로 기기 언어에 맞춰 자동으로 바뀝니다.
  */
 class MainActivity : Activity() {
@@ -30,9 +33,23 @@ class MainActivity : Activity() {
     private lateinit var tvFloatingStatus: TextView
     private lateinit var tvScanResult: TextView
     private lateinit var tvLog: TextView
+    private lateinit var tvAudioStatus: TextView
+
+    private lateinit var btnClapToggle: Button
+    private lateinit var etLaunchApp: EditText
+    private lateinit var etTypeSource: EditText
+    private lateinit var etTypeTarget: EditText
 
     private var lastUiScan: String? = null
+    private var pendingEnableClapAfterGrant = false
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val audioStatusTicker = object : Runnable {
+        override fun run() {
+            refreshAudioStatus()
+            mainHandler.postDelayed(this, AUDIO_STATUS_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +61,12 @@ class MainActivity : Activity() {
         tvFloatingStatus = findViewById(R.id.tvFloatingStatus)
         tvScanResult = findViewById(R.id.tvScanResult)
         tvLog = findViewById(R.id.tvLog)
+        tvAudioStatus = findViewById(R.id.tvAudioStatus)
+
+        btnClapToggle = findViewById(R.id.btnClapToggle)
+        etLaunchApp = findViewById(R.id.etLaunchApp)
+        etTypeSource = findViewById(R.id.etTypeSource)
+        etTypeTarget = findViewById(R.id.etTypeTarget)
 
         findViewById<Button>(R.id.btnOverlaySettings).setOnClickListener {
             openOverlaySettings()
@@ -69,11 +92,38 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnRefresh).setOnClickListener {
             refreshStatus()
         }
+
+        // 2단계 로컬 동작 테스트
+        findViewById<Button>(R.id.btnScrollTestDelayed).setOnClickListener {
+            scrollDelayed()
+        }
+        findViewById<Button>(R.id.btnScrollTestNow).setOnClickListener {
+            scrollNow(down = true)
+        }
+        findViewById<Button>(R.id.btnScrollUpTest).setOnClickListener {
+            scrollNow(down = false)
+        }
+        btnClapToggle.setOnClickListener {
+            onClapToggleClicked()
+        }
+        findViewById<Button>(R.id.btnLaunchApp).setOnClickListener {
+            launchAppFromInput()
+        }
+        findViewById<Button>(R.id.btnTypeTest).setOnClickListener {
+            runTypeTest()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        mainHandler.removeCallbacks(audioStatusTicker)
+        mainHandler.post(audioStatusTicker)
+    }
+
+    override fun onPause() {
+        mainHandler.removeCallbacks(audioStatusTicker)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -107,10 +157,32 @@ class MainActivity : Activity() {
         tvFloatingStatus.text = getString(if (floatingOk) R.string.status_floating_on else R.string.status_floating_off)
         tvFloatingStatus.setTextColor(getColor(if (floatingOk) R.color.ok else R.color.text_secondary))
 
+        // 2단계: 마이크 감지 상태 · 박수 토글 버튼
+        refreshAudioStatus()
+
         // UI 트리 테스트 결과 · 로그
         tvScanResult.text = lastUiScan ?: getString(R.string.placeholder_no_scan)
         val logText = VoicePilotLog.snapshot()
         tvLog.text = logText.ifEmpty { getString(R.string.placeholder_no_log) }
+    }
+
+    private fun refreshAudioStatus() {
+        val micOk = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val clapOn = AudioTriggerEngine.isClapScrollEnabled(this)
+        btnClapToggle.text = getString(if (clapOn) R.string.btn_clap_toggle_on else R.string.btn_clap_toggle_off)
+        btnClapToggle.backgroundTintList =
+            ColorStateList.valueOf(getColor(if (clapOn) R.color.ok else R.color.primary))
+
+        val listening = AudioTriggerEngine.engineRunning
+        val level = AudioTriggerEngine.soundLevelPercent
+        val active = AudioTriggerEngine.soundActive
+        tvAudioStatus.text = when {
+            !micOk -> getString(R.string.audio_status_no_permission)
+            listening && active -> getString(R.string.audio_status_sound_fmt, level)
+            listening -> getString(R.string.audio_status_listening_fmt, level)
+            else -> getString(R.string.audio_status_idle)
+        }
+        tvAudioStatus.setTextColor(getColor(if (listening) R.color.ok else R.color.text_secondary))
     }
 
     private fun textOnOff(on: Boolean): String =
@@ -180,6 +252,14 @@ class MainActivity : Activity() {
             val micText = getString(if (micOk) R.string.log_permission_allowed else R.string.log_permission_denied)
             val notifText = getString(if (notifOk) R.string.log_permission_allowed else R.string.log_permission_denied)
             VoicePilotLog.add(getString(R.string.log_permission_result, micText, notifText))
+            if (pendingEnableClapAfterGrant) {
+                pendingEnableClapAfterGrant = false
+                if (micOk) {
+                    enableClapScroll()
+                } else {
+                    Toast.makeText(this, R.string.toast_mic_required_for_clap, Toast.LENGTH_LONG).show()
+                }
+            }
             refreshStatus()
         }
     }
@@ -194,7 +274,7 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
-    @Deprecated("1단계는 외부 라이브러리 없이 기본 startActivityForResult 를 사용합니다.")
+    @Deprecated("외부 라이브러리(AndroidX) 없이 기본 startActivityForResult 를 사용합니다.")
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -247,8 +327,122 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
+    // ---------------------------------------------------------------- 2단계 로컬 테스트
+
+    /** 3초 뒤에 현재 화면을 아래로 스크롤합니다. 그사이 다른 앱으로 이동해 볼 수 있습니다. */
+    private fun scrollDelayed() {
+        Toast.makeText(this, R.string.toast_scroll_test_scheduled, Toast.LENGTH_LONG).show()
+        VoicePilotLog.add(getString(R.string.log_scroll_test_scheduled))
+        val appContext = applicationContext
+        mainHandler.postDelayed({
+            val ok = ActionExecutor(appContext).scrollDown()
+            Toast.makeText(
+                appContext,
+                if (ok) R.string.toast_scroll_test_done else R.string.toast_action_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }, SCROLL_TEST_DELAY_MS)
+    }
+
+    /** 지금 화면을 즉시 스크롤합니다. down=true 면 아래로, false 면 위로. */
+    private fun scrollNow(down: Boolean) {
+        val ok = if (down) ActionExecutor(this).scrollDown() else ActionExecutor(this).scrollUp()
+        val messageRes = when {
+            !ok -> R.string.toast_action_failed
+            down -> R.string.toast_scroll_test_done
+            else -> R.string.toast_scroll_up_done
+        }
+        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun onClapToggleClicked() {
+        val newValue = !AudioTriggerEngine.isClapScrollEnabled(this)
+        if (!newValue) {
+            AudioTriggerEngine.setClapScrollEnabled(this, false)
+            if (FloatingOverlayService.isRunning) {
+                val intent = Intent(this, FloatingOverlayService::class.java)
+                    .setAction(FloatingOverlayService.ACTION_SET_CLAP)
+                    .putExtra(FloatingOverlayService.EXTRA_CLAP_ENABLED, false)
+                startService(intent)
+            } else {
+                VoicePilotLog.add(getString(R.string.log_clap_scroll_off))
+            }
+            refreshStatus()
+            return
+        }
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingEnableClapAfterGrant = true
+            Toast.makeText(this, R.string.toast_mic_required_for_clap, Toast.LENGTH_LONG).show()
+            requestMicAndNotification()
+            return
+        }
+        enableClapScroll()
+    }
+
+    private fun enableClapScroll() {
+        if (FloatingOverlayService.isRunning) {
+            AudioTriggerEngine.setClapScrollEnabled(this, true)
+            val intent = Intent(this, FloatingOverlayService::class.java)
+                .setAction(FloatingOverlayService.ACTION_SET_CLAP)
+                .putExtra(FloatingOverlayService.EXTRA_CLAP_ENABLED, true)
+            startService(intent)
+        } else if (Settings.canDrawOverlays(this)) {
+            AudioTriggerEngine.setClapScrollEnabled(this, true)
+            val intent = Intent(this, FloatingOverlayService::class.java)
+                .putExtra(FloatingOverlayService.EXTRA_CLAP_ENABLED, true)
+            startForegroundService(intent)
+            VoicePilotLog.add(getString(R.string.log_clap_scroll_on))
+            VoicePilotLog.add(getString(R.string.log_floating_start_requested))
+            Toast.makeText(this, R.string.toast_clap_started_floating, Toast.LENGTH_LONG).show()
+        } else {
+            AudioTriggerEngine.setClapScrollEnabled(this, false)
+            VoicePilotLog.add(getString(R.string.log_floating_start_failed_no_overlay))
+            Toast.makeText(this, R.string.toast_overlay_first, Toast.LENGTH_LONG).show()
+        }
+        refreshStatus()
+        mainHandler.postDelayed({ refreshStatus() }, 800L)
+    }
+
+    private fun launchAppFromInput() {
+        val query = etLaunchApp.text.toString().trim()
+        if (query.isEmpty()) {
+            Toast.makeText(this, R.string.toast_launch_query_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val result = ActionExecutor(this).launchAppByNameOrPackage(query)
+        if (result.success) {
+            Toast.makeText(
+                this,
+                getString(R.string.toast_launch_ok_fmt, result.label ?: result.packageName ?: query),
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            Toast.makeText(this, getString(R.string.toast_launch_failed_fmt, query), Toast.LENGTH_LONG).show()
+        }
+        refreshStatus()
+    }
+
+    private fun runTypeTest() {
+        val text = etTypeSource.text.toString()
+        if (text.isEmpty()) {
+            Toast.makeText(this, R.string.toast_type_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val ok = ActionExecutor(this).typeText(text)
+        Toast.makeText(
+            this,
+            if (ok) R.string.toast_type_ok else R.string.toast_type_failed,
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshStatus()
+    }
+
     companion object {
         private const val REQUEST_CODE_CAPTURE = 2001
         private const val REQUEST_CODE_PERMISSIONS = 2002
+        private const val SCROLL_TEST_DELAY_MS = 3000L
+        private const val AUDIO_STATUS_INTERVAL_MS = 300L
     }
 }

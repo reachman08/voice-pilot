@@ -11,4 +11,10 @@
     <color name="text_secondary">#5F6368</color>
     <color name="log_background">#111827</color>
     <color name="log_text">#C8F7D4</color>
+
+    <!-- 플로팅 버블 상태 점 색 -->
+    <color name="dot_idle">#90A4AE</color>
+    <color name="dot_listening">#29B6F6</color>
+    <color name="dot_sound">#43A047</color>
+    <color name="dot_clap">#FB8C00</color>
 </resources>

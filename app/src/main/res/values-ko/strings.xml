@@ -3,11 +3,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot 화면 읽기·터치</string>
-    <string name="accessibility_service_description">VoicePilot이 현재 화면의 버튼·글자를 읽고, 대신 터치·스와이프할 수 있게 합니다. (1단계: 화면 읽기 테스트)</string>
+    <string name="accessibility_service_description">VoicePilot이 현재 화면의 버튼·글자를 읽고, 대신 터치·스와이프·스크롤·입력·앱 열기를 할 수 있게 합니다. (2단계: 화면 읽기와 로컬 동작)</string>
 
     <!-- 메인 화면 -->
-    <string name="main_title">VoicePilot · 1단계</string>
-    <string name="main_subtitle">말로 폰을 조작하는 비서 앱의 뼈대입니다. 아래 4가지를 차례대로 켜 보세요.</string>
+    <string name="main_title">VoicePilot · 2단계</string>
+    <string name="main_subtitle">말로 폰을 조작하는 비서 앱입니다. 아래 4가지 권한을 차례대로 켜고, 2단계 로컬 테스트를 해 보세요.</string>
 
     <string name="section1_title">1. 다른 앱 위에 표시 (플로팅 버튼)</string>
     <string name="btn_open_overlay_settings">다른 앱 위에 표시 설정 열기</string>
@@ -23,13 +23,30 @@
     <string name="section4_hint">누르면 화면 공유 동의 창이 뜹니다. 지금 시작을 누르면 화면을 1장 캡처해 크기만 확인하고 바로 끝납니다.</string>
     <string name="btn_capture_test">화면 캡처 1회 테스트</string>
 
-    <string name="section5_title">플로팅 컨트롤러 (화면 위 작은 버튼)</string>
+    <string name="section5_title">플로팅 컨트롤러 (다른 앱 위의 작은 VP 버블)</string>
     <string name="btn_floating_start">플로팅 컨트롤러 시작</string>
     <string name="btn_floating_stop">플로팅 컨트롤러 중지</string>
 
     <string name="section6_title">접근성 UI 트리 읽기 테스트</string>
     <string name="btn_ui_scan_test">지금 화면 UI 읽기</string>
-    <string name="section6_hint">팁: 다른 앱을 연 상태에서 플로팅 창의 UI 스캔 버튼을 누르면 그 앱 화면을 읽습니다. 결과는 아래 로그에도 남습니다.</string>
+    <string name="section6_hint">팁: 다른 앱을 연 상태에서 VP 버블을 눌러 패널을 펼치고 UI 스캔 버튼을 누르면 그 앱 화면을 읽습니다. 결과는 아래 로그에도 남습니다.</string>
+
+    <!-- 2단계 로컬 동작 테스트 -->
+    <string name="step2_section_title">2단계 로컬 동작 테스트 (박수·스크롤·앱 열기·입력)</string>
+    <string name="step2_section_hint">접근성 서비스가 켜져 있어야 동작합니다. 3초 후 버튼을 누르고 다른 앱으로 빠르게 이동하면 그 화면이 스크롤되는지 볼 수 있습니다.</string>
+    <string name="btn_scroll_test_delayed">3초 후 스크롤 ↓</string>
+    <string name="btn_scroll_test_now">지금 스크롤 ↓</string>
+    <string name="btn_scroll_up_test">지금 스크롤 ↑</string>
+    <string name="btn_clap_toggle_on">박수 스크롤: 켜짐 ✅ (누르면 끄기)</string>
+    <string name="btn_clap_toggle_off">박수 스크롤: 꺼짐 (누르면 켜기)</string>
+    <string name="label_launch_app">앱 열기 테스트 (앱 이름 또는 패키지명)</string>
+    <string name="hint_launch_app">예: YouTube, 유튜브, 설정, 設定, com.android.settings</string>
+    <string name="btn_launch_app">앱 열기</string>
+    <string name="label_type_test">입력 테스트 (결과 칸을 먼저 눌러 커서를 두세요)</string>
+    <string name="hint_type_source">입력할 글자</string>
+    <string name="hint_type_target">여기를 눌러 커서를 둔 뒤 입력 테스트를 누르세요</string>
+    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="btn_type_test">입력 테스트</string>
 
     <string name="section7_title">실행 로그</string>
     <string name="btn_refresh">새로고침</string>
@@ -43,20 +60,40 @@
     <string name="status_permissions_fmt">마이크: %1$s   알림: %2$s</string>
     <string name="permission_granted">허용 ✅</string>
     <string name="permission_denied">안 됨 ❌</string>
-    <string name="status_floating_on">상태: 실행 중 ✅ (창을 끌어서 옮기고, UI 스캔 버튼을 누르세요)</string>
+    <string name="status_floating_on">상태: 실행 중 ✅ (VP 버블을 누르면 펼쳐지고, 끌면 이동합니다)</string>
     <string name="status_floating_off">상태: 중지됨</string>
     <string name="status_floating_starting">상태: 시작 중…</string>
+    <string name="placeholder_audio_idle">마이크 감지: 꺼짐</string>
+    <string name="audio_status_idle">마이크 감지: 꺼짐 (플로팅 컨트롤러를 시작하거나 박수 스크롤을 켜면 시작됩니다)</string>
+    <string name="audio_status_no_permission">마이크 감지: 권한 없음 ❌</string>
+    <string name="audio_status_listening_fmt">마이크 감지: 켜짐 ✅ — 소리 대기 중 (레벨 %1$d%%)</string>
+    <string name="audio_status_sound_fmt">마이크 감지: 소리 감지 중 🟢 (레벨 %1$d%%)</string>
 
-    <!-- 플로팅 창 -->
+    <!-- 플로팅 버블·패널 -->
+    <string name="overlay_bubble_label">VP</string>
+    <string name="overlay_bubble_desc">VoicePilot 미니 버블. 눌러서 펼치고, 끌어서 옮기세요.</string>
     <string name="overlay_drag_handle">⠿ VoicePilot  (끌어서 이동)</string>
     <string name="overlay_ready">대기 중</string>
     <string name="overlay_scanning">화면 읽는 중…</string>
     <string name="btn_scan_short">UI 스캔</string>
     <string name="btn_stop_short">정지</string>
+    <string name="btn_collapse_short">접기 —</string>
+    <string name="btn_scroll_down_short">스크롤 ↓</string>
+    <string name="btn_scroll_up_short">스크롤 ↑</string>
+    <string name="overlay_clap_on">박수 스크롤: 켜짐 ✅</string>
+    <string name="overlay_clap_off">박수 스크롤: 꺼짐</string>
+    <string name="overlay_status_listening">마이크로 소리를 감지 중 · 손뼉을 한 번 치세요</string>
+    <string name="overlay_status_no_mic">마이크를 쓸 수 없습니다 (앱에서 마이크 권한을 허용하세요)</string>
+    <string name="overlay_scroll_down_done">아래로 스크롤 ↓ 완료</string>
+    <string name="overlay_scroll_up_done">위로 스크롤 ↑ 완료</string>
+    <string name="overlay_action_failed">실행 실패 (접근성 서비스를 켜 주세요)</string>
+    <string name="overlay_clap_scrolled">박수 감지 → 아래로 스크롤 ↓</string>
+    <string name="overlay_clap_scroll_failed">박수 감지 (스크롤 실패: 접근성 서비스 확인)</string>
     <string name="overlay_channel_name">VoicePilot 플로팅 컨트롤러</string>
-    <string name="overlay_channel_desc">플로팅 버튼 상태 표시</string>
+    <string name="overlay_channel_desc">플로팅 버블과 마이크 감지 상태 표시</string>
     <string name="overlay_notification_title">VoicePilot 플로팅 컨트롤러</string>
     <string name="overlay_notification_text">플로팅 버튼이 화면에 떠 있습니다.</string>
+    <string name="overlay_notification_text_mic">플로팅 버튼과 마이크 소리 감지가 켜져 있습니다. 녹음은 저장하지 않습니다.</string>
 
     <!-- 화면 캡처 서비스 -->
     <string name="capture_channel_name">VoicePilot 화면 캡처</string>
@@ -71,6 +108,18 @@
     <string name="toast_overlay_first">먼저 다른 앱 위에 표시 권한을 켜 주세요.</string>
     <string name="toast_floating_already_running">이미 플로팅 컨트롤러가 떠 있습니다.</string>
     <string name="toast_ui_scan_none">UI 트리 결과 없음</string>
+    <string name="toast_mic_required_for_clap">박수 스크롤을 쓰려면 마이크 권한을 허용해 주세요.</string>
+    <string name="toast_clap_started_floating">박수 스크롤을 켰습니다. 플로팅 버튼이 떴습니다. 다른 앱에서 손뼉을 한 번 쳐 보세요.</string>
+    <string name="toast_action_failed">동작을 실행하지 못했습니다. 접근성 서비스가 켜져 있는지 확인하세요.</string>
+    <string name="toast_scroll_test_scheduled">3초 뒤에 아래로 스크롤합니다. 다른 앱으로 이동해 보세요.</string>
+    <string name="toast_scroll_test_done">아래로 스크롤 ↓ 실행</string>
+    <string name="toast_scroll_up_done">위로 스크롤 ↑ 실행</string>
+    <string name="toast_launch_query_empty">열 앱 이름을 입력해 주세요.</string>
+    <string name="toast_launch_ok_fmt">%1$s 앱을 열었습니다.</string>
+    <string name="toast_launch_failed_fmt">%1$s 앱을 찾지 못했습니다.</string>
+    <string name="toast_type_empty">입력할 글자가 비어 있습니다.</string>
+    <string name="toast_type_ok">입력 전송 완료</string>
+    <string name="toast_type_failed">입력하지 못했습니다. 글자 입력 칸을 먼저 눌러 주세요.</string>
 
     <!-- 로그 -->
     <string name="log_accessibility_connected">접근성 서비스 연결됨</string>
@@ -103,4 +152,32 @@
     <string name="log_click_at">(%1$.1f, %2$.1f) 터치 전송: %3$s</string>
     <string name="log_swipe">스와이프 (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) 전송: %5$s</string>
     <string name="log_global_action">전역 동작 %1$d 전송: %2$s</string>
+    <string name="log_scroll_down">아래로 스크롤 ↓ 실행</string>
+    <string name="log_scroll_up">위로 스크롤 ↑ 실행</string>
+    <string name="log_scroll_test_scheduled">3초 후 스크롤 ↓ 예약</string>
+    <string name="log_no_accessibility_action">접근성 서비스가 꺼져 있어 동작을 실행할 수 없습니다. 설정 &gt; 접근성에서 켜 주세요.</string>
+    <string name="log_type_set_text_ok">입력 완료(ACTION_SET_TEXT): %1$s</string>
+    <string name="log_type_paste_ok">입력 완료(클립보드 붙여넣기): %1$s</string>
+    <string name="log_type_paste_failed">입력 실패: 붙여넣기를 지원하지 않는 칸입니다.</string>
+    <string name="log_type_no_field">입력할 수 있는 글자 칸을 찾지 못했습니다. 글자 칸을 먼저 눌러 주세요.</string>
+    <string name="log_launch_empty">앱 이름이 비어 있습니다.</string>
+    <string name="log_launch_ok">앱 열기 성공: %1$s (%2$s)</string>
+    <string name="log_launch_not_found">앱을 찾지 못했습니다: %1$s</string>
+    <string name="log_launch_failed">앱 열기 실패: %1$s (%2$s)</string>
+    <string name="log_action_result">[액션] %1$s → %2$s</string>
+    <string name="log_action_unknown">알 수 없는 액션: %1$s</string>
+    <string name="log_action_invalid">액션 JSON을 해석할 수 없습니다: %1$s (%2$s)</string>
+    <string name="log_action_missing_param">액션에 필요한 값이 없습니다: %1$s</string>
+    <string name="log_clap_scroll_on">박수 스크롤 ON</string>
+    <string name="log_clap_scroll_off">박수 스크롤 OFF</string>
+    <string name="log_clap_detected">박수 감지 → 아래로 스크롤 ↓</string>
+    <string name="log_audio_started_fmt">마이크 소리 감지 시작 (박수 스크롤: %1$s)</string>
+    <string name="log_audio_stopped">마이크 소리 감지 중지</string>
+    <string name="log_audio_no_permission">마이크 권한이 없어 소리 감지를 시작할 수 없습니다.</string>
+    <string name="log_audio_init_failed">마이크(AudioRecord)를 준비하지 못했습니다.</string>
+    <string name="log_audio_start_failed">마이크 녹음을 시작하지 못했습니다.</string>
+    <string name="log_audio_read_failed">마이크 입력을 읽지 못해 소리 감지를 멈췄습니다.</string>
+    <string name="log_audio_read_failed_detail">마이크 입력 오류: %1$s</string>
+    <string name="common_on">켜짐</string>
+    <string name="common_off">꺼짐</string>
 </resources>

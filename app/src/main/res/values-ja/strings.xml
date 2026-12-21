@@ -3,11 +3,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot 画面読み取り・タップ</string>
-    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプできるようにします。（ステップ1：画面読み取りテスト）</string>
+    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ2：画面読み取りとローカル操作）</string>
 
     <!-- メイン画面 -->
-    <string name="main_title">VoicePilot · ステップ1</string>
-    <string name="main_subtitle">声でスマホを操作するアシスタントアプリの土台です。下の4つを順番にオンにしてみましょう。</string>
+    <string name="main_title">VoicePilot · ステップ2</string>
+    <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の4つの権限を順番にオンにして、ステップ2のローカルテストを試してみましょう。</string>
 
     <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
     <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
@@ -23,13 +23,30 @@
     <string name="section4_hint">押すと画面共有の同意ダイアログが開きます。「今すぐ開始」を押すと、画面を1枚キャプチャしてサイズだけ確認し、すぐに終了します。</string>
     <string name="btn_capture_test">画面キャプチャを1回テスト</string>
 
-    <string name="section5_title">フローティングコントローラー（画面上の小さなボタン）</string>
+    <string name="section5_title">フローティングコントローラー（他のアプリの上の小さな VP バブル）</string>
     <string name="btn_floating_start">フローティングコントローラーを開始</string>
     <string name="btn_floating_stop">フローティングコントローラーを停止</string>
 
     <string name="section6_title">ユーザー補助 UI ツリー読み取りテスト</string>
     <string name="btn_ui_scan_test">今の画面の UI を読み取る</string>
-    <string name="section6_hint">ヒント：他のアプリを開いた状態で、フローティングパネルの「UI スキャン」ボタンを押すと、そのアプリの画面を読み取ります。結果は下のログにも残ります。</string>
+    <string name="section6_hint">ヒント：他のアプリを開いた状態で VP バブルを押してパネルを開き、「UI スキャン」を押すと、そのアプリの画面を読み取ります。結果は下のログにも残ります。</string>
+
+    <!-- ステップ2 ローカル動作テスト -->
+    <string name="step2_section_title">ステップ2 ローカル動作テスト（拍手・スクロール・アプリ起動・入力）</string>
+    <string name="step2_section_hint">ユーザー補助サービスがオンになっている必要があります。「3秒後」を押してすぐ別のアプリに移動すると、その画面がスクロールするか確認できます。</string>
+    <string name="btn_scroll_test_delayed">3秒後にスクロール ↓</string>
+    <string name="btn_scroll_test_now">今すぐスクロール ↓</string>
+    <string name="btn_scroll_up_test">今すぐスクロール ↑</string>
+    <string name="btn_clap_toggle_on">拍手スクロール：オン ✅（押すとオフ）</string>
+    <string name="btn_clap_toggle_off">拍手スクロール：オフ（押すとオン）</string>
+    <string name="label_launch_app">アプリ起動テスト（アプリ名またはパッケージ名）</string>
+    <string name="hint_launch_app">例：YouTube, ユーチューブ, 設定, 설정, com.android.settings</string>
+    <string name="btn_launch_app">アプリを開く</string>
+    <string name="label_type_test">入力テスト（先に結果欄を押してカーソルを置いてください）</string>
+    <string name="hint_type_source">入力する文字</string>
+    <string name="hint_type_target">ここを押してカーソルを置き、「入力テスト」を押してください</string>
+    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="btn_type_test">入力テスト</string>
 
     <string name="section7_title">実行ログ</string>
     <string name="btn_refresh">更新</string>
@@ -43,20 +60,40 @@
     <string name="status_permissions_fmt">マイク：%1$s　通知：%2$s</string>
     <string name="permission_granted">許可 ✅</string>
     <string name="permission_denied">未許可 ❌</string>
-    <string name="status_floating_on">状態：実行中 ✅（パネルをドラッグして移動、「UI スキャン」ボタンで読み取り）</string>
+    <string name="status_floating_on">状態：実行中 ✅（VP バブルを押すと開き、ドラッグで移動）</string>
     <string name="status_floating_off">状態：停止中</string>
     <string name="status_floating_starting">状態：開始中…</string>
+    <string name="placeholder_audio_idle">マイク検知：オフ</string>
+    <string name="audio_status_idle">マイク検知：オフ（フローティングコントローラーを開始するか、拍手スクロールをオンにすると始まります）</string>
+    <string name="audio_status_no_permission">マイク検知：権限なし ❌</string>
+    <string name="audio_status_listening_fmt">マイク検知：オン ✅ — 音を待機中（レベル %1$d%%）</string>
+    <string name="audio_status_sound_fmt">マイク検知：音を検知中 🟢（レベル %1$d%%）</string>
 
-    <!-- フローティングパネル -->
+    <!-- フローティングバブル・パネル -->
+    <string name="overlay_bubble_label">VP</string>
+    <string name="overlay_bubble_desc">VoicePilot ミニバブル。押して開き、ドラッグで移動します。</string>
     <string name="overlay_drag_handle">⠿ VoicePilot（ドラッグで移動）</string>
     <string name="overlay_ready">待機中</string>
     <string name="overlay_scanning">画面を読み取り中…</string>
     <string name="btn_scan_short">UI スキャン</string>
     <string name="btn_stop_short">停止</string>
+    <string name="btn_collapse_short">閉じる —</string>
+    <string name="btn_scroll_down_short">スクロール ↓</string>
+    <string name="btn_scroll_up_short">スクロール ↑</string>
+    <string name="overlay_clap_on">拍手スクロール：オン ✅</string>
+    <string name="overlay_clap_off">拍手スクロール：オフ</string>
+    <string name="overlay_status_listening">マイクで音を検知中 · 手を1回たたいてください</string>
+    <string name="overlay_status_no_mic">マイクを使えません（アプリでマイク権限を許可してください）</string>
+    <string name="overlay_scroll_down_done">下へスクロール ↓ 完了</string>
+    <string name="overlay_scroll_up_done">上へスクロール ↑ 完了</string>
+    <string name="overlay_action_failed">実行できません（ユーザー補助サービスをオンにしてください）</string>
+    <string name="overlay_clap_scrolled">拍手を検知 → 下へスクロール ↓</string>
+    <string name="overlay_clap_scroll_failed">拍手を検知（スクロール失敗：ユーザー補助サービスを確認）</string>
     <string name="overlay_channel_name">VoicePilot フローティングコントローラー</string>
-    <string name="overlay_channel_desc">フローティングボタンの状態表示</string>
+    <string name="overlay_channel_desc">フローティングバブルとマイク検知の状態表示</string>
     <string name="overlay_notification_title">VoicePilot フローティングコントローラー</string>
     <string name="overlay_notification_text">フローティングボタンが画面に表示されています。</string>
+    <string name="overlay_notification_text_mic">フローティングボタンとマイクの音検知がオンです。録音は保存されません。</string>
 
     <!-- 画面キャプチャサービス -->
     <string name="capture_channel_name">VoicePilot 画面キャプチャ</string>
@@ -71,6 +108,18 @@
     <string name="toast_overlay_first">先に「他のアプリの上に表示」の権限をオンにしてください。</string>
     <string name="toast_floating_already_running">フローティングコントローラーはすでに表示されています。</string>
     <string name="toast_ui_scan_none">UI ツリーの結果がありません</string>
+    <string name="toast_mic_required_for_clap">拍手スクロールを使うにはマイク権限を許可してください。</string>
+    <string name="toast_clap_started_floating">拍手スクロールをオンにしました。フローティングバブルが表示されました。他のアプリで手を1回たたいてみてください。</string>
+    <string name="toast_action_failed">操作を実行できませんでした。ユーザー補助サービスがオンか確認してください。</string>
+    <string name="toast_scroll_test_scheduled">3秒後に下へスクロールします。別のアプリに移動してみてください。</string>
+    <string name="toast_scroll_test_done">下へスクロール ↓ 実行</string>
+    <string name="toast_scroll_up_done">上へスクロール ↑ 実行</string>
+    <string name="toast_launch_query_empty">開くアプリ名を入力してください。</string>
+    <string name="toast_launch_ok_fmt">%1$s を開きました。</string>
+    <string name="toast_launch_failed_fmt">%1$s に一致するアプリが見つかりませんでした。</string>
+    <string name="toast_type_empty">入力する文字が空です。</string>
+    <string name="toast_type_ok">入力しました</string>
+    <string name="toast_type_failed">入力できませんでした。先に文字入力欄を押してください。</string>
 
     <!-- ログ -->
     <string name="log_accessibility_connected">ユーザー補助サービスに接続しました</string>
@@ -103,4 +152,32 @@
     <string name="log_click_at">(%1$.1f, %2$.1f) にタップを送信：%3$s</string>
     <string name="log_swipe">スワイプ (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) を送信：%5$s</string>
     <string name="log_global_action">グローバル操作 %1$d を送信：%2$s</string>
+    <string name="log_scroll_down">下へスクロール ↓ を実行</string>
+    <string name="log_scroll_up">上へスクロール ↑ を実行</string>
+    <string name="log_scroll_test_scheduled">3秒後のスクロール ↓ を予約</string>
+    <string name="log_no_accessibility_action">ユーザー補助サービスがオフのため実行できません。設定 &gt; ユーザー補助でオンにしてください。</string>
+    <string name="log_type_set_text_ok">入力しました（ACTION_SET_TEXT）：%1$s</string>
+    <string name="log_type_paste_ok">入力しました（クリップボード貼り付け）：%1$s</string>
+    <string name="log_type_paste_failed">入力できませんでした：貼り付けに対応していない欄です。</string>
+    <string name="log_type_no_field">入力できる文字欄が見つかりません。先に文字欄を押してください。</string>
+    <string name="log_launch_empty">アプリ名が空です。</string>
+    <string name="log_launch_ok">アプリを開きました：%1$s（%2$s）</string>
+    <string name="log_launch_not_found">アプリが見つかりません：%1$s</string>
+    <string name="log_launch_failed">アプリを開けませんでした：%1$s（%2$s）</string>
+    <string name="log_action_result">[アクション] %1$s → %2$s</string>
+    <string name="log_action_unknown">不明なアクション：%1$s</string>
+    <string name="log_action_invalid">アクション JSON を解析できません：%1$s（%2$s）</string>
+    <string name="log_action_missing_param">アクションに必要な値がありません：%1$s</string>
+    <string name="log_clap_scroll_on">拍手スクロール ON</string>
+    <string name="log_clap_scroll_off">拍手スクロール OFF</string>
+    <string name="log_clap_detected">拍手を検知 → 下へスクロール ↓</string>
+    <string name="log_audio_started_fmt">マイクの音検知を開始（拍手スクロール：%1$s）</string>
+    <string name="log_audio_stopped">マイクの音検知を停止しました</string>
+    <string name="log_audio_no_permission">マイク権限がないため、音検知を開始できません。</string>
+    <string name="log_audio_init_failed">マイク（AudioRecord）を準備できませんでした。</string>
+    <string name="log_audio_start_failed">マイクの録音を開始できませんでした。</string>
+    <string name="log_audio_read_failed">マイク入力を読み取れないため、音検知を停止しました。</string>
+    <string name="log_audio_read_failed_detail">マイク入力エラー：%1$s</string>
+    <string name="common_on">オン</string>
+    <string name="common_off">オフ</string>
 </resources>

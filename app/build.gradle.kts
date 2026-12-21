@@ -11,8 +11,8 @@ android {
         applicationId = "com.jihoon.voicepilot"
         minSdk = 33
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -32,6 +32,6 @@ android {
 }
 
 dependencies {
-    // 1단계는 외부 라이브러리 없이 안드로이드 기본 API만 사용합니다.
+    // 1~2단계는 외부 라이브러리 없이 안드로이드 기본 API만 사용합니다.
     // (Kotlin 표준 라이브러리는 Kotlin 플러그인이 자동으로 넣어 줍니다.)
 }

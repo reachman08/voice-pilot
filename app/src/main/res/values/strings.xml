@@ -7,11 +7,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot Screen Reader &amp; Touch</string>
-    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap or swipe on your behalf. (Step 1: screen reading test)</string>
+    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 2: screen reading and local actions)</string>
 
     <!-- Main screen -->
-    <string name="main_title">VoicePilot · Step 1</string>
-    <string name="main_subtitle">The skeleton of an assistant app that controls your phone by voice. Turn on the 4 permissions below, one by one.</string>
+    <string name="main_title">VoicePilot · Step 2</string>
+    <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the 4 permissions below in order, then try the Step 2 local tests.</string>
 
     <string name="section1_title">1. Display over other apps (floating button)</string>
     <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
@@ -27,13 +27,30 @@
     <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — VoicePilot captures one frame, checks its size, and stops right away.</string>
     <string name="btn_capture_test">One-frame screen capture test</string>
 
-    <string name="section5_title">Floating controller (small buttons over other apps)</string>
+    <string name="section5_title">Floating controller (mini VP bubble over other apps)</string>
     <string name="btn_floating_start">Start floating controller</string>
     <string name="btn_floating_stop">Stop floating controller</string>
 
     <string name="section6_title">Accessibility UI tree reading test</string>
     <string name="btn_ui_scan_test">Read current screen UI</string>
-    <string name="section6_hint">Tip: with another app open, tap the Scan UI button on the floating panel to read that app screen. The result is also saved in the log below.</string>
+    <string name="section6_hint">Tip: with another app open, tap the VP bubble to expand the panel and tap Scan UI to read that app screen. The result is also saved in the log below.</string>
+
+    <!-- Step 2 local action tests -->
+    <string name="step2_section_title">Step 2 local action tests (clap, scroll, open app, type)</string>
+    <string name="step2_section_hint">The accessibility service must be on. Tap the 3s button and switch to another app quickly to see that screen scroll.</string>
+    <string name="btn_scroll_test_delayed">Scroll ↓ in 3s</string>
+    <string name="btn_scroll_test_now">Scroll ↓ now</string>
+    <string name="btn_scroll_up_test">Scroll ↑ now</string>
+    <string name="btn_clap_toggle_on">Clap scroll: ON ✅ (tap to turn off)</string>
+    <string name="btn_clap_toggle_off">Clap scroll: OFF (tap to turn on)</string>
+    <string name="label_launch_app">Open app test (app name or package)</string>
+    <string name="hint_launch_app">e.g. YouTube, 유튜브, 설정, ユーチューブ, com.android.settings</string>
+    <string name="btn_launch_app">Open app</string>
+    <string name="label_type_test">Type test (tap the result box first to place the cursor)</string>
+    <string name="hint_type_source">Text to type</string>
+    <string name="hint_type_target">Tap here to place the cursor, then press the Type test button</string>
+    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="btn_type_test">Type test</string>
 
     <string name="section7_title">Run log</string>
     <string name="btn_refresh">Refresh</string>
@@ -47,20 +64,40 @@
     <string name="status_permissions_fmt">Microphone: %1$s   Notifications: %2$s</string>
     <string name="permission_granted">Allowed ✅</string>
     <string name="permission_denied">Not allowed ❌</string>
-    <string name="status_floating_on">Status: running ✅ (drag the panel, use the Scan UI button)</string>
+    <string name="status_floating_on">Status: running ✅ (tap the VP bubble to expand, drag to move)</string>
     <string name="status_floating_off">Status: stopped</string>
     <string name="status_floating_starting">Status: starting…</string>
+    <string name="placeholder_audio_idle">Microphone sensing: off</string>
+    <string name="audio_status_idle">Microphone sensing: off (starts when you start the floating controller or turn on clap scroll)</string>
+    <string name="audio_status_no_permission">Microphone sensing: no permission ❌</string>
+    <string name="audio_status_listening_fmt">Microphone sensing: on ✅ — waiting for sound (level %1$d%%)</string>
+    <string name="audio_status_sound_fmt">Microphone sensing: sound detected 🟢 (level %1$d%%)</string>
 
     <!-- Floating overlay -->
+    <string name="overlay_bubble_label">VP</string>
+    <string name="overlay_bubble_desc">VoicePilot mini bubble. Tap to expand, drag to move.</string>
     <string name="overlay_drag_handle">⠿ VoicePilot (drag to move)</string>
     <string name="overlay_ready">Ready</string>
     <string name="overlay_scanning">Reading screen…</string>
     <string name="btn_scan_short">Scan UI</string>
     <string name="btn_stop_short">Stop</string>
+    <string name="btn_collapse_short">Fold —</string>
+    <string name="btn_scroll_down_short">Scroll ↓</string>
+    <string name="btn_scroll_up_short">Scroll ↑</string>
+    <string name="overlay_clap_on">Clap scroll: ON ✅</string>
+    <string name="overlay_clap_off">Clap scroll: OFF</string>
+    <string name="overlay_status_listening">Listening for sound · clap once</string>
+    <string name="overlay_status_no_mic">Microphone unavailable (allow mic permission in the app)</string>
+    <string name="overlay_scroll_down_done">Scrolled down ↓</string>
+    <string name="overlay_scroll_up_done">Scrolled up ↑</string>
+    <string name="overlay_action_failed">Action failed (turn on the accessibility service)</string>
+    <string name="overlay_clap_scrolled">Clap detected → scrolled down ↓</string>
+    <string name="overlay_clap_scroll_failed">Clap detected (scroll failed: check accessibility service)</string>
     <string name="overlay_channel_name">VoicePilot floating controller</string>
-    <string name="overlay_channel_desc">Status of the floating button</string>
+    <string name="overlay_channel_desc">Floating bubble and microphone sensing status</string>
     <string name="overlay_notification_title">VoicePilot floating controller</string>
-    <string name="overlay_notification_text">The floating button is shown over your apps.</string>
+    <string name="overlay_notification_text">The floating bubble is shown over your apps.</string>
+    <string name="overlay_notification_text_mic">Floating bubble and microphone sensing are on. Nothing is recorded or saved.</string>
 
     <!-- Screen capture service -->
     <string name="capture_channel_name">VoicePilot screen capture</string>
@@ -75,6 +112,18 @@
     <string name="toast_overlay_first">Please turn on Display over other apps first.</string>
     <string name="toast_floating_already_running">The floating controller is already running.</string>
     <string name="toast_ui_scan_none">No UI tree result</string>
+    <string name="toast_mic_required_for_clap">Please allow microphone permission to use clap scroll.</string>
+    <string name="toast_clap_started_floating">Clap scroll is on. The floating bubble is shown — clap once in another app.</string>
+    <string name="toast_action_failed">Action failed. Check that the accessibility service is on.</string>
+    <string name="toast_scroll_test_scheduled">Scrolling down in 3 seconds. Switch to another app.</string>
+    <string name="toast_scroll_test_done">Scrolled down ↓</string>
+    <string name="toast_scroll_up_done">Scrolled up ↑</string>
+    <string name="toast_launch_query_empty">Enter an app name first.</string>
+    <string name="toast_launch_ok_fmt">Opened %1$s.</string>
+    <string name="toast_launch_failed_fmt">Could not find an app for %1$s.</string>
+    <string name="toast_type_empty">The text to type is empty.</string>
+    <string name="toast_type_ok">Text sent</string>
+    <string name="toast_type_failed">Could not type. Tap the text field first.</string>
 
     <!-- Log messages -->
     <string name="log_accessibility_connected">Accessibility service connected</string>
@@ -107,4 +156,32 @@
     <string name="log_click_at">Tap at (%1$.1f, %2$.1f) sent: %3$s</string>
     <string name="log_swipe">Swipe (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) sent: %5$s</string>
     <string name="log_global_action">Global action %1$d sent: %2$s</string>
+    <string name="log_scroll_down">Scroll down ↓ executed</string>
+    <string name="log_scroll_up">Scroll up ↑ executed</string>
+    <string name="log_scroll_test_scheduled">Scroll ↓ scheduled in 3 seconds</string>
+    <string name="log_no_accessibility_action">The accessibility service is off, so the action cannot run. Turn it on in Settings &gt; Accessibility.</string>
+    <string name="log_type_set_text_ok">Typed (ACTION_SET_TEXT): %1$s</string>
+    <string name="log_type_paste_ok">Typed (clipboard paste): %1$s</string>
+    <string name="log_type_paste_failed">Could not type: the field does not accept paste.</string>
+    <string name="log_type_no_field">No editable text field found. Tap a text field first.</string>
+    <string name="log_launch_empty">App name is empty.</string>
+    <string name="log_launch_ok">App opened: %1$s (%2$s)</string>
+    <string name="log_launch_not_found">App not found: %1$s</string>
+    <string name="log_launch_failed">Failed to open app: %1$s (%2$s)</string>
+    <string name="log_action_result">[Action] %1$s → %2$s</string>
+    <string name="log_action_unknown">Unknown action: %1$s</string>
+    <string name="log_action_invalid">Could not parse action JSON: %1$s (%2$s)</string>
+    <string name="log_action_missing_param">Missing value for action: %1$s</string>
+    <string name="log_clap_scroll_on">Clap scroll ON</string>
+    <string name="log_clap_scroll_off">Clap scroll OFF</string>
+    <string name="log_clap_detected">Clap detected → scroll down ↓</string>
+    <string name="log_audio_started_fmt">Microphone sensing started (clap scroll: %1$s)</string>
+    <string name="log_audio_stopped">Microphone sensing stopped</string>
+    <string name="log_audio_no_permission">Microphone permission is missing, so sound sensing cannot start.</string>
+    <string name="log_audio_init_failed">Could not prepare the microphone (AudioRecord).</string>
+    <string name="log_audio_start_failed">Could not start microphone recording.</string>
+    <string name="log_audio_read_failed">Could not read microphone input, so sound sensing stopped.</string>
+    <string name="log_audio_read_failed_detail">Microphone input error: %1$s</string>
+    <string name="common_on">on</string>
+    <string name="common_off">off</string>
 </resources>

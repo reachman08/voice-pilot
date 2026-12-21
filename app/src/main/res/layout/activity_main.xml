@@ -125,6 +125,91 @@
                 android:text="@string/btn_floating_stop" />
         </LinearLayout>
 
+        <!-- 2단계 로컬 동작 테스트 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/step2_section_title" />
+
+            <TextView
+                style="@style/StatusText"
+                android:text="@string/step2_section_hint" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnScrollTestDelayed"
+                    style="@style/HalfButton"
+                    android:text="@string/btn_scroll_test_delayed" />
+
+                <Button
+                    android:id="@+id/btnScrollTestNow"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/btn_scroll_test_now" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnScrollUpTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_scroll_up_test" />
+
+            <Button
+                android:id="@+id/btnClapToggle"
+                style="@style/ActionButton"
+                android:text="@string/btn_clap_toggle_off" />
+
+            <TextView
+                android:id="@+id/tvAudioStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_audio_idle" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_launch_app" />
+
+            <EditText
+                android:id="@+id/etLaunchApp"
+                style="@style/InputField"
+                android:hint="@string/hint_launch_app"
+                android:inputType="text"
+                android:maxLines="1" />
+
+            <Button
+                android:id="@+id/btnLaunchApp"
+                style="@style/ActionButton"
+                android:text="@string/btn_launch_app" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_type_test" />
+
+            <EditText
+                android:id="@+id/etTypeSource"
+                style="@style/InputField"
+                android:hint="@string/hint_type_source"
+                android:inputType="text"
+                android:maxLines="1"
+                android:text="@string/type_test_default_text" />
+
+            <Button
+                android:id="@+id/btnTypeTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_type_test" />
+
+            <EditText
+                android:id="@+id/etTypeTarget"
+                style="@style/InputField"
+                android:gravity="top"
+                android:hint="@string/hint_type_target"
+                android:inputType="textMultiLine"
+                android:minLines="2" />
+        </LinearLayout>
+
         <!-- 접근성 UI 트리 읽기 테스트 -->
         <LinearLayout style="@style/Card">
             <TextView

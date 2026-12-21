@@ -1,143 +1,138 @@
-# VoicePilot · 1단계 (앱 뼈대)
+# VoicePilot · 2단계 (로컬 자동 조작 + 박수·소리 감지 + 미니 플로팅 버블)
 
-말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 1단계 프로젝트입니다.
+말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 2단계 프로젝트입니다.
 PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Actions가 자동으로 APK를 만들어 줍니다.**
 
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
+- 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 
 ---
 
-## 1단계에 들어 있는 기능
+## 2단계에서 새로 들어간 기능
 
 | 기능 | 파일 | 설명 |
 |---|---|---|
-| 권한 상태 확인 & 설정 이동, 테스트 버튼 | `MainActivity.kt` | 한국어·일본어·영어 UI 자동 전환 |
-| 화면 읽기 + 터치/스와이프 | `VoicePilotAccessibilityService.kt` | `dumpUiTree()`, `clickAt()`, `swipe()`, `performGlobalHome()`, `performGlobalBack()` |
-| 플로팅 컨트롤러 | `FloatingOverlayService.kt` | 드래그 가능한 작은 창 + "UI 스캔" 버튼 + 빨간 "정지" 버튼 |
-| 화면 캡처 1회 테스트 | `ScreenCaptureService.kt` | MediaProjection + ImageReader로 1프레임 크기만 확인하고 종료 |
+| 동작 실행기 | `ActionExecutor.kt` | `clickAt`, `swipe`, `scrollDown`, `scrollUp`, `typeText`, `performGlobalBack`, `performGlobalHome`, `launchAppByNameOrPackage`, `executeAction(json)` |
+| 화면 읽기 + 손 | `VoicePilotAccessibilityService.kt` | `dumpUiTree()` 에 더해 `getScreenSize()`, `findEditableNode()` 추가 |
+| 박수·소리 감지 | `AudioTriggerEngine.kt` | 16kHz 16-bit PCM `AudioRecord` 백그라운드 스레드, 박수(Rise→Decay) 감지 + 600ms 쿨다운, 소리 레벨/VAD 콜백 |
+| 접기/펼치기 플로팅 버블 | `FloatingOverlayService.kt`, `overlay_floating.xml` | 작은 원형 **VP** 버블(상태 점 색) → 누르면 컴팩트 패널(박수 토글·스크롤 ↓/↑·UI 스캔·접기·정지) |
+| 2단계 테스트 카드 | `MainActivity.kt`, `activity_main.xml` | 3초 후/즉시 스크롤, 박수 스크롤 ON/OFF, 앱 열기, 입력 테스트, 실시간 마이크 상태 |
+| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 모든 글자를 리소스로 관리 (영어·한국어·일본어 100%) |
 | 자동 APK 빌드 | `.github/workflows/build-apk.yml` | main 브랜치에 올리면 자동 실행 |
+
+### 2단계 동작 요약
+
+- **스크롤 ↓ / ↑**: 현재 화면 크기의 가운데(50%)에서 세로 72% ↔ 28% 구간을 안전하게 스와이프합니다.
+- **입력(`typeText`)**: 포커스된 글자 입력 칸에 `ACTION_SET_TEXT` 를 먼저 시도하고, 실패하면 **클립보드 복사 + `ACTION_PASTE`** 로 대신 입력합니다.
+- **앱 열기(`launchAppByNameOrPackage`)**: 설치된 런처 앱 목록에서 앱 이름(한국어·일본어·영어 별칭)이나 패키지명 부분 일치로 찾아 실행합니다. (`AndroidManifest.xml`의 `<queries>` 선언 사용)
+- **JSON 액션(`executeAction`)**: 3~4단계 Gemini Live API가 보내는 아래 JSON을 그대로 실행할 수 있습니다.
+  ```json
+  {"action":"click","x":540,"y":1200}
+  {"action":"swipe","x1":540,"y1":1600,"x2":540,"y2":600,"duration_ms":300}
+  {"action":"scroll_down"}
+  {"action":"scroll_up"}
+  {"action":"type","text":"안녕하세요"}
+  {"action":"back"}
+  {"action":"home"}
+  {"action":"launch_app","app":"YouTube"}
+  ```
+- **박수 감지**: 단순히 큰 소리가 아니라, ① 10ms 프레임에서 에너지가 급격히 올라가고(Rise) ② 곧바로 빠르게 떨어지는(Decay) 모양을 확인한 뒤 ③ 600ms 쿨다운을 지켜야 박수로 인정합니다. 말소리·음악·환경 소리처럼 오래 이어지는 소리는 박수로 보지 않습니다. 소리는 실시간 분석만 하고 **어디에도 녹음·저장하지 않습니다.**
+- **소리 감지 표시**: 플로팅 버블의 상태 점 색으로 보여 줍니다. 회색=마이크 꺼짐, 파랑=소리 대기, 초록=소리 감지, 주황=박수 감지. 메인 화면의 "마이크 감지" 줄에는 0~100% 레벨이 실시간으로 표시됩니다. (4단계 Barge-in 준비)
+- **접기/펼치기 플로팅 버블**:
+  - 접힌 상태: 작은 원형 **VP** 버블 + 상태 점. 끌면 이동하고 화면 밖으로 나가지 않게 가둡니다(Clamping). 짧게 누르면 패널이 펼쳐집니다.
+  - 펼친 상태: `박수 스크롤 ON/OFF`, `스크롤 ↓`, `스크롤 ↑`, `UI 스캔`, `접기 —`, 빨간 `정지`.
+  - `정지` 또는 서비스 종료 시 `AudioTriggerEngine`을 멈추고 `removeViewImmediate`로 창을 안전하게 치웁니다.
 
 ### 다국어 지원 (모든 언어)
 
-- **앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다.** 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다.
-- 앞으로 다른 언어를 추가하고 싶으면 `res/values-{언어코드}/strings.xml` 파일 하나만 추가하면 됩니다. (예: 중국어 `values-zh`, 스페인어 `values-es`, 프랑스어 `values-fr`)
-- 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **한국어·일본어·영어뿐 아니라 어떤 언어의 앱 화면도** 읽을 수 있습니다.
+- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 100% 같고, 미사용 문자열이 없습니다.
+- 앞으로 다른 언어를 추가하고 싶으면 `res/values-{언어코드}/strings.xml` 파일 하나만 추가하면 됩니다. (예: 중국어 `values-zh`, 스페인어 `values-es`)
+- 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **어떤 언어의 앱 화면도** 읽을 수 있습니다.
 - 3~4단계에서 연결할 **Gemini Live API는 별도 언어 제한 없이 한국어·일본어·영어 등 전 세계 언어를 자동 인식해 동작합니다.**
 
 ---
 
-## 목차
+## 1. 최신 APK 내려받기
 
-1. [GitHub에 올리기](#1-github에-올리기)
-2. [GitHub Actions로 APK 만들기](#2-github-actions로-apk-만들기)
-3. [APK 내려받아 폰에 설치하기](#3-apk-내려받아-폰에-설치하기)
-4. [권한 4가지 켜기](#4-권한-4가지-켜기)
-5. [동작 확인하기](#5-동작-확인하기)
-6. [안 될 때 해결 방법](#6-안-될-때-해결-방법)
-7. [폴더 구조](#7-폴더-구조)
+1. 폰 브라우저에서 [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) 를 엽니다.
+2. 파일이 내려받아지면 **파일** 앱에서 눌러 설치합니다.
+   - "출처를 알 수 없는 앱 설치"가 막혀 있으면 **설정 → 허용**을 누릅니다.
+   - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
+3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
----
-
-## 1. GitHub에 올리기
-
-1. 컴퓨터에서 압축 파일 `android-voice-pilot-step1.zip`의 압축을 풉니다.
-   → `android-voice-pilot` 폴더가 나옵니다.
-2. [github.com](https://github.com)에 로그인하고 오른쪽 위 **+** → **New repository**를 누릅니다.
-3. **Repository name**에 `android-voice-pilot`이라고 씁니다. (Public / Private 아무거나 괜찮습니다)
-   **Create repository**를 누릅니다.
-4. 새 저장소 화면에서 **uploading an existing file** 링크를 누릅니다.
-5. `android-voice-pilot` 폴더를 열고, **안에 있는 파일과 폴더를 모두 선택**한 다음(Ctrl+A), GitHub 업로드 칸에 끌어다 놓습니다.
-   → `app`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `README.md` 등
-6. 맨 아래 **Commit changes** 버튼을 누릅니다.
-
-> ⚠️ **숨김 폴더 `.github` 확인이 꼭 필요합니다!**
-> GitHub 웹사이트에 끌어다 놓을 때 숨김 폴더(`.github`)가 빠질 수 있습니다.
-> 저장소에 `.github/workflows/build-apk.yml` 파일이 보이지 않으면, GitHub 웹에서
-> **Add file → Create new file**을 누르고, 파일 이름 칸에 아래처럼 입력하세요. (슬래시 `/`를 치면 폴더가 자동으로 만들어집니다)
->
-> ```
-> .github/workflows/build-apk.yml
-> ```
->
-> 그다음 이 프로젝트의 `.github/workflows/build-apk.yml` 파일 내용을 그대로 복사해서 붙여넣고 **Commit changes**를 누르면 됩니다.
+> 1단계 앱이 이미 설치되어 있으면 버전이 올라가도록 그대로 덮어 설치하면 됩니다. (versionCode 2 / versionName 0.2.0)
 
 ---
 
-## 2. GitHub Actions로 APK 만들기
-
-1. 저장소 위쪽의 **Actions** 탭을 누릅니다.
-2. 왼쪽에 **Build VoicePilot APK**가 보이면 클릭합니다. (안 보이면 Actions를 쓰도록 허용하는 버튼을 눌러 주세요)
-3. 파일을 올리면 자동으로 빌드가 시작됩니다. 직접 다시 돌리고 싶으면 **Run workflow** → **Run workflow**를 누릅니다.
-4. 노란색 동그라미(빌드 중) → 초록색 체크(성공)로 바뀌면 끝입니다. (보통 3~6분)
-5. 빨간색 X(실패)가 나오면, 그 줄을 눌러 **build-apk → 디버그 APK 빌드** 단계의 빨간 줄 내용을 확인하세요. (아래 [6. 안 될 때 해결 방법](#6-안-될-때-해결-방법) 참고)
-
----
-
-## 3. APK 내려받아 폰에 설치하기
-
-1. 성공한 빌드 화면 맨 아래 **Artifacts** 칸에 있는 **VoicePilot-debug-apk**를 눌러 내려받습니다.
-   → `VoicePilot-debug-apk.zip` 파일이 받아집니다.
-2. 압축을 풀면 안에 있는 **`app-debug.apk`** 가 설치할 파일입니다.
-   (이름이 `app-debug.apk`로 되어 있으니, 폰에 보내기 전에 파일 이름을 `VoicePilot-1단계.apk`처럼 바꿔 두면 찾기 쉽습니다)
-3. 이 파일을 폰으로 옮깁니다. (카카오톡/드라이브/이메일/USB 등 편한 방법으로)
-4. 폰의 **파일** 앱에서 APK를 눌러 설치합니다.
-   - "출처를 알 수 없는 앱 설치"가 막혀 있으면 **설정 → 허용**을 눌러 주세요.
-   - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누르면 됩니다. (내가 직접 만든 디버그용 앱입니다)
-
-> 폰 브라우저에서 GitHub에 로그인해 직접 내려받아도 됩니다. (Actions → 빌드 결과 → Artifacts)
-
----
-
-## 4. 권한 4가지 켜기
+## 2. 권한 4가지 켜기 (1단계와 동일)
 
 폰에서 **VoicePilot** 앱을 엽니다. 위에서부터 4가지 카드가 있습니다. 카드마다 초록색 ✅가 나올 때까지 차례로 켜 주세요.
 
 | 순서 | 권한 | 어떻게 켜나요 | 결과 |
 |---|---|---|---|
 | 1 | **다른 앱 위에 표시** | 카드의 "다른 앱 위에 표시 설정 열기" 버튼 → 목록에서 **VoicePilot**을 찾아 켜기 → 뒤로 가기 | 상태: 켜짐 ✅ |
-| 2 | **접근성 서비스** | "접근성 설정 열기" 버튼 → **설치된 앱**(또는 사용 중인 서비스) → **VoicePilot 화면 읽기·터치** → 켜기 → 경고창에서 **허용** | 상태: 켜짐 ✅ |
-| 3 | **마이크 · 알림** | "마이크 · 알림 권한 요청" 버튼 → 두 번 나오는 창에서 **허용** | 마이크: 허용 ✅  알림: 허용 ✅ |
-| 4 | **화면 캡처** | "화면 캡처 1회 테스트" 버튼 → **전체 화면 공유**(또는 전체 화면) 선택 → **지금 시작** | 로그에 "화면 캡처 성공: 1080 x 2400 px …" |
+| 2 | **접근성 서비스** | "접근성 설정 열기" 버튼 → **설치된 앱** → **VoicePilot 화면 읽기·터치** → 켜기 → 경고창에서 **허용** | 상태: 켜짐 ✅ |
+| 3 | **마이크 · 알림** | "마이크 · 알림 권한 요청" 버튼 → 창에서 **허용** | 마이크: 허용 ✅  알림: 허용 ✅ |
+| 4 | **화면 캡처** (선택) | "화면 캡처 1회 테스트" 버튼 → **전체 화면 공유** → **지금 시작** | 로그에 "화면 캡처 성공: …" |
 
-> 화면 캡처는 안드로이드 보안 규칙 때문에 누를 때마다 매번 동의 창이 뜹니다. 정상입니다.
-> 1단계에서는 첫 프레임 1장만 확인하고 바로 스스로 꺼집니다.
-
-### VoicePilot 화면 위로 돌아오기
-
-접근성 설정이나 다른 앱에 갔다가 돌아올 때는 최근 앱(왼쪽 아래 Ⅲ 또는 위로 밀기)에서 **VoicePilot**을 선택하면 됩니다.
+> 2단계의 박수 감지·스크롤·앱 열기·입력에는 **1(다른 앱 위에 표시), 2(접근성 서비스), 3(마이크)** 만 있으면 됩니다. 화면 캡처는 4단계에서 화면을 Gemini에게 보낼 때 본격적으로 씁니다.
 
 ---
 
-## 5. 동작 확인하기
+## 3. 2단계 로컬 테스트 해 보기
 
-1. **접근성 UI 트리 읽기 테스트**: 메인 화면의 "지금 화면 UI 읽기" 버튼을 누릅니다.
-   → "현재 화면 UI 요소: N개 (패키지: com.jihoon.voicepilot …)" 와 함께 버튼·글자·좌표 목록이 나오고, 아래 "실행 로그"에도 남습니다.
-2. **플로팅 컨트롤러**: 메인 화면의 "플로팅 컨트롤러 시작"을 누르면 화면 위에 작은 창이 뜹니다.
-   - 제목 부분(⠿ VoicePilot)을 끌면 위치를 옮길 수 있습니다.
-   - 다른 앱(예: 설정, 크롬)을 연 상태에서 **UI 스캔**을 누르면 → 그 앱 화면의 버튼·글자 목록이 나오고 로그에도 저장됩니다. (메인 화면으로 돌아와 "새로고침"을 누르면 전체 로그를 볼 수 있습니다)
-   - 빨간 **정지** 버튼을 누르면 플로팅 창과 화면 캡처가 모두 꺼집니다.
-3. 로그는 폰에서 `adb logcat -s VoicePilot` 로도 볼 수 있습니다.
+메인 화면 아래쪽의 **"2단계 로컬 동작 테스트"** 카드를 사용합니다.
+
+1. **지금 스크롤 ↓ / 지금 스크롤 ↑**
+   - 메인 화면이 바로 스크롤되는지 확인합니다. (로그에 "스와이프 …", "아래로 스크롤 ↓ 실행" 이 남습니다)
+2. **3초 후 스크롤 ↓**
+   - 이 버튼을 누르고 3초 안에 다른 앱(예: 설정의 긴 목록, 크롬 웹페이지)으로 이동합니다.
+   - 3초 뒤 그 화면이 아래로 스크롤됩니다.
+3. **박수 스크롤 ON/OFF**
+   - 한 번 누르면 **켜짐**이 되고, 플로팅 **VP** 버블이 화면에 뜹니다(아직 없으면 자동으로 시작).
+   - 다른 앱을 연 상태에서 휴대폰 가까이(30~50cm)에서 **손뼉을 한 번** 칩니다.
+   - 버블의 상태 점이 주황색으로 반짝이면서 화면이 아래로 스크롤됩니다. (로그: "박수 감지 → 아래로 스크롤 ↓")
+   - 다시 누르면 꺼집니다. (플로팅 버블은 계속 떠 있고, 패널에서도 켜고 끌 수 있습니다)
+   - 600ms 안에 연달아 치는 박수는 한 번으로 셉니다.
+4. **앱 열기 테스트**
+   - 입력 칸에 `YouTube`, `유튜브`, `설정`, `設定`, `com.android.settings` 처럼 앱 이름(한/일/영) 또는 패키지명을 넣고 **앱 열기**를 누릅니다.
+5. **입력 테스트**
+   - 먼저 "여기를 눌러 커서를 둔 뒤…" 결과 칸을 눌러 커서를 둡니다.
+   - 위 "입력할 글자" 칸의 글자를 바꾸고 **입력 테스트**를 누르면, 결과 칸에 글이 입력됩니다.
+   - 로그에 `ACTION_SET_TEXT` 또는 `클립보드 붙여넣기` 중 어느 방법으로 들어갔는지 표시됩니다.
+6. **플로팅 버블 사용법**
+   - **VP** 버블을 누르면 패널이 펼쳐집니다: `박수 스크롤 ON/OFF`, `스크롤 ↓`, `스크롤 ↑`, `UI 스캔`, `접기 —`, 빨간 `정지`.
+   - 버블(또는 패널의 ⠿ VoicePilot 제목)을 끌면 위치를 옮길 수 있습니다. 화면 밖으로는 나가지 않습니다.
+   - `정지`를 누르면 플로팅 버블과 마이크 감지가 모두 꺼집니다.
+   - 다른 앱을 연 상태에서 `UI 스캔`을 누르면 그 앱 화면의 버튼·글자 목록이 나오고 로그에도 저장됩니다.
+7. **마이크 상태 줄**
+   - `마이크 감지: 켜짐 ✅ — 소리 대기 중 (레벨 12%)` → 말하거나 소리를 내면 `소리 감지 중 🟢` 으로 바뀝니다.
+8. 로그는 폰에서 `adb logcat -s VoicePilot` 로도 볼 수 있습니다.
 
 ---
 
-## 6. 안 될 때 해결 방법
+## 4. 안 될 때 해결 방법
 
 | 증상 | 해결 방법 |
 |---|---|
-| Actions 탭에 **Build VoicePilot APK**가 없음 | `.github/workflows/build-apk.yml` 파일이 저장소에 없는 것입니다. 위 [1번의 ⚠️ 안내](#1-github에-올리기)대로 GitHub 웹에서 파일을 직접 만드세요. |
-| Actions가 빨간 X로 실패 | 실패한 빌드 → **build-apk** → **디버그 APK 빌드** 단계를 펼쳐 빨간 글씨를 확인하세요. 대부분 `.github/workflows/build-apk.yml` 누락이거나, 파일 내용이 일부 빠진 경우입니다. |
-| "Artifacts"가 안 보임 | 빌드가 아직 끝나지 않았거나 실패한 것입니다. 초록 체크가 뜬 빌드 화면 맨 아래를 확인하세요. |
-| 앱 설치가 안 됨 | "출처를 알 수 없는 앱 설치"를 허용했는지 확인하세요. 이미 같은 앱을 설치했다면 삭제 후 다시 설치합니다. |
+| 스크롤·입력·앱 열기가 안 됨 | 2번 **접근성 서비스**가 켜짐 ✅인지 확인하세요. 로그에 "접근성 서비스가 꺼져 있어…"가 남습니다. |
+| 박수 스크롤을 눌렀는데 "마이크 권한" 안내가 나옴 | 3번 **마이크** 권한을 허용한 뒤 다시 눌러 주세요. |
+| 박수가 잘 안 잡힘 | 휴대폰에서 30~50cm 정도 거리에서 손바닥을 세워 또렷하게 한 번 치세요. 너무 멀거나 지속되는 소리(말소리·음악)는 박수로 인정하지 않습니다. 로그와 메인 화면의 "마이크 감지" 레벨을 확인해 보세요. |
+| 박수 스크롤을 눌렀는데 아무 일도 안 일어남 | 1번 **다른 앱 위에 표시** 권한이 켜져 있어야 플로팅 컨트롤러가 뜹니다. 권한을 켠 뒤 다시 눌러 주세요. |
+| 플로팅 버블이 안 뜸 | 1번 "다른 앱 위에 표시"가 켜짐 ✅인지 확인하세요. |
+| 버블이 화면 밖으로 나감 | 버블을 끌면 화면 안으로 자동으로 가둡니다. 다시 끌어서 안쪽으로 옮겨 주세요. |
+| 앱 열기에서 "찾지 못했습니다" | 앱을 삭제 후 다시 설치했거나 이름이 다를 수 있습니다. 패키지명 일부(예: `settings`, `chrome`)로 시도해 보세요. |
+| 입력이 안 됨 | 결과 칸을 먼저 눌러 커서를 둔 뒤 버튼을 누르세요. |
+| Actions 탭에 **Build VoicePilot APK**가 없음 | `.github/workflows/` 파일이 저장소에 없는 것입니다. 1단계 안내대로 GitHub 웹에서 파일을 직접 만드세요. |
+| Actions가 빨간 X로 실패 | 실패한 빌드 → **build-apk** → **디버그 APK 빌드** 단계를 펼쳐 빨간 글씨를 확인하세요. |
+| 앱 설치가 안 됨 | "출처를 알 수 없는 앱 설치"를 허용했는지 확인하세요. 이미 같은 앱을 설치했다면 그대로 덮어설치하거나 삭제 후 다시 설치합니다. |
 | 접근성 목록에 VoicePilot이 안 보임 | 앱을 한 번 실행했다가 다시 설정 → 접근성 → 설치된 앱에 들어가 보세요. 그래도 없으면 폰을 재부팅해 보세요. |
-| 플로팅 창이 안 뜸 | 1번 "다른 앱 위에 표시"가 켜짐 ✅인지 확인하세요. 알림 권한(3번)이 꺼져 있으면 알림이 안 보일 수 있습니다. |
-| 화면 캡처가 실패함 | 1번·3번 권한을 먼저 켜고, 동의 창에서 **전체 화면**을 고른 뒤 **지금 시작**을 누르세요. Android 14 이상은 매번 동의 창이 뜹니다. |
-| UI 스캔 결과가 "접근성 서비스가 꺼져 있어…" | 2번 접근성 서비스가 켜짐 ✅인지 확인하고, 껐다가 다시 켜 보세요. |
 
 ---
 
-## 7. 폴더 구조
+## 5. 폴더 구조
 
 ```
 android-voice-pilot/
@@ -147,13 +142,15 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.2.0
    └─ src/main/
-      ├─ AndroidManifest.xml            ← 권한 6개 + 서비스 3개 + MainActivity 등록
+      ├─ AndroidManifest.xml            ← 권한 8개 + <queries> + 서비스 3개 + MainActivity
       ├─ java/com/jihoon/voicepilot/
-      │  ├─ MainActivity.kt                     ← 권한 상태/테스트 버튼 화면
-      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프
-      │  ├─ FloatingOverlayService.kt           ← 드래그 플로팅 창 (UI 스캔 / 정지)
+      │  ├─ MainActivity.kt                     ← 권한 상태 + 2단계 로컬 테스트 카드
+      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행
+      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기
+      │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + 패널 (specialUse|microphone)
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1프레임 테스트
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/
@@ -162,13 +159,12 @@ android-voice-pilot/
          ├─ values-ko/strings.xml           ← 한국어
          ├─ values-ja/strings.xml           ← 일본어
          ├─ xml/accessibility_service_config.xml
-         ├─ drawable/… , mipmap-anydpi-v26/ic_launcher.xml
+         ├─ drawable/… (bg_overlay_bubble, bg_status_dot 등)
+         ├─ mipmap-anydpi-v26/ic_launcher.xml
          └─ values/colors.xml, themes.xml
 ```
 
-### 다음 단계(2단계 예고)
+### 다음 단계 예고
 
-- `VoicePilotAccessibilityService`의 `clickAt`, `swipe`, `performGlobalHome`, `performGlobalBack`은 이미 만들어져 있습니다.
-- 2단계에서 플로팅 "정지" 버튼·로컬 소리 감지(박수 등)·음성 명령과 자동 조작을 연결합니다.
 - 3단계: Gemini API 키 연결.
-- 4단계: Gemini Live API(WebSocket)로 실시간 음성·화면 전송 + 자동 조작 루프 완성.
+- 4단계: Gemini Live API(WebSocket)로 실시간 음성·화면 전송 + `ActionExecutor.executeAction(json)` 자동 조작 루프 완성. `AudioTriggerEngine`의 소리 감지(VAD) 콜백이 Barge-in에 바로 쓰입니다.

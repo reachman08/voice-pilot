@@ -3,16 +3,29 @@
 
     <!-- 다른 앱 위에 플로팅 버튼을 띄우기 위한 권한 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- 2단계에서 쓸 마이크 권한 (1단계에서 미리 요청해 둡니다) -->
+    <!-- 2단계: 박수·소리 감지를 위한 마이크 권한 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 포그라운드 서비스 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 2단계: Android 14+ 백그라운드 마이크 포그라운드 서비스 (specialUse|microphone) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- 알림 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 3단계 이후 Gemini API 연결에 사용 -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      2단계: 앱 열기(launchAppByNameOrPackage)가 설치된 모든 런처 앱을 볼 수 있게 합니다.
+      Android 11+ 패키지 가시성 규칙 때문에 이 <queries> 선언이 반드시 필요합니다.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -45,14 +58,14 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <!-- 드래그 가능한 플로팅 컨트롤러 -->
+        <!-- 접기/펼치기 플로팅 버블 + 박수·소리 감지 (specialUse|microphone) -->
         <service
             android:name=".FloatingOverlayService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating voice assistant controller shown over other apps" />
+                android:value="Floating voice assistant bubble with local clap and sound detection" />
         </service>
 
         <!-- 화면 캡처 1프레임 테스트 서비스 -->

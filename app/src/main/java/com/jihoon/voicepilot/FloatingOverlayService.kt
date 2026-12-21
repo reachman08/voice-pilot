@@ -1,36 +1,102 @@
 package com.jihoon.voicepilot
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.res.ColorStateList
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
- * 다른 앱 위에 드래그 가능한 작은 플로팅 창을 띄우는 포그라운드 서비스입니다.
+ * VoicePilot 2단계: 다른 앱 위에 떠 있는 접기/펼치기 플로팅 버블입니다.
  *
- * 창 구성: 제목(⠿ 끌어서 이동) + 상태 글자 + "UI 스캔" 버튼 + 빨간 "정지" 버튼.
- * - UI 스캔: 접근성 서비스로 현재 화면(맨 위에 있는 다른 앱)의 UI 요소를 읽어 표시합니다.
- * - 정지: 화면 캡처 서비스와 플로팅 창을 모두 멈춥니다.
+ * - 접힌 상태(기본): 화면을 가리지 않는 작은 원형 "VP" 버블 + 상태 점.
+ *     · 상태 점 색: 회색(마이크 꺼짐) / 파랑(소리 대기) / 초록(소리 감지) / 주황(박수 감지)
+ *     · 끌면 이동하고(화면 경계 밖으로 나가지 않게 Clamping), 누르면 패널이 펼쳐집니다.
+ * - 펼친 상태: 박수 스크롤 ON/OFF 토글, 스크롤 ↓, 스크롤 ↑, UI 스캔, 접기(—), 빨간 정지 버튼.
+ * - 이 서비스가 포그라운드(마이크 + specialUse)로 살아 있는 동안 [AudioTriggerEngine] 이
+ *   16kHz 마이크 소리를 감지하고, 박수 패턴이 확인되면 아래로 스크롤합니다.
  */
 class FloatingOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private var overlayView: View? = null
     private lateinit var layoutParams: WindowManager.LayoutParams
+
+    private var bubbleView: View? = null
+    private var panelView: View? = null
+    private var bubbleDot: View? = null
+    private var panelDot: View? = null
+    private var overlayStatus: TextView? = null
+    private var btnClapToggle: Button? = null
+
+    private var expanded = false
+    private var scanPreview: String? = null
+    private var audioEngine: AudioTriggerEngine? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var clapFlashActive = false
+    @Volatile
+    private var destroyed = false
+
+    private val clapFlashEnd = Runnable {
+        clapFlashActive = false
+        updateStatusDots(AudioTriggerEngine.soundActive, false)
+    }
+
+    private val audioListener = object : AudioTriggerEngine.Listener {
+        override fun onClapDetected() {
+            if (destroyed) return
+            if (!AudioTriggerEngine.isClapScrollEnabled(this@FloatingOverlayService)) return
+            flashClapIndicator()
+            val ok = ActionExecutor(this@FloatingOverlayService).scrollDown()
+            setPanelStatus(getString(if (ok) R.string.overlay_clap_scrolled else R.string.overlay_clap_scroll_failed))
+            VoicePilotLog.add(getString(R.string.log_clap_detected))
+        }
+
+        override fun onLevelChanged(levelPercent: Int, soundActive: Boolean) {
+            if (destroyed) return
+            if (!clapFlashActive) {
+                updateStatusDots(soundActive, false)
+            }
+        }
+
+        override fun onEngineStateChanged(running: Boolean) {
+            if (destroyed) return
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+            updateNotification()
+            if (expanded) setPanelStatus(idleStatusText())
+            if (!running) {
+                VoicePilotLog.add(getString(R.string.log_audio_stopped))
+            }
+        }
+
+        override fun onEngineError(message: String) {
+            if (destroyed) return
+            VoicePilotLog.add(message)
+            setPanelStatus(message)
+            updateStatusDots(false, false)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,16 +107,25 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        val action = intent?.action
+        if (action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
 
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (hasMicPermission()) {
+                types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(NOTIFICATION_ID, notification, types)
         } else {
             startForeground(NOTIFICATION_ID, notification)
+        }
+
+        if (intent != null && intent.hasExtra(EXTRA_CLAP_ENABLED)) {
+            AudioTriggerEngine.setClapScrollEnabled(this, intent.getBooleanExtra(EXTRA_CLAP_ENABLED, false))
         }
 
         if (overlayView == null) {
@@ -60,6 +135,17 @@ class FloatingOverlayService : Service() {
                 return START_NOT_STICKY
             }
             showOverlay()
+        }
+
+        if (overlayView != null) {
+            applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
+            startAudioIfPossible()
+            if (action == ACTION_SET_CLAP) {
+                val enabled = AudioTriggerEngine.isClapScrollEnabled(this)
+                VoicePilotLog.add(getString(if (enabled) R.string.log_clap_scroll_on else R.string.log_clap_scroll_off))
+            }
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+            if (expanded) refreshIdleStatus()
         }
         return START_NOT_STICKY
     }
@@ -79,47 +165,53 @@ class FloatingOverlayService : Service() {
             y = 160
         }
 
-        val status = view.findViewById<TextView>(R.id.overlayStatus)
+        overlayView = view
+        bubbleView = view.findViewById(R.id.overlayBubble)
+        panelView = view.findViewById(R.id.overlayPanel)
+        bubbleDot = view.findViewById(R.id.viewStatusDot)
+        panelDot = view.findViewById(R.id.viewPanelStatusDot)
+        overlayStatus = view.findViewById(R.id.overlayStatus)
+        btnClapToggle = view.findViewById(R.id.btnOverlayClapToggle)
+
+        val bubble = bubbleView
+        if (bubble != null) {
+            // 버블은 끌면 이동, 짧게 누르면 패널 펼치기
+            attachDragHandler(bubble) { expandPanel() }
+        }
         val dragHandle = view.findViewById<TextView>(R.id.overlayDragHandle)
+        attachDragHandler(dragHandle, null)
 
-        // 제목 부분을 끌면 창이 손가락을 따라 움직입니다.
-        dragHandle.setOnTouchListener(object : View.OnTouchListener {
-            private var startX = 0
-            private var startY = 0
-            private var downRawX = 0f
-            private var downRawY = 0f
+        view.findViewById<Button>(R.id.btnOverlayCollapse).setOnClickListener {
+            collapsePanel()
+        }
 
-            override fun onTouch(v: View?, event: MotionEvent): Boolean {
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        startX = layoutParams.x
-                        startY = layoutParams.y
-                        downRawX = event.rawX
-                        downRawY = event.rawY
-                        return true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        layoutParams.x = startX + (event.rawX - downRawX).toInt()
-                        layoutParams.y = startY + (event.rawY - downRawY).toInt()
-                        try {
-                            windowManager.updateViewLayout(view, layoutParams)
-                        } catch (e: Exception) {
-                            // 창이 이미 사라진 순간이면 무시합니다.
-                        }
-                        return true
-                    }
-                    MotionEvent.ACTION_UP -> return true
-                }
-                return false
-            }
-        })
+        view.findViewById<Button>(R.id.btnOverlayScrollDown).setOnClickListener {
+            val ok = ActionExecutor(this).scrollDown()
+            setPanelStatus(getString(if (ok) R.string.overlay_scroll_down_done else R.string.overlay_action_failed))
+        }
+
+        view.findViewById<Button>(R.id.btnOverlayScrollUp).setOnClickListener {
+            val ok = ActionExecutor(this).scrollUp()
+            setPanelStatus(getString(if (ok) R.string.overlay_scroll_up_done else R.string.overlay_action_failed))
+        }
 
         view.findViewById<Button>(R.id.btnOverlayScan).setOnClickListener {
-            status.text = getString(R.string.overlay_scanning)
+            setPanelStatus(getString(R.string.overlay_scanning))
             val summary = VoicePilotAccessibilityService.dumpCurrentUi(this)
             VoicePilotLog.add(getString(R.string.log_ui_scan_tag, summary))
             val preview = summary.lineSequence().take(4).joinToString("\n")
-            status.text = preview.ifEmpty { getString(R.string.toast_ui_scan_none) }
+            scanPreview = preview.ifEmpty { getString(R.string.toast_ui_scan_none) }
+            setPanelStatus(scanPreview ?: getString(R.string.overlay_ready))
+        }
+
+        btnClapToggle?.setOnClickListener {
+            val newValue = !AudioTriggerEngine.isClapScrollEnabled(this)
+            AudioTriggerEngine.setClapScrollEnabled(this, newValue)
+            applyClapEnabled(newValue)
+            if (newValue) {
+                startAudioIfPossible()
+            }
+            VoicePilotLog.add(getString(if (newValue) R.string.log_clap_scroll_on else R.string.log_clap_scroll_off))
         }
 
         view.findViewById<Button>(R.id.btnOverlayStop).setOnClickListener {
@@ -130,28 +222,223 @@ class FloatingOverlayService : Service() {
 
         try {
             windowManager.addView(view, layoutParams)
-            overlayView = view
             isRunning = true
             VoicePilotLog.add(getString(R.string.log_floating_overlay_shown))
         } catch (e: Exception) {
             VoicePilotLog.add(getString(R.string.log_floating_overlay_add_failed, e.message ?: e.javaClass.simpleName))
             overlayView = null
+            bubbleView = null
+            panelView = null
+            bubbleDot = null
+            panelDot = null
+            overlayStatus = null
+            btnClapToggle = null
             isRunning = false
             stopSelf()
+            return
+        }
+
+        applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
+        updateStatusDots(AudioTriggerEngine.soundActive, false)
+        refreshIdleStatus()
+        view.post { clampAndUpdate() }
+    }
+
+    /** 버블(또는 패널 제목)을 끌면 이동하고, onTap 이 있으면 짧게 눌렀을 때 실행합니다. */
+    private fun attachDragHandler(target: View, onTap: (() -> Unit)?) {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        target.setOnTouchListener(object : View.OnTouchListener {
+            private var startX = 0
+            private var startY = 0
+            private var downRawX = 0f
+            private var downRawY = 0f
+            private var dragging = false
+
+            override fun onTouch(v: View, event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = layoutParams.x
+                        startY = layoutParams.y
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        dragging = false
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - downRawX
+                        val dy = event.rawY - downRawY
+                        if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                            dragging = true
+                        }
+                        if (dragging) {
+                            layoutParams.x = startX + dx.toInt()
+                            layoutParams.y = startY + dy.toInt()
+                            clampAndUpdate()
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!dragging) {
+                            onTap?.invoke()
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> return true
+                }
+                return false
+            }
+        })
+    }
+
+    /** 창이 화면 밖으로 나가지 않도록 위치를 가두고 다시 그립니다. */
+    private fun clampAndUpdate() {
+        val view = overlayView ?: return
+        val screen = screenSize()
+        val width = view.width
+        val height = view.height
+        val maxX = (screen.x - width).coerceAtLeast(0)
+        val maxY = (screen.y - height).coerceAtLeast(0)
+        layoutParams.x = layoutParams.x.coerceIn(0, maxX)
+        layoutParams.y = layoutParams.y.coerceIn(0, maxY)
+        try {
+            windowManager.updateViewLayout(view, layoutParams)
+        } catch (e: Exception) {
+            // 창이 이미 사라진 순간이면 무시합니다.
         }
     }
 
+    private fun screenSize(): Point {
+        val wm = getSystemService(WindowManager::class.java)
+        val bounds = wm?.currentWindowMetrics?.bounds
+        if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+            return Point(bounds.width(), bounds.height())
+        }
+        val dm = resources.displayMetrics
+        return Point(dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun expandPanel() {
+        val bubble = bubbleView ?: return
+        val panel = panelView ?: return
+        bubble.visibility = View.GONE
+        panel.visibility = View.VISIBLE
+        expanded = true
+        updateClapToggleUi()
+        overlayStatus?.text = scanPreview ?: idleStatusText()
+        overlayView?.post { clampAndUpdate() }
+    }
+
+    private fun collapsePanel() {
+        val bubble = bubbleView ?: return
+        val panel = panelView ?: return
+        panel.visibility = View.GONE
+        bubble.visibility = View.VISIBLE
+        expanded = false
+        overlayView?.post { clampAndUpdate() }
+    }
+
+    private fun hasMicPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun startAudioIfPossible() {
+        val current = audioEngine
+        if (current != null && current.isRunning) {
+            current.clapEnabled = AudioTriggerEngine.isClapScrollEnabled(this)
+            return
+        }
+        val engine = AudioTriggerEngine(this, audioListener)
+        engine.clapEnabled = AudioTriggerEngine.isClapScrollEnabled(this)
+        val ok = engine.start()
+        if (ok) {
+            audioEngine = engine
+            VoicePilotLog.add(
+                getString(
+                    R.string.log_audio_started_fmt,
+                    getString(if (engine.clapEnabled) R.string.common_on else R.string.common_off)
+                )
+            )
+            updateNotification()
+        }
+    }
+
+    private fun applyClapEnabled(enabled: Boolean) {
+        audioEngine?.clapEnabled = enabled
+        updateClapToggleUi()
+    }
+
+    private fun updateClapToggleUi() {
+        val enabled = AudioTriggerEngine.isClapScrollEnabled(this)
+        btnClapToggle?.text = getString(if (enabled) R.string.overlay_clap_on else R.string.overlay_clap_off)
+    }
+
+    private fun idleStatusText(): String = when {
+        AudioTriggerEngine.engineRunning -> getString(R.string.overlay_status_listening)
+        hasMicPermission() -> getString(R.string.overlay_ready)
+        else -> getString(R.string.overlay_status_no_mic)
+    }
+
+    private fun refreshIdleStatus() {
+        setPanelStatus(scanPreview ?: idleStatusText())
+    }
+
+    private fun setPanelStatus(text: String) {
+        overlayStatus?.text = text
+    }
+
+    private fun updateStatusDots(soundActive: Boolean, clapFlash: Boolean) {
+        val colorRes = when {
+            clapFlash -> R.color.dot_clap
+            AudioTriggerEngine.engineRunning -> if (soundActive) R.color.dot_sound else R.color.dot_listening
+            else -> R.color.dot_idle
+        }
+        val tint = ColorStateList.valueOf(getColor(colorRes))
+        bubbleDot?.backgroundTintList = tint
+        panelDot?.backgroundTintList = tint
+    }
+
+    private fun flashClapIndicator() {
+        clapFlashActive = true
+        updateStatusDots(true, true)
+        mainHandler.removeCallbacks(clapFlashEnd)
+        mainHandler.postDelayed(clapFlashEnd, 400L)
+    }
+
     override fun onDestroy() {
+        destroyed = true
+        mainHandler.removeCallbacksAndMessages(null)
+        clapFlashActive = false
+
+        val engine = audioEngine
+        audioEngine = null
+        if (engine != null) {
+            try {
+                engine.stop()
+            } catch (e: Exception) {
+                // 이미 멈춘 경우는 무시합니다.
+            }
+        }
+
         val view = overlayView
+        overlayView = null
+        bubbleView = null
+        panelView = null
+        bubbleDot = null
+        panelDot = null
+        overlayStatus = null
+        btnClapToggle = null
         if (view != null) {
             try {
-                windowManager.removeView(view)
+                windowManager.removeViewImmediate(view)
             } catch (e: Exception) {
                 // 이미 화면에서 사라졌으면 무시합니다.
             }
         }
-        overlayView = null
         isRunning = false
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
         VoicePilotLog.add(getString(R.string.log_floating_stopped))
         super.onDestroy()
     }
@@ -174,17 +461,33 @@ class FloatingOverlayService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val textRes = if (AudioTriggerEngine.engineRunning) {
+            R.string.overlay_notification_text_mic
+        } else {
+            R.string.overlay_notification_text
+        }
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.overlay_notification_title))
-            .setContentText(getString(R.string.overlay_notification_text))
+            .setContentText(getString(textRes))
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(openApp)
             .build()
     }
 
+    private fun updateNotification() {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.notify(NOTIFICATION_ID, buildNotification())
+        } catch (e: Exception) {
+            // 알림을 갱신하지 못해도 서비스 동작에는 영향이 없습니다.
+        }
+    }
+
     companion object {
         const val ACTION_STOP = "com.jihoon.voicepilot.action.STOP_OVERLAY"
+        const val ACTION_SET_CLAP = "com.jihoon.voicepilot.action.SET_CLAP"
+        const val EXTRA_CLAP_ENABLED = "clap_enabled"
         private const val CHANNEL_ID = "voicepilot_overlay"
         private const val NOTIFICATION_ID = 1001
 

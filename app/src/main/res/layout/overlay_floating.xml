@@ -1,65 +1,180 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  2단계 플로팅 오버레이.
+  - 접힌 상태: 작은 원형 VP 버블 (상태 점 색으로 마이크·소리 감지 표시)
+  - 펼친 상태: 박수 스크롤 토글, 스크롤 ↓/↑, UI 스캔, 접기, 정지 버튼이 있는 컴팩트 패널
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_overlay_panel"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:layout_height="wrap_content">
 
-    <TextView
-        android:id="@+id/overlayDragHandle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:padding="4dp"
-        android:text="@string/overlay_drag_handle"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp"
-        android:textStyle="bold" />
+    <FrameLayout
+        android:id="@+id/overlayBubble"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_overlay_bubble"
+        android:contentDescription="@string/overlay_bubble_desc">
 
-    <TextView
-        android:id="@+id/overlayStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:maxLines="8"
-        android:maxWidth="230dp"
-        android:text="@string/overlay_ready"
-        android:textColor="#CCFFFFFF"
-        android:textSize="11sp" />
-
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btnOverlayScan"
+        <TextView
+            android:id="@+id/tvBubbleLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minHeight="0dp"
+            android:layout_gravity="center"
+            android:text="@string/overlay_bubble_label"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <View
+            android:id="@+id/viewStatusDot"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="6dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_status_dot" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/overlayPanel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_overlay_panel"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/overlayDragHandle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="4dp"
+                android:text="@string/overlay_drag_handle"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <View
+                android:id="@+id/viewPanelStatusDot"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_status_dot" />
+
+            <Button
+                android:id="@+id/btnOverlayCollapse"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="10dp"
+                android:paddingTop="4dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="4dp"
+                android:text="@string/btn_collapse_short"
+                android:textAllCaps="false"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/overlayStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="4"
+            android:maxWidth="235dp"
+            android:text="@string/overlay_ready"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btnOverlayClapToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:minWidth="0dp"
+            android:minHeight="0dp"
             android:paddingLeft="12dp"
-            android:paddingTop="8dp"
+            android:paddingTop="6dp"
             android:paddingRight="12dp"
-            android:paddingBottom="8dp"
-            android:text="@string/btn_scan_short"
+            android:paddingBottom="6dp"
+            android:text="@string/overlay_clap_off"
+            android:textAllCaps="false"
             android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnOverlayScrollDown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="8dp"
+                android:paddingTop="8dp"
+                android:paddingRight="8dp"
+                android:paddingBottom="8dp"
+                android:text="@string/btn_scroll_down_short"
+                android:textAllCaps="false"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnOverlayScrollUp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="8dp"
+                android:paddingTop="8dp"
+                android:paddingRight="8dp"
+                android:paddingBottom="8dp"
+                android:text="@string/btn_scroll_up_short"
+                android:textAllCaps="false"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnOverlayScan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingLeft="8dp"
+                android:paddingTop="8dp"
+                android:paddingRight="8dp"
+                android:paddingBottom="8dp"
+                android:text="@string/btn_scan_short"
+                android:textAllCaps="false"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnOverlayStop"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginTop="6dp"
             android:backgroundTint="#D32F2F"
-            android:minHeight="0dp"
             android:minWidth="0dp"
-            android:paddingLeft="14dp"
+            android:minHeight="0dp"
+            android:paddingLeft="18dp"
             android:paddingTop="8dp"
-            android:paddingRight="14dp"
+            android:paddingRight="18dp"
             android:paddingBottom="8dp"
             android:text="@string/btn_stop_short"
+            android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="12sp" />
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>
