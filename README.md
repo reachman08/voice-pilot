@@ -1,4 +1,4 @@
-# VoicePilot · 5.0.2 (잘린 JSON 원문 노출 수정)
+# VoicePilot · 5.0.3 (마이크·VAD 감도 수정 · 조용한 무시 완화)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**입니다.
 5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 VP 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
@@ -14,9 +14,22 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 10 / versionName 0.5.2**
+- 버전: **versionCode 11 / versionName 0.5.3**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0.3 변경 사항 (마이크 소스 · VAD 감도 · 상태 점 · 조용한 무시 완화)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| VAD 마이크 소스 변경 | `HandsFreeSessionManager.kt` | `VadLoop.createAudioRecord()` 가 통화용 `VOICE_COMMUNICATION` 대신 음성 인식용 `VOICE_RECOGNITION` 을 1순위로 쓰고, 초기화 실패 시 `MIC` 로 폴백합니다. 삼성 갤럭시의 강한 통화용 하드웨어 노이즈 억제로 보통 거리 목소리가 기준 RMS 를 넘지 못하던 문제를 해결했고, TTS 중에는 게이트로 에코를 막으므로 통화용 `AcousticEchoCanceler` 는 켜지 않습니다 |
+| 🎤 Ask AI 녹음 소스 통일 | `VoiceQueryRecorder.kt` | `VOICE_RECOGNITION` 우선 + `MIC` 폴백으로 VAD 와 동일하게 맞춤 |
+| VAD 감도 · 소음 바닥 상한 현실화 | `HandsFreeSessionManager.kt`, `RemoteConfigManager.kt`, `releases/config.json` | 기본(보통) `MIN_SPEECH_RMS` 220 → **120**, 높음 110 → **70**, 낮음 700 → **280**. `SPEECH_NOISE_FACTOR` 2.0 → **1.65**(높음 1.45 · 낮음 2.2). `MAX_NOISE_FLOOR` 4000 → **600**(배경 소음이 커도 임계값이 무한정 높아지지 않게). `MIN_ACTIVE_MS` 240 → **180**, `MIN_UTTERANCE_MS` 420 → **300**, `ONSET_FRAMES` **2** 유지. `config.json` `vadMinRms` 120 |
+| 상태 점 시각 피드백 | `HandsFreeSessionManager.kt`, `FloatingOverlayService.kt` | VAD 대기 상태 `State.WAITING` 추가. 상태 점이 **주황(VAD 대기) → 보라(Listening, `dot_recording`) → 노랑(처리 중 `THINKING`, `dot_thinking`)** 으로 말을 시작하자마자 바로 바뀝니다. 민감 앱 일시정지는 빨강 유지 |
+| 사용자 언어 발화 조용한 무시 완화 | `GeminiPrefs.kt`, `releases/config.json`, `HandsFreeSessionManager.kt` | `commandLanguageInstruction()` 에서 "no clear user command" 문구를 빼고, 다른 언어 배경 미디어 대사나 순수 잡음일 때만 침묵하도록 변경. 사용자 언어(예: 한국어) 음성이 조금이라도 들리면 `heard` 에 적고 명령이면 실행, 불명확하면 `"잘 못 들었어요, 한 번만 다시 말씀해 주세요"` 처럼 짧게 반응합니다. Gemini 가 `heard` 를 채웠는데 빈 응답을 돌려주면 앱이 `hf_unclear_reply` 로 다시 말해 달라고 안내합니다 |
+| 버전·다국어·배포 | `app/build.gradle.kts`, `values*/strings.xml`, `releases/config.json` | `versionCode 11`, `versionName "0.5.3"`. 새 문자열 2개 추가 후 세 언어 **387개 키 100% 동기화**. `config.json` `latestVersionCode: 11`, `latestVersionName: "0.5.3"`, 새 `releaseNotes` |
 
 ---
 
@@ -147,7 +160,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
   - Barge-in: 서버가 `interrupted: true` 를 보내거나, 로컬 VAD 가 모델 목소리 재생 중 사용자 음성을 크게 감지하면 `AudioTrack.pause()/flush()` 로 즉시 끊고 새 발화를 기다립니다. (이후 그 턴의 남은 오디오는 버리고 다음 턴부터 재생)
   - 툴 실행: `toolCall.functionCalls` 수신 → `ActionExecutor.executeAction(...)` 실행 → `toolResponse.functionResponses` 로 결과 회신 → 잠시 뒤 최신 UI 트리 재전송.
 - **엔진 B · VAD 연속 모드 (`HandsFreeSessionManager.VadLoop`)**:
-  - 16kHz 모노 `AudioRecord`(VOICE_COMMUNICATION + 가능 시 AEC)로 주변 소음 바닥(noise floor)을 **자동 보정**(시작·재개 시 약 0.8초 캘리브레이션).
+  - 16kHz 모노 `AudioRecord`(0.5.3: VOICE_RECOGNITION → 실패 시 MIC 폴백, 가능 시 AGC)로 주변 소음 바닥(noise floor)을 **자동 보정**(시작·재개 시 약 0.8초 캘리브레이션).
   - 말소리 시작(60ms 이상) 감지 → 500ms 프리롤과 함께 녹음 → **1.2초 무음**(발화 종료) 또는 최대 12초에서 WAV(16kHz 16-bit 모노, 메모리에만) 생성.
   - `ScreenCaptureService.captureJpeg`(세션 활성 시) + `dumpCurrentUi()` 와 함께 기존 **3단계 `GeminiClient`(REST 모델, 기본 `gemini-3.5-flash-lite`)** 로 전송.
   - 응답이 오면 자막 표시 + `TtsSpeaker` 로 읽어 주기 + `action` 이 있으면 `ActionExecutor.executeAction` 실행. **TTS 발화가 완전히 끝날 때까지 마이크 입력을 게이트**(추가 350ms 여유)해서 에코/하울링을 막고, 끝나면 자동으로 다시 듣기 상태로 돌아갑니다.
@@ -174,7 +187,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 10 / versionName 0.5.2)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 11 / versionName 0.5.3)
 > 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
@@ -240,7 +253,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 - **10분 자동 종료**: 켜 둔 채 잊어버려도 10분이 지나면 스스로 꺼집니다.
 - **민감 앱 보호**: 은행·결제·비밀번호 관리자 앱(패키지에 `bank`, `pay`, `pass`, `wallet`, `kakaopay`, `toss`, `paypay`, `rakutenpay`, `smbc`, `mufg`, `mizuho`, `sbi` 등이 포함)이 화면에 나타나면 화면 캡처·마이크 전송·조작을 **즉시 멈추고** 패널에 `⚠️ 민감 앱(...)이 앞에 있어 … 일시정지 중입니다` 를 표시합니다. 다른 앱으로 돌아가면 자동으로 다시 시작됩니다.
-- **에코 방지**: VAD 모드에서는 TTS 가 말을 마칠 때까지 마이크 입력을 게이트하고, 두 엔진 모두 가능한 기기에서는 `AcousticEchoCanceler` 를 켭니다. Live 모드에서는 모델 목소리 재생 중 사용자 음성이 크게 들리면 즉시 모델 목소리를 끊습니다(Barge-in).
+- **에코 방지**: VAD 모드에서는 TTS 가 말을 마칠 때까지 마이크 입력을 게이트해 에코를 막습니다(0.5.3부터 통화용 `AcousticEchoCanceler` 대신 음성 인식용 `VOICE_RECOGNITION` 소스를 씁니다). Live 모드에서는 모델 목소리 재생 중 사용자 음성이 크게 들리면 즉시 모델 목소리를 끊습니다(Barge-in).
 
 ### 3-6. 기존 1~3단계 테스트 (그대로 사용 가능)
 
@@ -293,7 +306,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.2, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/

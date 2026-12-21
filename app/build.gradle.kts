@@ -11,8 +11,8 @@ android {
         applicationId = "com.jihoon.voicepilot"
         minSdk = 33
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.5.2"
+        versionCode = 11
+        versionName = "0.5.3"
     }
 
     buildTypes {

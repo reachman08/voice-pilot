@@ -1144,6 +1144,10 @@ class FloatingOverlayService : Service() {
         val colorRes = when {
             handsFreeManager != null -> when {
                 handsFreeState == HandsFreeSessionManager.State.PAUSED_SENSITIVE -> R.color.dot_sensitive
+                // 0.5.3: 말소리를 기다리는 VAD 대기(주황) → 듣는 중(LISTENING, 보라) → 처리 중(THINKING, 노랑)으로
+                //        말을 시작하자마자 바로 바뀌는 것이 보이도록 상태 점 색을 맞춥니다.
+                handsFreeState == HandsFreeSessionManager.State.LISTENING -> R.color.dot_recording
+                handsFreeState == HandsFreeSessionManager.State.THINKING -> R.color.dot_thinking
                 handsFreeEngine == HandsFreeSessionManager.Engine.VAD -> R.color.dot_handsfree_vad
                 else -> R.color.dot_handsfree_live
             }

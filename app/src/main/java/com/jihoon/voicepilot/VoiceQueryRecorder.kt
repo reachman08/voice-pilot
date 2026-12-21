@@ -85,24 +85,8 @@ class VoiceQueryRecorder(
         }
         val bufferBytes = maxOf(minBuffer, SAMPLE_RATE * 2 / 5) // 약 0.2초 분량 이상
 
-        val record = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferBytes
-            )
-        } catch (e: Exception) {
-            listener.onError(appContext.getString(R.string.log_voice_recorder_init_failed))
-            return false
-        }
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            try {
-                record.release()
-            } catch (e: Exception) {
-                // 무시합니다.
-            }
+        val record = createAudioRecord(bufferBytes)
+        if (record == null) {
             listener.onError(appContext.getString(R.string.log_voice_recorder_init_failed))
             return false
         }
@@ -262,6 +246,39 @@ class VoiceQueryRecorder(
                 // 콜백 도중 화면이 사라진 경우 등은 무시합니다.
             }
         }
+    }
+
+    /**
+     * 0.5.3: 핸즈프리 VAD 와 같은 마이크 소스를 씁니다 — 음성 인식용 VOICE_RECOGNITION 을 1순위로 쓰고,
+     * 초기화에 실패하면 일반 MIC 로 폴백합니다. (통화용 소스는 노이즈 억제가 강해 작은 목소리가 묻힘)
+     */
+    private fun createAudioRecord(bufferBytes: Int): AudioRecord? {
+        val sources = intArrayOf(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC
+        )
+        for (source in sources) {
+            val record = try {
+                AudioRecord(
+                    source,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes
+                )
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            if (record.state == AudioRecord.STATE_INITIALIZED) {
+                return record
+            }
+            try {
+                record.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+        }
+        return null
     }
 
     companion object {

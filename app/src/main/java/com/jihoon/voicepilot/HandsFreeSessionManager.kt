@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
@@ -26,7 +25,7 @@ import kotlin.math.sqrt
  *   · 3~4초 안에 setupComplete 를 못 받거나 onFailure/onClosed(권한·모델 미지원·네트워크 오류)가 오면
  *     즉시 자동으로 **VAD 연속 핸즈프리 모드**로 전환합니다. (어떤 Gemini API 키로도 버튼 없이 동작)
  * - VAD 연속 루프:
- *     · AudioRecord(16kHz, VOICE_COMMUNICATION + AcousticEchoCanceler)로 주변 소음 바닥을 자동 보정하며
+ *     · AudioRecord(16kHz, VOICE_RECOGNITION → 실패 시 MIC 폴백 + AGC)로 주변 소음 바닥을 자동 보정하며
  *       말소리 시작을 감지 → 녹음 → 1.2초 무음(발화 종료) 감지 시 WAV 로 묶어
  *       ScreenCaptureService.captureJpeg + dumpCurrentUi() 와 함께 기존 3단계 GeminiClient(REST)로 전송
  *     · 자막 표시 + TtsSpeaker 음성 출력 + action 실행 → TtsSpeaker 발화가 완전히 끝날 때까지
@@ -64,7 +63,8 @@ class HandsFreeSessionManager(
 
     enum class Engine { NONE, LIVE, VAD }
 
-    enum class State { IDLE, CONNECTING, LISTENING, THINKING, SPEAKING, PAUSED_SENSITIVE }
+    // 0.5.3: WAITING = VAD 모드에서 말소리를 기다리는 대기 상태(주황 점), LISTENING = 말소리를 듣는 중(보라 점)
+    enum class State { IDLE, CONNECTING, WAITING, LISTENING, THINKING, SPEAKING, PAUSED_SENSITIVE }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -391,7 +391,12 @@ class HandsFreeSessionManager(
             listener.onLog(msg)
             liveClient?.onSensitivePause(false)
             vadLoop?.pauseForSensitive(false)
-            val resumed = if (engine == Engine.NONE) State.CONNECTING else State.LISTENING
+            val resumed = when (engine) {
+                Engine.NONE -> State.CONNECTING
+                // 0.5.3: VAD 는 말소리를 기다리는 WAITING, Live 는 LISTENING 으로 복귀합니다.
+                Engine.VAD -> State.WAITING
+                else -> State.LISTENING
+            }
             setState(resumed, force = true)
         }
     }
@@ -540,7 +545,7 @@ class HandsFreeSessionManager(
             setState(State.PAUSED_SENSITIVE, force = true)
         } else {
             listener.onStatus(context.getString(R.string.hf_status_vad_ready))
-            setState(State.LISTENING, force = true)
+            setState(State.WAITING, force = true)
         }
     }
 
@@ -566,7 +571,6 @@ class HandsFreeSessionManager(
 
         private var worker: Thread? = null
         private var record: AudioRecord? = null
-        private var echoCanceler: AcousticEchoCanceler? = null
         /** 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)를 켜 둡니다. */
         private var gainControl: AutomaticGainControl? = null
 
@@ -585,36 +589,10 @@ class HandsFreeSessionManager(
                 AudioRecord.ERROR
             }
             if (minBuffer <= 0) return false
-            val rec = try {
-                AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                    VAD_SAMPLE_RATE,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    max(minBuffer, VAD_FRAME_SAMPLES * 2 * 8)
-                )
-            } catch (e: Exception) {
-                null
-            } ?: return false
-            if (rec.state != AudioRecord.STATE_INITIALIZED) {
-                try {
-                    rec.release()
-                } catch (e: Exception) {
-                    // 무시합니다.
-                }
-                return false
-            }
-            try {
-                if (AcousticEchoCanceler.isAvailable()) {
-                    val canceler = AcousticEchoCanceler.create(rec.audioSessionId)
-                    if (canceler != null) {
-                        canceler.enabled = true
-                        echoCanceler = canceler
-                    }
-                }
-            } catch (e: Exception) {
-                echoCanceler = null
-            }
+            val rec = createAudioRecord(max(minBuffer, VAD_FRAME_SAMPLES * 2 * 8)) ?: return false
+            // 0.5.3: 통화용 AcousticEchoCanceler 는 더 이상 켜지 않습니다.
+            //         VAD 루프는 TtsSpeaker.isSpeaking 동안 마이크 입력을 게이트해 에코를 막으므로 불필요하고,
+            //         통화용 오디오 처리 경로가 삼성 갤럭시에서 작은 목소리를 묻히게 만듭니다.
             // 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)도 함께 켭니다.
             try {
                 if (AutomaticGainControl.isAvailable()) {
@@ -637,6 +615,40 @@ class HandsFreeSessionManager(
             return true
         }
 
+        /**
+         * 0.5.3: 마이크 소스 — 통화용 VOICE_COMMUNICATION 은 삼성 갤럭시의 하드웨어 노이즈 억제가
+         * 너무 강해서 보통 거리 목소리가 MIN_SPEECH_RMS 를 넘지 못하고 VAD 가 계속 주황색만 깜빡였습니다.
+         * 음성 인식용 VOICE_RECOGNITION 을 1순위로 쓰고, 초기화에 실패하면 일반 MIC 로 폴백합니다.
+         */
+        private fun createAudioRecord(bufferSize: Int): AudioRecord? {
+            val sources = intArrayOf(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.MIC
+            )
+            for (source in sources) {
+                val rec = try {
+                    AudioRecord(
+                        source,
+                        VAD_SAMPLE_RATE,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                        bufferSize
+                    )
+                } catch (e: Exception) {
+                    null
+                } ?: continue
+                if (rec.state == AudioRecord.STATE_INITIALIZED) {
+                    return rec
+                }
+                try {
+                    rec.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+            }
+            return null
+        }
+
         fun stop() {
             alive = false
             processing = false
@@ -656,12 +668,6 @@ class HandsFreeSessionManager(
                 }
             }
             worker = null
-            try {
-                echoCanceler?.release()
-            } catch (e: Exception) {
-                // 무시합니다.
-            }
-            echoCanceler = null
             try {
                 gainControl?.release()
             } catch (e: Exception) {
@@ -930,12 +936,6 @@ class HandsFreeSessionManager(
                 }
                 if (record === rec) record = null
                 try {
-                    echoCanceler?.release()
-                } catch (e: Exception) {
-                    // 무시합니다.
-                }
-                echoCanceler = null
-                try {
                     gainControl?.release()
                 } catch (e: Exception) {
                     // 무시합니다.
@@ -1013,7 +1013,7 @@ class HandsFreeSessionManager(
         if (TtsSpeaker.isSpeaking) {
             setState(State.SPEAKING, force = true)
         } else {
-            setState(State.LISTENING, force = true)
+            setState(State.WAITING, force = true)
         }
         listener.onStatus(context.getString(R.string.hf_status_vad_ready))
     }
@@ -1039,7 +1039,7 @@ class HandsFreeSessionManager(
             releaseMediaFocus()
         }
         if (!pausedForSensitive && engine == Engine.VAD) {
-            setState(State.LISTENING, force = true)
+            setState(State.WAITING, force = true)
         }
     }
 
@@ -1164,9 +1164,38 @@ class HandsFreeSessionManager(
             return
         }
 
-        // 4.2: 배경 미디어(유튜브 대사 등)만 들렸거나 명령이 없을 때 — 조용히 무시
+        // 4.2: 배경 미디어(유튜브 대사 등)만 들렸거나 순수 잡음일 때 — 조용히 무시
         if (turn <= 1 && speech.isEmpty() && actions.isEmpty() && !reply.continueLoop) {
-            listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, said.ifEmpty { "-" }))
+            if (said.isNotEmpty()) {
+                // 0.5.3: Gemini 가 사용자의 말을 받아쓰긴 했는데 빈 응답을 돌려준 경우 —
+                //        조용히 넘기지 않고 짧게 다시 말해 달라고 안내합니다.
+                val unclear = context.getString(R.string.hf_unclear_reply)
+                listener.onLog(context.getString(R.string.log_hf_unclear_heard_fmt, said))
+                notifySubtitle(GeminiClient.formatWithHeard(said, unclear))
+                TtsSpeaker.speak(unclear, Locale.getDefault().language)
+                setState(State.SPEAKING, force = true)
+                val thread = Thread({
+                    TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+                    try {
+                        Thread.sleep(ECHO_GRACE_MS)
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                    vadLoop?.finishProcessing()
+                    mainHandler.post {
+                        if (running && engine == Engine.VAD && !pausedForSensitive) {
+                            setState(State.WAITING, force = true)
+                        }
+                        if (running && engine == Engine.VAD && !TtsSpeaker.isSpeaking) {
+                            releaseMediaFocus()
+                        }
+                    }
+                }, "VoicePilotTtsGate")
+                thread.isDaemon = true
+                thread.start()
+                return
+            }
+            listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, "-"))
             finishVadAfter(0L)
             return
         }
@@ -1231,7 +1260,7 @@ class HandsFreeSessionManager(
             vadLoop?.finishProcessing()
             mainHandler.post {
                 if (running && engine == Engine.VAD && !pausedForSensitive) {
-                    setState(State.LISTENING, force = true)
+                    setState(State.WAITING, force = true)
                 }
                 if (running && engine == Engine.VAD && !TtsSpeaker.isSpeaking) {
                     // 4.2: 응답과 TTS 가 끝나면 미디어 포커스를 풀어 유튜브 소리를 되살립니다.
@@ -1405,7 +1434,7 @@ class HandsFreeSessionManager(
         val resume = Runnable {
             if (!running || engine != Engine.VAD) return@Runnable
             vadLoop?.finishProcessing()
-            if (!pausedForSensitive) setState(State.LISTENING, force = true)
+            if (!pausedForSensitive) setState(State.WAITING, force = true)
             if (!TtsSpeaker.isSpeaking) releaseMediaFocus()
         }
         if (delayMs <= 0L) {
@@ -1470,12 +1499,12 @@ class HandsFreeSessionManager(
         private const val RELATIVE_END_SILENCE_MS = 700 // 4.2: 발화 피크 대비 에너지 급하강 시 더 빨리 종료
         private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주
         private const val LIVE_FORCE_FOCUS_MS = 8_000L // 4.2: Live 모드 더블탭 시 미디어 일시정지 유지 시간
-        private const val MIN_ACTIVE_MS = 240
-        private const val MIN_UTTERANCE_MS = 420
+        private const val MIN_ACTIVE_MS = 180 // 0.5.3: 240 → 180 (짧은 대답도 받아들이게)
+        private const val MIN_UTTERANCE_MS = 300 // 0.5.3: 420 → 300
         private const val MIN_NOISE_FLOOR = 30.0
-        private const val MAX_NOISE_FLOOR = 4000.0
-        private const val MIN_SPEECH_RMS = 220.0 // 0.5.1: 350 → 220 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
-        private const val SPEECH_NOISE_FACTOR = 2.0 // 0.5.1: 2.4 → 2.0 (소음 바닥보다 조금만 커도 발화로 인식)
+        private const val MAX_NOISE_FLOOR = 600.0 // 0.5.3: 4000 → 600 (배경 소음이 커도 임계값이 무한정 높아지지 않게)
+        private const val MIN_SPEECH_RMS = 120.0 // 0.5.3: 220 → 120 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
+        private const val SPEECH_NOISE_FACTOR = 1.65 // 0.5.3: 2.0 → 1.65 (소음 바닥보다 조금만 커도 발화로 인식)
         private const val ECHO_GRACE_MS = 350L
         private const val ERROR_RESUME_DELAY_MS = 900L
         private const val TTS_WAIT_MAX_MS = 20_000L

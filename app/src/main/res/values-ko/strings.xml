@@ -385,7 +385,9 @@
     <string name="lang_en">English (en)</string>
     <string name="voice_language_hint">언어를 고르면 유튜브 등에서 다른 언어로 나오는 배경 소리를 무시하고, 고른 언어의 명령에만 반응합니다.</string>
     <string name="log_command_language_set_fmt">명령 언어: %1$s</string>
-    <string name="log_hf_media_ignored_fmt">배경 미디어/명령 없음 → 조용히 무시 (들린 말: %1$s)</string>
+    <string name="log_hf_media_ignored_fmt">배경 미디어/잡음 → 조용히 무시 (들린 말: %1$s)</string>
+    <string name="hf_unclear_reply">잘 못 들었어요, 한 번만 다시 말씀해 주세요.</string>
+    <string name="log_hf_unclear_heard_fmt">들린 말(%1$s)에 빈 응답 → 다시 말해 달라고 안내</string>
 
     <!-- 4.3 · 화면 꺼짐 유지 (WAKE_LOCK · 배터리 제한 없음) -->
     <string name="log_hf_wake_lock_acquired">화면 꺼짐 대기 시작 (PARTIAL_WAKE_LOCK 유지)</string>

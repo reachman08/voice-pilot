@@ -107,10 +107,15 @@ object GeminiPrefs {
             LANG_EN -> "English (en)"
             else -> return ""
         }
-        return "LANGUAGE RULE: The user speaks ONLY in $label. Ignore any background media/YouTube speech in other " +
-            "languages (or distant/secondary audio). If the audio only contains background video dialogue or no " +
-            "clear user command in $label, set \"action\" to null and \"speech\" to an empty string \"\" so the " +
-            "assistant stays silent and does not react to the video."
+        return "LANGUAGE RULE: The user speaks ONLY in $label. Ignore background media/YouTube speech in other " +
+            "languages (or pure noise) — for that, leave \"heard\" empty and stay silent. NEVER stay silent when you " +
+            "hear ANY speech in $label, even if it is faint, short or unclear: always write what you heard in " +
+            "\"heard\", run the matching command in \"actions\" if it is a request, and put a short reply in " +
+            "\"speech\". If the words in $label are unclear or ambiguous, do NOT set \"speech\" to an empty string — " +
+            "reply briefly asking to say it again (for example \"잘 못 들었어요, 한 번만 다시 말씀해 주세요\" in Korean, " +
+            "\"よく聞き取れませんでした。もう一度お願いします\" in Japanese, \"I didn't catch that, please say it again\" " +
+            "in English). Set \"speech\" to an empty string \"\" ONLY when the audio contains only background " +
+            "video/YouTube dialogue in another language or pure noise — never when $label speech is present."
     }
 
     /** Context 없이 부르는 버전 (GeminiClient 전용) */

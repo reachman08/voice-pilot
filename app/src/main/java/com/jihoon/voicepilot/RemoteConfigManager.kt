@@ -41,8 +41,8 @@ object RemoteConfigManager {
     private const val MAX_CONFIG_BYTES = 64 * 1024
 
     /** 내장 VAD 기본값 (원격 값도, 사용자의 직접 선택도 없을 때) */
-    const val DEFAULT_VAD_MIN_RMS = 220.0 // 0.5.1: 350 → 220 (작은 목소리도 놓치지 않게)
-    const val DEFAULT_VAD_NOISE_FACTOR = 2.0 // 0.5.1: 2.4 → 2.0
+    const val DEFAULT_VAD_MIN_RMS = 120.0 // 0.5.3: 220 → 120 (보통 거리 목소리도 넘게)
+    const val DEFAULT_VAD_NOISE_FACTOR = 1.65 // 0.5.3: 2.0 → 1.65
     const val DEFAULT_VAD_SILENCE_MS = 1200
 
     /** 0.5.1: 예비 모델 기본 목록 (config.json 의 fallbackModels 가 없거나 비었을 때) */
@@ -318,14 +318,14 @@ object RemoteConfigManager {
     fun effectiveVadParams(context: Context): VadParams {
         when (userSensitivity(context)) {
             SENSITIVITY_LOW -> return VadParams(
-                minRms = 700.0,
-                noiseFactor = 3.6,
+                minRms = 280.0, // 0.5.3: 700 → 280
+                noiseFactor = 2.2, // 0.5.3: 3.6 → 2.2
                 endSilenceMs = 1400,
                 manual = true
             )
             SENSITIVITY_HIGH -> return VadParams(
-                minRms = 110.0, // 0.5.1: 180 → 110 (작은 목소리도 민감하게)
-                noiseFactor = 1.7,
+                minRms = 70.0, // 0.5.3: 110 → 70 (작은 목소리도 민감하게)
+                noiseFactor = 1.45, // 0.5.3: 1.7 → 1.45
                 endSilenceMs = 1000,
                 manual = true
             )
