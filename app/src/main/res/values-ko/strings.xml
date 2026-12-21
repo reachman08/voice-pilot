@@ -411,4 +411,22 @@
     <string name="wake_word_status_off">호출어 모드: 꺼짐 (OFF) — 모든 말에 반응합니다</string>
     <string name="wake_word_hint">한국어 유튜브를 보면서 완전히 손대지 않고 쓰고 싶을 때 켜세요. \'노아 재생해\', \'노아 멈춰\'처럼 말 앞에 \'노아\'(또는 Noah·ノア·파일럿·Pilot)를 붙인 말에만 반응하고, 유튜브 대사에는 조용히 무시합니다.</string>
     <string name="log_wake_word_set_fmt">호출어 모드: %1$s</string>
+    <!-- 5.0 · 범용 폰 제어: 이름 기반 클릭 · 비율 좌표 · 설정 · URL · 자율 루프 -->
+    <string name="log_click_text_not_found">화면에서 글자·버튼을 찾지 못했습니다: %1$s</string>
+    <string name="log_text_click_node_ok">글자 \"%1$s\"을(를) 접근성 노드로 누름</string>
+    <string name="log_text_click_bounds_ok">글자 \"%1$s\"을(를) 요소 가운데 좌표로 누름(폴백)</string>
+    <string name="log_text_long_click_node_ok">글자 \"%1$s\"을(를) 접근성 노드로 길게 누름</string>
+    <string name="log_text_long_click_bounds_ok">글자 \"%1$s\"을(를) 요소 가운데 좌표로 길게 누름(폴백)</string>
+    <string name="log_double_tap">두 번 탭 (%1$.1f, %2$.1f) 전송: %3$s</string>
+    <string name="log_long_press">길게 누르기 (%1$.1f, %2$.1f) %3$d ms 전송: %4$s</string>
+    <string name="log_wait_action">%1$d ms 대기</string>
+    <string name="log_action_limit_fmt">액션이 너무 많습니다(%1$d개) — 앞의 %2$d개만 실행합니다</string>
+    <string name="log_open_settings_ok">설정 화면 열기: %1$s</string>
+    <string name="log_open_settings_failed">설정 화면을 열지 못했습니다(%1$s): %2$s</string>
+    <string name="log_open_url_ok">주소 열기: %1$s</string>
+    <string name="log_open_url_failed">주소를 열지 못했습니다(%1$s): %2$s</string>
+    <string name="log_autoloop_turn_fmt">자율 루프 %1$d/%2$d턴 — 액션 %3$d개, 계속: %4$s</string>
+    <string name="log_autoloop_recheck_fmt">동작 후 화면 다시 확인 — %1$d ms 대기 뒤 %2$d/%3$d턴</string>
+    <string name="log_autoloop_max_reached_fmt">자율 루프 최대 %1$d턴에 도달 — 마무리합니다</string>
+    <string name="overlay_speech_bubble_placeholder">🗣️ 질문과 대답이 여기에 표시됩니다</string>
 </resources>

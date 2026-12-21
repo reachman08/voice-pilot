@@ -68,6 +68,12 @@ class FloatingOverlayService : Service() {
     private var tvOverlayAiAnswer: TextView? = null
     private var btnOverlayHandsFree: Button? = null
 
+    // ---- 5.0: 접힌 VP 버블 옆에 뜨는 작은 풍선말(말풍선) 창 ----
+    private var speechBubbleView: View? = null
+    private var speechBubbleParams: WindowManager.LayoutParams? = null
+    private var speechBubbleText: TextView? = null
+    private val speechHideRunnable = Runnable { hideSpeechBubble(animate = true) }
+
     // ---- 4단계 핸즈프리 상태 ----
     private var handsFreeManager: HandsFreeSessionManager? = null
     private var handsFreeEngine: HandsFreeSessionManager.Engine = HandsFreeSessionManager.Engine.NONE
@@ -670,13 +676,20 @@ class FloatingOverlayService : Service() {
             if (shot != null) {
                 VoicePilotLog.add(getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
             }
+            val size = try {
+                ActionExecutor(this).screenSize()
+            } catch (e: Exception) {
+                null
+            }
             GeminiClient.ask(
                 GeminiClient.Query(
                     apiKey = apiKey,
                     model = model,
                     audioWav = wav,
                     screenshotJpeg = shot,
-                    uiTree = uiTree
+                    uiTree = uiTree,
+                    screenWidth = size?.x ?: 0,
+                    screenHeight = size?.y ?: 0
                 )
             ) { reply ->
                 if (!destroyed) handleVoiceAiReply(reply)
@@ -713,22 +726,39 @@ class FloatingOverlayService : Service() {
             showAiAnswer(GeminiClient.formatWithHeard(heard, getString(R.string.overlay_ai_empty_reply)))
         }
 
-        val actionJson = reply.actionJson
-        if (actionJson != null) {
-            val actionName = actionLabel(actionJson)
-            val ok = ActionExecutor(this).executeAction(actionJson)
-            VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
-            val message = if (ok) {
-                getString(R.string.overlay_ai_action_ok_fmt, actionName)
-            } else {
-                getString(R.string.overlay_ai_action_fail_fmt, actionName)
-            }
-            setPanelStatus(message)
-            if (speech.isNotEmpty()) {
-                showAiAnswer(GeminiClient.formatWithHeard(heard, speech + "\n" + message))
-            } else if (heard.isNotEmpty()) {
-                showAiAnswer(GeminiClient.formatWithHeard(heard, message))
-            }
+        val actions = reply.actionsJson
+        if (actions.isNotEmpty()) {
+            // 5.0: 응답의 actions 배열(최대 5개)을 백그라운드 스레드에서 순서대로 실행합니다.
+            val executor = ActionExecutor(this)
+            val execThread = Thread({
+                for (actionJson in actions.take(5)) {
+                    if (destroyed) break
+                    val ok = try {
+                        executor.executeAction(actionJson)
+                    } catch (e: Exception) {
+                        false
+                    }
+                    VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+                    val message = if (ok) {
+                        getString(R.string.overlay_ai_action_ok_fmt, actionLabel(actionJson))
+                    } else {
+                        getString(R.string.overlay_ai_action_fail_fmt, actionLabel(actionJson))
+                    }
+                    mainHandler.post {
+                        if (destroyed) return@post
+                        setPanelStatus(message)
+                        if (speech.isNotEmpty()) {
+                            showAiAnswer(GeminiClient.formatWithHeard(heard, speech + "\n" + message))
+                        } else if (heard.isNotEmpty()) {
+                            showAiAnswer(GeminiClient.formatWithHeard(heard, message))
+                        } else {
+                            showAiAnswer(message)
+                        }
+                    }
+                }
+            }, "VoicePilotAskAiActions")
+            execThread.isDaemon = true
+            execThread.start()
         } else if (speech.isNotEmpty()) {
             setPanelStatus(idleStatusText())
         }
@@ -745,10 +775,138 @@ class FloatingOverlayService : Service() {
 
     private fun showAiAnswer(text: String) {
         lastAiAnswer = text
-        val answerView = tvOverlayAiAnswer ?: return
-        answerView.text = text
-        answerView.visibility = View.VISIBLE
+        val answerView = tvOverlayAiAnswer
+        if (answerView != null) {
+            answerView.text = text
+            answerView.visibility = View.VISIBLE
+        }
+        // 5.0: 패널이 접혀 VP 버블만 보이는 상태에서도 글자로 보이도록 작은 풍선말을 띄웁니다.
+        if (!expanded) {
+            showSpeechBubble(text)
+        } else {
+            hideSpeechBubble(animate = false)
+        }
         overlayView?.post { clampAndUpdate() }
+    }
+
+    /**
+     * 5.0: 접힌 VP 버블 옆(공간이 부족하면 아래/위)에 작은 말풍선 창을 띄워
+     * 🗣️ "내 말" / AI 대답 을 글자로 보여 줍니다.
+     * 약 7초 뒤 부드럽게 사라지고, 탭하면 바로 닫힙니다.
+     */
+    private fun showSpeechBubble(text: String) {
+        if (destroyed) return
+        if (bubbleView == null) return
+        var view = speechBubbleView
+        if (view == null) {
+            val inflated = LayoutInflater.from(this).inflate(R.layout.overlay_speech_bubble, null)
+            val tv = inflated.findViewById<TextView>(R.id.tvSpeechBubbleText)
+            tv.text = text
+            tv.setOnClickListener { hideSpeechBubble(animate = true) }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+            }
+            try {
+                windowManager.addView(inflated, params)
+            } catch (e: Exception) {
+                VoicePilotLog.add(
+                    getString(R.string.log_floating_overlay_add_failed, e.message ?: e.javaClass.simpleName)
+                )
+                return
+            }
+            speechBubbleView = inflated
+            speechBubbleParams = params
+            speechBubbleText = tv
+            view = inflated
+        } else {
+            speechBubbleText?.text = text
+        }
+        val speechView = view ?: return
+        speechView.animate().cancel()
+        speechView.alpha = 0f
+        speechView.visibility = View.VISIBLE
+        speechView.animate().alpha(1f).setDuration(160L).start()
+        positionSpeechBubble()
+        speechView.post { positionSpeechBubble() }
+        mainHandler.removeCallbacks(speechHideRunnable)
+        mainHandler.postDelayed(speechHideRunnable, SPEECH_BUBBLE_SHOW_MS)
+    }
+
+    /** 풍선말 창을 버블 옆/아래/위에 놓고 화면 안으로 가둡니다. */
+    private fun positionSpeechBubble() {
+        val view = speechBubbleView ?: return
+        val params = speechBubbleParams ?: return
+        val bubble = bubbleView ?: return
+        val screen = screenSize()
+        val density = resources.displayMetrics.density
+        val bubbleSize = if (bubble.width > 0) bubble.width else (56 * density).toInt()
+        val viewW = if (view.width > 0) view.width else (200 * density).toInt()
+        val viewH = if (view.height > 0) view.height else (72 * density).toInt()
+        val gap = (8 * density).toInt()
+        val screenMargin = (8 * density).toInt()
+
+        // 접힌 상태에서 버블은 창의 왼쪽 위(layoutParams.x, layoutParams.y)에 있습니다.
+        val bubbleLeft = layoutParams.x
+        val bubbleTop = layoutParams.y
+        val rightX = bubbleLeft + bubbleSize + gap
+        var x: Int
+        var y: Int
+        if (rightX + viewW <= screen.x - screenMargin) {
+            // 1순위: 버블 오른쪽
+            x = rightX
+            y = bubbleTop + (bubbleSize - viewH) / 2
+        } else {
+            // 2순위: 버블 아래 (아래 공간이 없으면 위)
+            x = bubbleLeft + (bubbleSize - viewW) / 2
+            y = bubbleTop + bubbleSize + gap
+            if (y + viewH > screen.y - screenMargin) {
+                y = bubbleTop - viewH - gap
+            }
+        }
+        val maxX = (screen.x - viewW - screenMargin).coerceAtLeast(screenMargin)
+        val maxY = (screen.y - viewH - screenMargin).coerceAtLeast(screenMargin)
+        params.gravity = Gravity.TOP or Gravity.START
+        params.x = x.coerceIn(screenMargin, maxX)
+        params.y = y.coerceIn(screenMargin, maxY)
+        try {
+            if (view.isAttachedToWindow) windowManager.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            // 창이 사라진 순간이면 무시합니다.
+        }
+    }
+
+    /** 풍선말을 숨깁니다. animate=true 면 부드럽게 사라지고, false 면 바로 없앱니다. */
+    private fun hideSpeechBubble(animate: Boolean) {
+        mainHandler.removeCallbacks(speechHideRunnable)
+        val view = speechBubbleView ?: return
+        view.animate().cancel()
+        if (!animate) {
+            removeSpeechBubble(view)
+            return
+        }
+        view.animate()
+            .alpha(0f)
+            .setDuration(220L)
+            .withEndAction { removeSpeechBubble(view) }
+            .start()
+    }
+
+    private fun removeSpeechBubble(view: View) {
+        if (speechBubbleView !== view) return
+        speechBubbleView = null
+        speechBubbleText = null
+        speechBubbleParams = null
+        try {
+            windowManager.removeViewImmediate(view)
+        } catch (e: Exception) {
+            // 이미 화면에서 사라졌으면 무시합니다.
+        }
     }
 
     /** 녹음·생각 중에는 박수 감지 엔진을 잠시 멈췄으니, 끝나면 원래대로 다시 켭니다. */
@@ -895,6 +1053,8 @@ class FloatingOverlayService : Service() {
         } catch (e: Exception) {
             // 창이 이미 사라진 순간이면 무시합니다.
         }
+        // 5.0: 풍선말이 떠 있으면 버블을 따라 함께 움직이게 합니다.
+        if (speechBubbleView != null) positionSpeechBubble()
     }
 
     private fun screenSize(): Point {
@@ -910,6 +1070,7 @@ class FloatingOverlayService : Service() {
     private fun expandPanel() {
         val bubble = bubbleView ?: return
         val panel = panelView ?: return
+        hideSpeechBubble(animate = false)
         bubble.visibility = View.GONE
         panel.visibility = View.VISIBLE
         expanded = true
@@ -922,6 +1083,7 @@ class FloatingOverlayService : Service() {
     private fun collapsePanel() {
         val bubble = bubbleView ?: return
         val panel = panelView ?: return
+        hideSpeechBubble(animate = false)
         panel.visibility = View.GONE
         bubble.visibility = View.VISIBLE
         expanded = false
@@ -1046,6 +1208,17 @@ class FloatingOverlayService : Service() {
         btnOverlayAskAi = null
         tvOverlayAiAnswer = null
         btnOverlayHandsFree = null
+        val speech = speechBubbleView
+        speechBubbleView = null
+        speechBubbleText = null
+        speechBubbleParams = null
+        if (speech != null) {
+            try {
+                windowManager.removeViewImmediate(speech)
+            } catch (e: Exception) {
+                // 이미 화면에서 사라졌으면 무시합니다.
+            }
+        }
         if (view != null) {
             try {
                 windowManager.removeViewImmediate(view)
@@ -1118,6 +1291,8 @@ class FloatingOverlayService : Service() {
         const val EXTRA_START_HANDSFREE = "start_handsfree"
         private const val CHANNEL_ID = "voicepilot_overlay"
         private const val NOTIFICATION_ID = 1001
+        // 5.0: 접힌 VP 버블 옆 풍선말(말풍선) 자동 숨김 시간 (6~8초 범위)
+        private const val SPEECH_BUBBLE_SHOW_MS = 7_000L
 
         private const val AI_IDLE = 0
         private const val AI_RECORDING = 1

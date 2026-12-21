@@ -34,6 +34,7 @@ object GeminiClient {
     private const val MAX_UI_TREE_CHARS = 12_000
     private const val MAX_OUTPUT_TOKENS = 800
     private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
+    private const val MAX_ACTIONS = 5
 
     /** Gemini 에 보낼 질문 한 건 */
     data class Query(
@@ -42,7 +43,18 @@ object GeminiClient {
         val questionText: String? = null,
         val audioWav: ByteArray? = null,
         val screenshotJpeg: ByteArray? = null,
-        val uiTree: String? = null
+        val uiTree: String? = null,
+        /** 5.0: 실제 폰 화면 크기(px). buildPromptText 에 screen: {W}x{H} 로 들어갑니다. */
+        val screenWidth: Int = 0,
+        val screenHeight: Int = 0,
+        /** 5.0: 자율 루프 턴 번호 (1 = 첫 턴, 2~3 = 동작 후 재확인 턴) */
+        val loopTurn: Int = 1,
+        /** 5.0: 첫 턴에서 받아쓴 사용자의 원래 명령 */
+        val originalCommand: String = "",
+        /** 5.0: 이미 실행한 동작 요약 */
+        val previousActionsSummary: String = "",
+        /** 5.0: 이 호출에서 continue_loop 자율 루프를 지원하는지 (핸즈프리 VAD만 true) */
+        val allowContinueLoop: Boolean = false
     )
 
     /** Gemini 가 돌려준 (정제된) 대답 */
@@ -50,76 +62,74 @@ object GeminiClient {
         val ok: Boolean,
         val lang: String = "",
         val speech: String = "",
+        /** 하위 호환용: actions 배열의 첫 번째 액션 (또는 기존 action 단일 필드) */
         val actionJson: String? = null,
         val error: String? = null,
         /** 4단계: 사용자가 한 말의 받아쓰기 (핸즈프리 정지 명령 감지용) */
         val heard: String = "",
         /** 4단계: 사용자가 핸즈프리를 그만하라고 말했는지 */
-        val stop: Boolean = false
+        val stop: Boolean = false,
+        /** 5.0: 순서대로 실행할 액션 목록 (최대 5개) */
+        val actionsJson: List<String> = emptyList(),
+        /** 5.0: 동작 후 화면을 다시 확인해야 하는지 (자율 루프 계속) */
+        val continueLoop: Boolean = false
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** 시스템 프롬프트: 짧고 친절하게, 질문과 같은 언어로, 반드시 JSON 하나로 답하게 합니다. */
-    private const val SYSTEM_PROMPT =
-        "You are VoicePilot, a friendly voice assistant that helps the user operate their Android phone.\n" +
-            "You receive: (1) the user's question — either an audio recording or typed text — which may be Korean, " +
-            "Japanese, English, or a mix of languages; understand the audio directly in whatever language is spoken, " +
-            "(2) optionally a screenshot of the phone's current screen, and (3) a text dump of the current screen's " +
-            "accessibility UI tree (buttons, text, clickable elements and their pixel bounds).\n\n" +
-            "Answer in the SAME language as the user's question, briefly (1 to 3 short sentences), kindly, and in " +
-            "simple words. Use the screenshot and the UI tree to understand what is on the screen and where things are. " +
-            "The user hears your answer through text-to-speech, so write natural spoken language without markdown, " +
-            "lists, emoji or URLs.\n\n" +
-            "Respond with ONLY one JSON object, exactly in this shape:\n" +
-            "{\"lang\":\"ko|ja|en|...\",\"speech\":\"short answer to read aloud\",\"action\":null," +
-            "\"heard\":\"the user's words transcribed verbatim\",\"stop\":false}\n\n" +
-            "When the user clearly asks you to do ONE thing on the phone right now, put that action in \"action\". " +
-            "Otherwise \"action\" must be null. Allowed action objects (at most one):\n" +
-            "- {\"type\":\"click\",\"x\":<pixel x>,\"y\":<pixel y>}  (tap at the center of a UI element from the UI tree)\n" +
-            "- {\"type\":\"scroll_down\"}  = show the content FURTHER DOWN the page (scroll towards the bottom of the page; " +
-            "e.g. \"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"scroll down\", \"下にスクロール\").\n" +
-            "- {\"type\":\"scroll_up\"}  = show the content FURTHER UP the page (scroll towards the top of the page; " +
-            "e.g. \"위로 올려줘\", \"위쪽으로 올라가\", \"이전 내용\", \"scroll up\", \"上にスクロール\").\n" +
-            "- {\"type\":\"type\",\"text\":\"<text to type into the focused text field>\"}\n" +
-            "- {\"type\":\"back\"}  or  {\"type\":\"home\"}\n" +
-            "- {\"type\":\"launch_app\",\"app\":\"<app name or package name>\"}\n" +
-            "- {\"type\":\"swipe\",\"x1\":..,\"y1\":..,\"x2\":..,\"y2\":..,\"duration_ms\":300}\n" +
-            // 4.3: 화면이 꺼져 있거나 잠금 상태에서도 OS 수준(미디어 키·음량 API)으로 바로 동작하는 액션들
-            "- Media playback controls (these use OS-level media keys, so they work even while the screen is off or " +
-            "locked — never try to tap a play button for these):\n" +
-            "  {\"type\":\"media_play\"}  = start or resume playback of the current video/music (e.g. \"재생해\", \"다시 틀어\", " +
-            "\"이어서 재생\", \"틀어줘\", \"play\", \"resume\", \"再生して\", \"続きを再生\").\n" +
-            "  {\"type\":\"media_pause\"}  = pause playback (e.g. \"일시정지\", \"일시 정지\", \"멈춰\", \"pause\", \"一時停止\"). " +
-            "\"일시정지\" / \"멈춰\" / \"pause\" mean media_pause, NOT stopping hands-free mode.\n" +
-            "  {\"type\":\"media_toggle\"}  = toggle play/pause when the user says \"재생\", \"재생 멈춰\" ambiguously or " +
-            "\"play or pause\", \"再生／一時停止\".\n" +
-            "  {\"type\":\"media_next\"}  = next track / next video (e.g. \"다음 곡\", \"다음 영상\", \"다음 거\", \"넥스트\", " +
-            "\"next\", \"skip\", \"次の曲\", \"次の動画\").\n" +
-            "  {\"type\":\"media_previous\"}  = previous track / previous video (e.g. \"이전 곡\", \"이전 영상\", \"previous\", " +
-            "\"前の曲\", \"前の動画\").\n" +
-            "- Media volume controls (STREAM_MUSIC, also work while the screen is off or locked):\n" +
-            "  {\"type\":\"volume_up\"}  = raise media volume (e.g. \"소리 키워\", \"소리 올려\", \"볼륨 올려\", \"더 크게\", " +
-            "\"louder\", \"volume up\", \"音量を上げて\").\n" +
-            "  {\"type\":\"volume_down\"}  = lower media volume (e.g. \"소리 줄여\", \"소리 내려\", \"볼륨 내려\", \"더 작게\", " +
-            "\"quieter\", \"volume down\", \"音量を下げて\").\n" +
-            "  {\"type\":\"volume_mute\"}  = mute or unmute media sound (e.g. \"음소거\", \"무음\", \"소리 꺼\", \"mute\", " +
-            "\"ミュート\").\n" +
-            "Scroll direction always means the part of the CONTENT the user wants to see, NOT the direction the finger " +
-            "moves. In Korean and Japanese, \"화면 위로 올려줘\" / \"위로 올려줘\" / \"위쪽으로 올라가\" / \"이전 내용\" and " +
-            "\"上にスクロール\" / \"上を見せて\" mean show the content FURTHER UP the page → {\"type\":\"scroll_up\"}. " +
-            "Never interpret \"위로 올려줘\" as pushing the finger up (which would scroll down). Likewise \"아래로 내려줘\" / " +
-            "\"밑으로 내려\" / \"다음 내용\" and \"下にスクロール\" / \"下を見せて\" → {\"type\":\"scroll_down\"}.\n" +
-            "Only include an action when the user explicitly wants it done (e.g. \"tap it\", \"scroll down\", " +
-            "\"open YouTube\", \"type hello\", \"go back\"). Never invent an action. If you cannot tell the answer, " +
-            "say so briefly in \"speech\" with \"action\": null.\n" +
-            "\"lang\" is the ISO language code of your answer (for example ko, ja, en).\n" +
-            "\"heard\" is a verbatim transcription of what the user actually said in the audio, in its original language " +
-            "(empty string if there is no audio). \"stop\" must be true ONLY when the user is telling the assistant to " +
-            "stop or quit hands-free mode (for example: 그만, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). " +
-            "Do NOT set \"stop\" to true for media playback commands such as 일시정지, 멈춰, pause, 一時停止 — " +
-            "use media_pause or media_toggle for those. Otherwise \"stop\" must be false. When \"stop\" is true, " +
-            "set \"action\" to null and give a very short goodbye in \"speech\"."
+    /** 시스템 프롬프트: 짧고 친절하게, 질문과 같은 언어로, 반드시 JSON 하나로 답하게 합니다. (5.0: 다중 액션·자율 루프) */
+    private const val SYSTEM_PROMPT = """You are VoicePilot, a friendly voice assistant that controls the user's Android phone by voice.
+You receive: (1) the user's question — either an audio recording or typed text — which may be Korean, Japanese, English, or a mix of languages; understand the audio directly in whatever language is spoken, (2) optionally a screenshot of the phone's current screen, (3) a text dump of the current screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds), and (4) the phone's real screen size in pixels, given as screen: {W}x{H}.
+
+The phone's real screen size is always given in the prompt as screen: {W}x{H}. The attached screenshot may be scaled down, so NEVER estimate pixel coordinates from the image's own resolution. For pixel coordinates, use the bounds from the UI tree. For any position you judge from the screenshot, use normalized click_pct coordinates (0 to 1000 on each axis: 0,0 = top-left, 500,500 = center, 1000,1000 = bottom-right).
+
+Answer in the SAME language as the user's question, briefly (1 to 3 short sentences), kindly, and in simple words. The user hears your answer through text-to-speech, so write natural spoken language without markdown, lists, emoji or URLs.
+
+Respond with ONLY one JSON object, exactly in this shape:
+{"lang":"ko|ja|en|...","speech":"short answer to read aloud","actions":[],"continue_loop":false,"heard":"the user's words transcribed verbatim","stop":false}
+
+HOW ACTIONS WORK:
+- "actions" is an array of 0 to 5 action objects that the phone executes IN ORDER. Put every phone action the user asked for in this array (for example a click_text followed by a wait). When no phone action is requested, use [].
+- "continue_loop": set it to true ONLY when you must look at the screen again after this step before you can finish the task (for example: tap the video so the controls appear, then tap the fullscreen button; or open a menu and then pick an item). When continue_loop is true, the phone executes your actions, waits about 0.45 seconds, takes a FRESH screenshot and FRESH UI tree, and asks you again. You can do this for up to 3 turns in total. On the final turn set "continue_loop": false and put the short final answer the user hears in "speech". Only the final turn's speech is read aloud, so keep intermediate speech empty or very short.
+- If one step is enough (scroll, open an app, tap a button that is already visible, media keys, volume, open settings, open a URL), set "continue_loop": false and finish in this single turn to keep the response fast.
+- Add {"type":"wait","ms":500} when you need a short pause (100 to 3000 ms) between steps.
+
+Allowed action objects:
+- {"type":"click_text","text":"<label>"}  = find the visible on-screen element whose text or content description equals or contains <label>, and tap it. USE THIS FIRST whenever the target has a readable label (for example "전체화면", "일시정지", "Pause", "구독", "좋아요", "로그인", "검색", "다음", "送信"). It is the most reliable way to tap buttons and links.
+- {"type":"long_click_text","text":"<label>"}  = long-press the element with that label.
+- {"type":"click","x":<pixel x>,"y":<pixel y>}  = tap at pixel coordinates taken from the UI tree bounds.
+- {"type":"click_pct","x_pct":<0-1000>,"y_pct":<0-1000>}  = tap at a normalized position on the real screen (0-1000 on each axis). Use this for any position estimated from the screenshot, such as the center of a video.
+- {"type":"double_tap","x":..,"y":..} or {"type":"double_tap_pct","x_pct":..,"y_pct":..}  = two quick taps about 100 ms apart (for example YouTube double-tap to skip 10 seconds).
+- {"type":"long_click","x":..,"y":..} or {"type":"long_click_pct","x_pct":..,"y_pct":..}  = press and hold for 600 ms (context menus, select text, etc.).
+- {"type":"swipe","x1":..,"y1":..,"x2":..,"y2":..,"duration_ms":300}  = drag the finger from (x1,y1) to (x2,y2).
+- {"type":"scroll_down"}  = show the content FURTHER DOWN the page (scroll towards the bottom of the page; e.g. "아래로 내려줘", "밑으로 내려", "다음 내용", "scroll down", "下にスクロール").
+- {"type":"scroll_up"}  = show the content FURTHER UP the page (scroll towards the top of the page; e.g. "위로 올려줘", "위쪽으로 올라가", "이전 내용", "scroll up", "上にスクロール").
+- {"type":"type","text":"<text to type into the focused text field>"}
+- {"type":"back"}  or  {"type":"home"}
+- {"type":"notifications"}  = open the notification shade.  {"type":"quick_settings"}  = open quick settings (Wi-Fi, brightness toggles).  {"type":"recents"}  = open recent apps.
+- {"type":"launch_app","app":"<app name or package name>"}
+- {"type":"open_settings","section":"<section>"}  = open a phone settings screen directly. section is one of: wifi, bluetooth, sound, display, battery, accessibility, or settings (main settings page). Examples: "와이파이 열어줘" / "Wi-Fi settings" → wifi; "소리 설정" → sound; "화면 밝기" → display; "배터리" → battery; "접근성" → accessibility.
+- {"type":"open_url","url":"https://..."}  = open a website in the browser. For a web search, use {"type":"open_url","url":"https://www.google.com/search?q=<URL-encoded query>"} (or {"type":"open_url","query":"<search words>"}).
+- Media playback controls. When the screen is ON and YouTube (or another video/music app) is visible, prefer the on-screen controls: use click_text with the visible label (for example "일시정지", "Pause", "一時停止"), or if no control is visible yet, tap the video (click_pct near the center of the video) with "continue_loop": true, then on the next turn click the pause button. When the screen is OFF, locked, or the media app is in the background (not visible), use the OS-level media keys below — never try to tap a play button for those:
+  {"type":"media_play"}  = start or resume playback of the current video/music (e.g. "재생해", "다시 틀어", "이어서 재생", "틀어줘", "play", "resume", "再生して", "続きを再生").
+  {"type":"media_pause"}  = pause playback (e.g. "일시정지", "일시 정지", "멈춰", "pause", "一時停止"). "일시정지" / "멈춰" / "pause" mean media_pause, NOT stopping hands-free mode.
+  {"type":"media_toggle"}  = toggle play/pause when the user says "재생", "재생 멈춰" ambiguously or "play or pause", "再生／一時停止".
+  {"type":"media_next"}  = next track / next video (e.g. "다음 곡", "다음 영상", "다음 거", "넥스트", "next", "skip", "次の曲", "次の動画").
+  {"type":"media_previous"}  = previous track / previous video (e.g. "이전 곡", "이전 영상", "previous", "前の曲", "前の動画").
+- Media volume controls (STREAM_MUSIC, also work while the screen is off or locked):
+  {"type":"volume_up"}  = raise media volume (e.g. "소리 키워", "소리 올려", "볼륨 올려", "더 크게", "louder", "volume up", "音量を上げて").
+  {"type":"volume_down"}  = lower media volume (e.g. "소리 줄여", "소리 내려", "볼륨 내려", "더 작게", "quieter", "volume down", "音量を下げて").
+  {"type":"volume_mute"}  = mute or unmute media sound (e.g. "음소거", "무음", "소리 꺼", "mute", "ミュート").
+
+EXAMPLES OF MULTI-STEP TASKS:
+- "앞에 보이는 영상 화면 크게 해줘" (make the video fullscreen): turn 1 → {"actions":[{"type":"click_pct","x_pct":500,"y_pct":280}],"continue_loop":true,"speech":""} (tap the video to show the controls). Turn 2 → on the fresh screen, {"actions":[{"type":"click_text","text":"전체화면"}],"continue_loop":false,"speech":"전체 화면으로 바꿨어요."} (if the label is different, e.g. "전체 화면", "Full screen", "拡大", click that or use click_pct on the button).
+- "영상 정지해줘" / "일시정지": if a pause control is visible, {"actions":[{"type":"click_text","text":"일시정지"}],"continue_loop":false}; if not visible, tap the video with continue_loop true and click pause on the next turn; if the screen is off/locked use {"type":"media_pause"}.
+
+Scroll direction always means the part of the CONTENT the user wants to see, NOT the direction the finger moves. In Korean and Japanese, "화면 위로 올려줘" / "위로 올려줘" / "위쪽으로 올라가" / "이전 내용" and "上にスクロール" / "上を見せて" mean show the content FURTHER UP the page → {"type":"scroll_up"}. Never interpret "위로 올려줘" as pushing the finger up (which would scroll down). Likewise "아래로 내려줘" / "밑으로 내려" / "다음 내용" and "下にスクロール" / "下を見せて" → {"type":"scroll_down"}.
+
+Only include actions when the user explicitly wants something done on the phone. Never invent actions. If you cannot tell the answer, say so briefly in "speech" with "actions": []. If the user asks for something phone actions cannot do, explain briefly.
+"lang" is the ISO language code of your answer (for example ko, ja, en).
+"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). "stop" must be true ONLY when the user is telling the assistant to stop or quit hands-free mode (for example: 그만, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). Do NOT set "stop" to true for media playback commands such as 일시정지, 멈춰, pause, 一時停止 — use media_pause or click_text for those. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -180,7 +190,7 @@ object GeminiClient {
         val body = JSONObject().apply {
             put(
                 "systemInstruction",
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", buildSystemInstruction())))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", buildSystemInstruction(query))))
             )
             put(
                 "contents",
@@ -254,8 +264,11 @@ object GeminiClient {
      * 사용자가 고른 내 명령 언어 규칙을 덧붙입니다.
      * 앱을 다시 설치하지 않아도 자주 헷갈리는 명령 규칙을 바로 개선할 수 있습니다.
      */
-    private fun buildSystemInstruction(): String {
+    private fun buildSystemInstruction(query: Query): String {
         val sb = StringBuilder(SYSTEM_PROMPT)
+        if (!query.allowContinueLoop) {
+            sb.append("\n\nNote for this mode: multi-turn continue_loop is not available here. Put every needed action in the \"actions\" array of this single reply and always set \"continue_loop\": false.")
+        }
         val extra = try {
             RemoteConfigManager.extraPromptRulesForPrompt().trim()
         } catch (e: Exception) {
@@ -293,6 +306,44 @@ object GeminiClient {
                 sb.append(query.questionText?.trim().orEmpty())
             }
         }
+
+        // 5.0: 실제 폰 화면 크기 — 스크린샷 해상도와 폰 해상도가 달라 생기는 좌표 오차를 막습니다.
+        val screenW: Int
+        val screenH: Int
+        if (query.screenWidth > 0 && query.screenHeight > 0) {
+            screenW = query.screenWidth
+            screenH = query.screenHeight
+        } else {
+            val fallback = try {
+                VoicePilotAccessibilityService.instance?.getScreenSize()
+            } catch (e: Exception) {
+                null
+            }
+            screenW = fallback?.x ?: 0
+            screenH = fallback?.y ?: 0
+        }
+        if (screenW > 0 && screenH > 0) {
+            sb.append("\n\nPhone screen size in pixels: screen: {").append(screenW).append("}x{").append(screenH).append("}")
+            sb.append(" (x: 0..").append(screenW).append(", y: 0..").append(screenH)
+            sb.append("; click_pct uses 0..1000 on each axis). The screenshot may be scaled down — do not compute pixel coordinates from the screenshot image size; use the UI tree bounds or click_pct.")
+        } else {
+            sb.append("\n\nPhone screen size: screen: {unknown}x{unknown} (accessibility screen size unavailable; use click_pct 0..1000, which is resolution independent).")
+        }
+
+        // 5.0: 자율 루프 재확인 턴 — 직전 동작 결과를 알려 주고 새 화면을 판단하게 합니다.
+        if (query.loopTurn > 1) {
+            sb.append("\n\nFOLLOW-UP CHECK (turn ").append(query.loopTurn).append(" of 3). ")
+            sb.append("You already executed the previous step on the phone and the app waited about 0.45 seconds before taking this fresh screenshot and fresh UI tree. ")
+            if (query.originalCommand.isNotBlank()) {
+                sb.append("The user's original spoken command was: \"").append(query.originalCommand).append("\". ")
+            }
+            if (query.previousActionsSummary.isNotBlank()) {
+                sb.append("Actions already executed: ").append(query.previousActionsSummary).append(". ")
+            }
+            sb.append("Look at the fresh screenshot and fresh UI tree now. If the task is complete, set \"actions\": [] and \"continue_loop\": false and give the short final spoken answer in \"speech\". ")
+            sb.append("If another step is needed, put its action(s) in \"actions\" and set \"continue_loop\": true only if you must see the screen again afterwards.")
+        }
+
         val tree = query.uiTree?.trim().orEmpty()
         if (tree.isNotEmpty()) {
             sb.append("\n\nCurrent screen UI tree:\n")
@@ -396,7 +447,11 @@ object GeminiClient {
         if (speech.isEmpty()) speech = obj.optString("message", "").trim()
         if (speech == "null") speech = ""
 
-        val actionJson = extractAction(obj)
+        val actionsJson = extractActions(obj)
+        val actionJson = actionsJson.firstOrNull()
+        val continueLoop = obj.optBoolean("continue_loop", false) ||
+            obj.optString("continue_loop", "").trim().equals("true", ignoreCase = true) ||
+            obj.optBoolean("continueLoop", false)
         var heard = obj.optString("heard", "").trim()
         if (heard == "null") heard = ""
         val stop = obj.optBoolean("stop", false) || obj.optString("stop", "").trim().equals("true", ignoreCase = true)
@@ -406,7 +461,9 @@ object GeminiClient {
             speech = speech,
             actionJson = actionJson,
             heard = heard,
-            stop = stop
+            stop = stop,
+            actionsJson = actionsJson,
+            continueLoop = continueLoop
         )
     }
 
@@ -461,6 +518,59 @@ object GeminiClient {
             .trim().lowercase(Locale.ROOT)
         if (name.isEmpty() || name == "null" || name == "none") return null
         return candidate.toString()
+    }
+
+    /**
+     * 5.0: "actions" 배열(최대 5개)을 읽습니다. 배열이 없거나 비어 있으면
+     * 예전 단일 "action" 필드도 하위 호환으로 받아들입니다.
+     */
+    private fun extractActions(obj: JSONObject): List<String> {
+        val out = ArrayList<String>()
+        val rawArray: JSONArray? = when (val raw = obj.opt("actions")) {
+            is JSONArray -> raw
+            is String -> {
+                val trimmed = raw.trim()
+                if (trimmed.startsWith("[")) tryParseArray(trimmed) else null
+            }
+            else -> null
+        }
+        if (rawArray != null) {
+            for (i in 0 until rawArray.length()) {
+                val item = rawArray.opt(i) ?: continue
+                val candidate = when (item) {
+                    is JSONObject -> item
+                    is String -> parseActionItem(item)
+                    else -> null
+                } ?: continue
+                if (isRealAction(candidate)) out.add(candidate.toString())
+                if (out.size >= MAX_ACTIONS) break
+            }
+        }
+        if (out.isEmpty()) {
+            extractAction(obj)?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun tryParseArray(text: String): JSONArray? =
+        try {
+            JSONArray(text)
+        } catch (e: Exception) {
+            null
+        }
+
+    private fun parseActionItem(raw: String): JSONObject? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed.equals("null", ignoreCase = true)) return null
+        if (trimmed.startsWith("{")) tryParseObject(trimmed)?.let { return it }
+        return null
+    }
+
+    private fun isRealAction(candidate: JSONObject): Boolean {
+        if (candidate.length() == 0) return false
+        val name = candidate.optString("action", "").ifEmpty { candidate.optString("type", "") }
+            .trim().lowercase(Locale.ROOT)
+        return name.isNotEmpty() && name != "null" && name != "none"
     }
 
     /** 백틱 울타리만 벗겨 냅니다. */

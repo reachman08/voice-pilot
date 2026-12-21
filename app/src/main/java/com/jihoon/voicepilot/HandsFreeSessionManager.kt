@@ -981,6 +981,11 @@ class HandsFreeSessionManager(
             } catch (e: Exception) {
                 ""
             }
+            val size = try {
+                ActionExecutor(context).screenSize()
+            } catch (e: Exception) {
+                null
+            }
             listener.onLog(
                 context.getString(
                     R.string.log_gemini_request_fmt,
@@ -999,11 +1004,14 @@ class HandsFreeSessionManager(
                     model = model,
                     audioWav = wav,
                     screenshotJpeg = shot,
-                    uiTree = uiTree
+                    uiTree = uiTree,
+                    screenWidth = size?.x ?: 0,
+                    screenHeight = size?.y ?: 0,
+                    allowContinueLoop = true
                 )
             ) { reply ->
                 if (running && engine == Engine.VAD) {
-                    handleVadReply(reply)
+                    handleVadTurn(reply, 1, reply.heard.trim(), "")
                 } else {
                     vadLoop?.finishProcessing()
                 }
@@ -1013,8 +1021,17 @@ class HandsFreeSessionManager(
         thread.start()
     }
 
-    /** VAD 모드에서 Gemini REST 응답이 왔을 때 (메인 스레드) */
-    private fun handleVadReply(reply: GeminiClient.Reply) {
+    /**
+     * 5.0: VAD 모드에서 Gemini REST 응답 한 턴을 처리합니다. (메인 스레드)
+     * continue_loop 가 true 면 중간 턴으로 보고 액션 실행 → 450ms 대기 → 새 화면으로 다시 확인합니다.
+     * 최대 3턴(MAX_AUTONOMOUS_TURNS)이며, 마지막 턴에서만 최종 답을 TTS 로 읽습니다.
+     */
+    private fun handleVadTurn(
+        reply: GeminiClient.Reply,
+        turn: Int,
+        originalHeard: String,
+        actionSummary: String
+    ) {
         if (!running || engine != Engine.VAD) return
         if (pausedForSensitive) {
             finishVadAfter(0L)
@@ -1024,20 +1041,23 @@ class HandsFreeSessionManager(
             val err = reply.error ?: "unknown"
             val msg = context.getString(R.string.overlay_ai_error_fmt, err)
             listener.onLog(context.getString(R.string.log_gemini_error_fmt, err))
-            listener.onStatus(msg)
-            notifySubtitle(msg)
+            if (turn <= 1) {
+                listener.onStatus(msg)
+                notifySubtitle(msg)
+            }
             finishVadAfter(ERROR_RESUME_DELAY_MS)
             return
         }
 
         val speech = reply.speech.trim()
-        val said = reply.heard.trim()
-        if (said.isNotEmpty()) {
+        val said = if (turn <= 1) reply.heard.trim() else originalHeard
+        val actions = reply.actionsJson.take(MAX_ACTIONS_PER_TURN)
+        if (turn <= 1 && said.isNotEmpty()) {
             listener.onLog(context.getString(R.string.log_hf_heard_fmt, said))
         }
 
-        // 사용자 말에 "그만 / 정지 / 스톱 / stop / ストップ …" 이 있으면 자동 종료
-        if (reply.stop || containsStopWord(said)) {
+        // 사용자 말에 "그만 / 정지 / 스톱 / stop / ストップ …" 이 있으면 자동 종료 (첫 턴에서만)
+        if (turn <= 1 && (reply.stop || containsStopWord(said))) {
             val reason = context.getString(R.string.hf_stopped_by_voice)
             listener.onStatus(reason)
             notifySubtitle(GeminiClient.formatWithHeard(said, if (speech.isNotEmpty()) speech else reason))
@@ -1046,48 +1066,56 @@ class HandsFreeSessionManager(
             return
         }
 
-        val actionJson = reply.actionJson
-        // 4.2: 배경 미디어(유튜브 대사 등)만 들렸거나 내 명령 언어로 된 명령이 없을 때
-        //       Gemini 가 speech="" · action=null 로 답하면 TTS 없이 조용히 무시하고 다시 대기합니다.
-        if (speech.isEmpty() && actionJson == null) {
+        // 4.2: 배경 미디어(유튜브 대사 등)만 들렸거나 명령이 없을 때 — 조용히 무시
+        if (turn <= 1 && speech.isEmpty() && actions.isEmpty() && !reply.continueLoop) {
             listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, said.ifEmpty { "-" }))
             finishVadAfter(0L)
             return
         }
 
-        listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
+        val wantsContinue = reply.continueLoop && !reply.stop && turn < MAX_AUTONOMOUS_TURNS
+        listener.onLog(
+            context.getString(
+                R.string.log_autoloop_turn_fmt,
+                turn,
+                MAX_AUTONOMOUS_TURNS,
+                actions.size,
+                wantsContinue.toString()
+            )
+        )
+        if (reply.continueLoop && !reply.stop && turn >= MAX_AUTONOMOUS_TURNS) {
+            listener.onLog(context.getString(R.string.log_autoloop_max_reached_fmt, MAX_AUTONOMOUS_TURNS))
+        }
+        if (turn > 1 && speech.isNotEmpty()) {
+            listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
+        }
 
+        if (wantsContinue) {
+            // 중간 턴: 완료 멘트를 읽지 않고, 액션 실행 → 450ms 뒤 새 화면으로 다시 확인합니다.
+            if (speech.isNotEmpty()) {
+                notifySubtitle(GeminiClient.formatWithHeard(said, speech))
+            }
+            runActionsInBackground(actions) { _, summary ->
+                continueVadLoop(turn + 1, originalHeard, (actionSummary + " " + summary).trim())
+            }
+            return
+        }
+
+        // 마지막 턴: 최종 답을 말하고 액션을 실행한 뒤 대기 상태로 복귀합니다.
+        listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
         if (speech.isNotEmpty()) {
             notifySubtitle(GeminiClient.formatWithHeard(said, speech))
             TtsSpeaker.speak(speech, reply.lang)
             setState(State.SPEAKING, force = true)
-        } else {
+        } else if (actions.isEmpty()) {
             notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply)))
-        }
-
-        if (actionJson != null) {
-            val actionName = actionLabel(actionJson)
-            val ok = if (pausedForSensitive) {
-                false
-            } else {
-                try {
-                    ActionExecutor(context).executeAction(actionJson)
-                } catch (e: Exception) {
-                    false
-                }
-            }
-            listener.onLog(context.getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
-            val msg = if (ok) {
-                context.getString(R.string.overlay_ai_action_ok_fmt, actionName)
-            } else {
-                context.getString(R.string.overlay_ai_action_fail_fmt, actionName)
-            }
-            listener.onStatus(msg)
-            notifySubtitle(GeminiClient.formatWithHeard(said, (if (speech.isNotEmpty()) speech + "\n" else "") + msg))
         }
 
         // TtsSpeaker 발화가 완전히 끝날 때까지 마이크 입력을 게이트(에코 방지)한 뒤 자동 대기 복귀
         val thread = Thread({
+            if (actions.isNotEmpty()) {
+                executeActionsInBackground(actions, said, speech)
+            }
             if (speech.isNotEmpty()) {
                 TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
             } else {
@@ -1113,6 +1141,164 @@ class HandsFreeSessionManager(
                 }
             }
         }, "VoicePilotTtsGate")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    /**
+     * 5.0: 최종 턴의 액션 목록을 백그라운드 스레드에서 순서대로 실행합니다.
+     * 각 액션 결과는 로그·상태·자막에 남깁니다. (메인 스레드가 아닌 곳에서 호출)
+     */
+    private fun executeActionsInBackground(actions: List<String>, said: String, speech: String): Boolean {
+        if (actions.isEmpty()) return true
+        val executor = ActionExecutor(context)
+        var allOk = true
+        for (actionJson in actions.take(MAX_ACTIONS_PER_TURN)) {
+            if (pausedForSensitive || !running) break
+            val ok = try {
+                executor.executeAction(actionJson)
+            } catch (e: Exception) {
+                false
+            }
+            if (!ok) allOk = false
+            mainHandler.post {
+                if (!running) return@post
+                listener.onLog(context.getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+                val msg = if (ok) {
+                    context.getString(R.string.overlay_ai_action_ok_fmt, actionLabel(actionJson))
+                } else {
+                    context.getString(R.string.overlay_ai_action_fail_fmt, actionLabel(actionJson))
+                }
+                listener.onStatus(msg)
+                notifySubtitle(
+                    GeminiClient.formatWithHeard(said, (if (speech.isNotEmpty()) "$speech\n" else "") + msg)
+                )
+            }
+        }
+        return allOk
+    }
+
+    /** 5.0: 중간 턴의 액션을 백그라운드에서 실행하고 결과 요약과 함께 onDone(메인 스레드)을 부릅니다. */
+    private fun runActionsInBackground(actions: List<String>, onDone: (Boolean, String) -> Unit) {
+        if (actions.isEmpty()) {
+            onDone(true, "")
+            return
+        }
+        val thread = Thread({
+            val executor = ActionExecutor(context)
+            var allOk = true
+            val doneNames = ArrayList<String>()
+            for (actionJson in actions.take(MAX_ACTIONS_PER_TURN)) {
+                if (pausedForSensitive || !running) break
+                val ok = try {
+                    executor.executeAction(actionJson)
+                } catch (e: Exception) {
+                    false
+                }
+                if (!ok) allOk = false
+                doneNames.add(actionLabel(actionJson))
+                mainHandler.post {
+                    if (!running) return@post
+                    listener.onLog(context.getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+                    val msg = if (ok) {
+                        context.getString(R.string.overlay_ai_action_ok_fmt, actionLabel(actionJson))
+                    } else {
+                        context.getString(R.string.overlay_ai_action_fail_fmt, actionLabel(actionJson))
+                    }
+                    listener.onStatus(msg)
+                }
+            }
+            val summary = doneNames.joinToString(", ")
+            mainHandler.post {
+                if (running && engine == Engine.VAD) onDone(allOk, summary)
+                else vadLoop?.finishProcessing()
+            }
+        }, "VoicePilotVadActions")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    /** 5.0: 자율 루프 다음 턴 — 450ms 기다린 뒤 최신 스크린샷과 UI 트리로 Gemini 에게 다시 확인합니다. */
+    private fun continueVadLoop(nextTurn: Int, originalHeard: String, actionSummary: String) {
+        if (!running || engine != Engine.VAD) {
+            vadLoop?.finishProcessing()
+            return
+        }
+        if (pausedForSensitive) {
+            finishVadAfter(0L)
+            return
+        }
+        val apiKey = GeminiPrefs.getApiKey(context)
+        if (apiKey.isEmpty()) {
+            val msg = context.getString(R.string.overlay_ai_no_key)
+            listener.onStatus(msg)
+            notifySubtitle(msg)
+            listener.onLog(context.getString(R.string.log_gemini_no_key))
+            finishVadAfter(ERROR_RESUME_DELAY_MS)
+            return
+        }
+        val model = GeminiPrefs.getModel(context)
+        listener.onLog(
+            context.getString(
+                R.string.log_autoloop_recheck_fmt,
+                RECHECK_DELAY_MS.toInt(),
+                nextTurn,
+                MAX_AUTONOMOUS_TURNS
+            )
+        )
+        listener.onStatus(context.getString(R.string.hf_status_thinking))
+
+        val thread = Thread({
+            try {
+                Thread.sleep(RECHECK_DELAY_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            if (!running || engine != Engine.VAD || pausedForSensitive) {
+                mainHandler.post { if (running && !pausedForSensitive) finishVadAfter(0L) }
+                return@Thread
+            }
+            val shot = if (ScreenCaptureService.isSessionActive()) {
+                try {
+                    ScreenCaptureService.captureJpeg()
+                } catch (e: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
+            val uiTree = try {
+                VoicePilotAccessibilityService.dumpCurrentUi(context)
+            } catch (e: Exception) {
+                ""
+            }
+            val size = try {
+                ActionExecutor(context).screenSize()
+            } catch (e: Exception) {
+                null
+            }
+            GeminiClient.ask(
+                GeminiClient.Query(
+                    apiKey = apiKey,
+                    model = model,
+                    audioWav = null,
+                    screenshotJpeg = shot,
+                    uiTree = uiTree,
+                    screenWidth = size?.x ?: 0,
+                    screenHeight = size?.y ?: 0,
+                    loopTurn = nextTurn,
+                    originalCommand = originalHeard,
+                    previousActionsSummary = actionSummary,
+                    allowContinueLoop = true
+                )
+            ) { reply ->
+                if (running && engine == Engine.VAD) {
+                    handleVadTurn(reply, nextTurn, originalHeard, actionSummary)
+                } else {
+                    vadLoop?.finishProcessing()
+                }
+            }
+        }, "VoicePilotVadRecheck")
         thread.isDaemon = true
         thread.start()
     }
@@ -1195,6 +1381,10 @@ class HandsFreeSessionManager(
         private const val ECHO_GRACE_MS = 350L
         private const val ERROR_RESUME_DELAY_MS = 900L
         private const val TTS_WAIT_MAX_MS = 20_000L
+        // 5.0: 다중 스텝 자율 루프
+        private const val MAX_AUTONOMOUS_TURNS = 3
+        private const val MAX_ACTIONS_PER_TURN = 5
+        private const val RECHECK_DELAY_MS = 450L
 
         /**
          * 민감 앱(은행·결제·비밀번호 관리자 등) 패키지 이름 키워드입니다.

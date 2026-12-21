@@ -1,5 +1,6 @@
 package com.jihoon.voicepilot
 
+import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -8,13 +9,19 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Point
+import android.graphics.Rect
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.Locale
 
 /**
@@ -31,6 +38,14 @@ import java.util.Locale
  *              (media_play, media_pause, media_toggle, media_next, media_previous,
  *               volume_up, volume_down, volume_mute)을 실행합니다.
  *              미디어 키는 AudioManager.dispatchMediaKeyEvent, 음량은 adjustStreamVolume 을 씁니다.
+ * - 5.0: 특정 앱에 묶이지 않는 범용 폰 제어 액션을 추가합니다.
+ *              · click_text / long_click_text : 화면의 text·contentDescription 으로 노드를 찾아 클릭
+ *                (접근성 ACTION_CLICK → 실패 시 bounds 중심 좌표 폴백)
+ *              · click_pct / double_tap_pct / long_click_pct : 0~1000 정규화 좌표를 실제 화면 픽셀로 변환
+ *              · double_tap / long_click : 100ms 간격 두 번 탭(600ms 길게 누르기는 longClick)
+ *              · wait : 100~3000ms 대기, notifications / quick_settings / recents : 전역 동작
+ *              · open_settings(section) / open_url(url) : 설정 화면과 웹사이트·검색을 바로 열기
+ *              · executeActions(JSONArray) : 최대 5개 액션을 순서대로 실행
  */
 class ActionExecutor(context: Context) {
 
@@ -379,6 +394,281 @@ class ActionExecutor(context: Context) {
     /** 4.3: 미디어 음소거 / 해제 (토글) */
     fun volumeMute(): Boolean = adjustMediaVolume(AudioManager.ADJUST_TOGGLE_MUTE)
 
+    // ------------------------------------------------------------ 5.0: 이름 기반 클릭 · 비율 좌표 · 범용 제스처
+
+    /**
+     * 5.0: 현재 화면에서 text 또는 contentDescription 이 text 와 일치/포함되는 노드를 찾아 탭합니다.
+     * 1) 노드(또는 클릭 가능한 부모)에 ACTION_CLICK 시도 → 2) 실패하면 노드 bounds 중심 좌표로 clickAt 폴백.
+     */
+    fun clickText(text: String): Boolean = performTextAction(text, longClick = false)
+
+    /** 5.0: text 로 찾은 노드를 길게 누릅니다. (ACTION_LONG_CLICK → 실패 시 600ms 길게 누르기 폴백) */
+    fun longClickText(text: String): Boolean = performTextAction(text, longClick = true)
+
+    private fun performTextAction(rawText: String, longClick: Boolean): Boolean {
+        val query = rawText.trim()
+        if (query.isEmpty()) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_action_missing_param, if (longClick) "long_click_text" else "click_text")
+            )
+            return false
+        }
+        val svc = service ?: return failNoAccessibility()
+        val node = try {
+            svc.findBestNodeByText(query)
+        } catch (e: Exception) {
+            null
+        }
+        if (node == null) {
+            VoicePilotLog.add(appContext.getString(R.string.log_click_text_not_found, query))
+            return false
+        }
+
+        // 1) 노드 자신 또는 클릭/길게 클릭 가능한 부모에서 접근성 액션 시도
+        val target = findActionableAncestor(node, longClick)
+        val actionOk = if (target != null) {
+            try {
+                target.performAction(
+                    if (longClick) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+                )
+            } catch (e: Exception) {
+                false
+            }
+        } else {
+            false
+        }
+        if (actionOk) {
+            VoicePilotLog.add(
+                appContext.getString(
+                    if (longClick) R.string.log_text_long_click_node_ok else R.string.log_text_click_node_ok,
+                    query
+                )
+            )
+            return true
+        }
+
+        // 2) 폴백: 노드 bounds 중심 좌표로 직접 탭 / 길게 누르기
+        var cx = Float.NaN
+        var cy = Float.NaN
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.width() > 0 && bounds.height() > 0) {
+            cx = bounds.exactCenterX()
+            cy = bounds.exactCenterY()
+        } else if (target != null) {
+            val targetBounds = Rect()
+            target.getBoundsInScreen(targetBounds)
+            if (targetBounds.width() > 0 && targetBounds.height() > 0) {
+                cx = targetBounds.exactCenterX()
+                cy = targetBounds.exactCenterY()
+            }
+        }
+        if (cx.isNaN() || cy.isNaN()) {
+            VoicePilotLog.add(appContext.getString(R.string.log_click_text_not_found, query))
+            return false
+        }
+        val ok = if (longClick) svc.longPressAt(cx, cy, LONG_PRESS_MS) else svc.clickAt(cx, cy)
+        VoicePilotLog.add(
+            appContext.getString(
+                if (longClick) R.string.log_text_long_click_bounds_ok else R.string.log_text_click_bounds_ok,
+                query
+            )
+        )
+        return ok
+    }
+
+    /** 노드에서 위로 올라가며 클릭(또는 길게 클릭) 가능한 첫 노드를 찾습니다. */
+    private fun findActionableAncestor(node: AccessibilityNodeInfo, longClick: Boolean): AccessibilityNodeInfo? {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 8) {
+            val enabled = current.isEnabled
+            if (enabled) {
+                if (longClick) {
+                    if (current.isLongClickable) return current
+                } else if (current.isClickable) {
+                    return current
+                }
+            }
+            val parent = try {
+                current.parent
+            } catch (e: Exception) {
+                null
+            }
+            current = parent
+            depth++
+        }
+        return null
+    }
+
+    /** 5.0: 0~1000 정규화 좌표를 실제 화면 픽셀로 변환해 탭합니다. */
+    fun clickPct(xPct: Float, yPct: Float): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
+        val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
+        return svc.clickAt(x, y)
+    }
+
+    /** 5.0: 픽셀 좌표를 100ms 간격으로 두 번 탭합니다. */
+    fun doubleTap(x: Float, y: Float): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        return svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+    }
+
+    /** 5.0: 0~1000 정규화 좌표를 두 번 탭합니다. */
+    fun doubleTapPct(xPct: Float, yPct: Float): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
+        val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
+        return svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+    }
+
+    /** 5.0: 픽셀 좌표를 600ms 길게 누릅니다. */
+    fun longClick(x: Float, y: Float): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        return svc.longPressAt(x, y, LONG_PRESS_MS)
+    }
+
+    /** 5.0: 0~1000 정규화 좌표를 600ms 길게 누릅니다. */
+    fun longClickPct(xPct: Float, yPct: Float): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
+        val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
+        return svc.longPressAt(x, y, LONG_PRESS_MS)
+    }
+
+    /**
+     * 5.0: 100~3000ms 동안 대기합니다. (연속 스텝 사이 화면 애니메이션·컨트롤 바 표시 대기용)
+     * Thread.sleep 은 백그라운드 스레드에서만 실행하고, UI 스레드에서는 대기를 건너뜁니다.
+     */
+    fun waitMs(ms: Long): Boolean {
+        val duration = ms.coerceIn(WAIT_MIN_MS, WAIT_MAX_MS)
+        VoicePilotLog.add(appContext.getString(R.string.log_wait_action, duration.toInt()))
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return true
+        }
+        return try {
+            Thread.sleep(duration)
+            true
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+
+    /** 5.0: 알림 패널을 엽니다. */
+    fun notifications(): Boolean = globalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+
+    /** 5.0: 빠른 설정(퀵 패널)을 엽니다. */
+    fun quickSettings(): Boolean = globalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+
+    /** 5.0: 최근 앱(앱 전환) 화면을 엽니다. */
+    fun recents(): Boolean = globalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+
+    private fun globalAction(action: Int): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        return svc.performGlobalActionSafe(action)
+    }
+
+    /**
+     * 5.0: 설정 화면을 바로 엽니다.
+     * section: wifi / bluetooth / sound / display / battery / accessibility / (빈값·settings = 기본 설정)
+     */
+    fun openSettings(section: String): Boolean {
+        val key = section.trim().lowercase(Locale.ROOT)
+        val actions: List<String> = when {
+            key.isEmpty() || key == "settings" || key == "main" || key == "home" -> listOf(Settings.ACTION_SETTINGS)
+            isSectionWifi(key) -> listOf(Settings.ACTION_WIFI_SETTINGS)
+            isSectionBluetooth(key) -> listOf(Settings.ACTION_BLUETOOTH_SETTINGS)
+            isSectionSound(key) -> listOf(Settings.ACTION_SOUND_SETTINGS)
+            isSectionDisplay(key) -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
+            isSectionBattery(key) -> listOf(
+                Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                Settings.ACTION_POWER_USAGE_SUMMARY,
+                Settings.ACTION_SETTINGS
+            )
+            isSectionAccessibility(key) -> listOf(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            else -> listOf(Settings.ACTION_SETTINGS)
+        }
+        val label = section.trim().ifEmpty { "settings" }
+        var lastError: String? = null
+        for (action in actions) {
+            try {
+                val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                appContext.startActivity(intent)
+                VoicePilotLog.add(appContext.getString(R.string.log_open_settings_ok, label))
+                return true
+            } catch (e: Exception) {
+                lastError = e.message ?: e.javaClass.simpleName
+            }
+        }
+        VoicePilotLog.add(
+            appContext.getString(R.string.log_open_settings_failed, label, lastError ?: "unknown")
+        )
+        return false
+    }
+
+    private fun isSectionWifi(key: String): Boolean =
+        key.contains("wifi") || key.contains("wi-fi") || key.contains("와이파이") ||
+            key.contains("무선") || key.contains("無線") || key.contains("インターネット")
+
+    private fun isSectionBluetooth(key: String): Boolean =
+        key.contains("bluetooth") || key.contains("블루투스") || key.contains("ブルートゥース") || key.contains("蓝牙")
+
+    private fun isSectionSound(key: String): Boolean =
+        key.contains("sound") || key.contains("소리") || key.contains("음향") ||
+            key.contains("サウンド") || key.contains("音量") || key.contains("벨소리") || key.contains("ringtone")
+
+    private fun isSectionDisplay(key: String): Boolean =
+        key.contains("display") || key.contains("화면") || key.contains("밝기") ||
+            key.contains("ディスプレイ") || key.contains("brightness") || key.contains("明るさ")
+
+    private fun isSectionBattery(key: String): Boolean =
+        key.contains("battery") || key.contains("배터리") || key.contains("バッテリー") ||
+            key.contains("power") || key.contains("절전")
+
+    private fun isSectionAccessibility(key: String): Boolean =
+        key.contains("accessibility") || key.contains("접근성") ||
+            key.contains("ユーザー補助") || key.contains("アクセシビリティ")
+
+    /** 5.0: 웹사이트 주소나 검색어를 브라우저로 엽니다. (ACTION_VIEW + FLAG_ACTIVITY_NEW_TASK) */
+    fun openUrl(rawUrl: String): Boolean {
+        val raw = rawUrl.trim()
+        if (raw.isEmpty()) {
+            VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, "open_url"))
+            return false
+        }
+        val url = normalizeUrl(raw)
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+            VoicePilotLog.add(appContext.getString(R.string.log_open_url_ok, url))
+            true
+        } catch (e: Exception) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_open_url_failed, url, e.message ?: e.javaClass.simpleName)
+            )
+            false
+        }
+    }
+
+    /** 검색어(공백 포함·스킴 없음)는 구글 검색 URL 로, 도메인만 있으면 https:// 를 붙입니다. */
+    private fun normalizeUrl(raw: String): String {
+        val lower = raw.lowercase(Locale.ROOT)
+        if (lower.startsWith("http://") || lower.startsWith("https://")) return raw
+        if (raw.contains(" ")) {
+            return "https://www.google.com/search?q=" + URLEncoder.encode(raw, "UTF-8")
+        }
+        if (raw.matches(Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(/.*)?$"))) {
+            return "https://$raw"
+        }
+        return "https://www.google.com/search?q=" + URLEncoder.encode(raw, "UTF-8")
+    }
+
     // ------------------------------------------------------------ JSON 액션 실행
 
     /**
@@ -395,6 +685,14 @@ class ActionExecutor(context: Context) {
      *   {"action":"launch_app","app":"YouTube"}
      *   4.3: {"action":"media_play"} / media_pause / media_toggle / media_next / media_previous
      *        {"action":"volume_up"} / volume_down / volume_mute
+     *   5.0: {"action":"click_text","text":"일시정지"} / {"action":"long_click_text","text":"..."}
+     *        {"action":"click_pct","x_pct":500,"y_pct":280}
+     *        {"action":"double_tap","x":540,"y":1200} / {"action":"double_tap_pct","x_pct":500,"y_pct":500}
+     *        {"action":"long_click","x":540,"y":1200} / {"action":"long_click_pct","x_pct":500,"y_pct":500}
+     *        {"action":"wait","ms":500}
+     *        {"action":"notifications"} / quick_settings / recents
+     *        {"action":"open_settings","section":"wifi"}
+     *        {"action":"open_url","url":"https://www.google.com/search?q=..."}
      */
     fun executeAction(actionJson: String): Boolean {
         val actionName: String
@@ -412,6 +710,103 @@ class ActionExecutor(context: Context) {
                         false
                     } else {
                         clickAt(x.toFloat(), y.toFloat())
+                    }
+                }
+                // 5.0: 이름 기반 클릭 — text / contentDescription 이 일치·포함되는 노드를 찾아 누르기
+                "click_text", "clicktext", "tap_text", "tapp_text", "click_by_text", "tap_by_text" -> {
+                    val text = firstNonEmpty(json, "text", "label", "name", "content_description", "desc", "query")
+                    if (text.isEmpty()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        clickText(text)
+                    }
+                }
+                "long_click_text", "longclicktext", "long_press_text", "longpresstext", "long_tap_text" -> {
+                    val text = firstNonEmpty(json, "text", "label", "name", "content_description", "desc", "query")
+                    if (text.isEmpty()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        longClickText(text)
+                    }
+                }
+                // 5.0: 0~1000 정규화 좌표
+                "click_pct", "clickpct", "tap_pct", "tappct" -> {
+                    val xPct = json.optDouble("x_pct", json.optDouble("x", Double.NaN))
+                    val yPct = json.optDouble("y_pct", json.optDouble("y", Double.NaN))
+                    if (xPct.isNaN() || yPct.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        clickPct(xPct.toFloat(), yPct.toFloat())
+                    }
+                }
+                "double_tap", "doubletap" -> {
+                    val x = json.optDouble("x", Double.NaN)
+                    val y = json.optDouble("y", Double.NaN)
+                    if (x.isNaN() || y.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        doubleTap(x.toFloat(), y.toFloat())
+                    }
+                }
+                "double_tap_pct", "doubletappct", "doubletap_pct" -> {
+                    val xPct = json.optDouble("x_pct", json.optDouble("x", Double.NaN))
+                    val yPct = json.optDouble("y_pct", json.optDouble("y", Double.NaN))
+                    if (xPct.isNaN() || yPct.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        doubleTapPct(xPct.toFloat(), yPct.toFloat())
+                    }
+                }
+                "long_click", "longclick", "long_press", "longpress" -> {
+                    val x = json.optDouble("x", Double.NaN)
+                    val y = json.optDouble("y", Double.NaN)
+                    if (x.isNaN() || y.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        longClick(x.toFloat(), y.toFloat())
+                    }
+                }
+                "long_click_pct", "longclickpct", "long_press_pct", "longpresspct" -> {
+                    val xPct = json.optDouble("x_pct", json.optDouble("x", Double.NaN))
+                    val yPct = json.optDouble("y_pct", json.optDouble("y", Double.NaN))
+                    if (xPct.isNaN() || yPct.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        longClickPct(xPct.toFloat(), yPct.toFloat())
+                    }
+                }
+                "wait", "sleep", "delay" -> {
+                    val ms = json.optLong("ms", json.optLong("duration_ms", json.optLong("duration", 500L)))
+                    waitMs(ms)
+                }
+                "notifications", "notification", "open_notifications", "notification_shade", "notification_panel" ->
+                    notifications()
+                "quick_settings", "quicksettings", "quick_settings_panel", "open_quick_settings" ->
+                    quickSettings()
+                "recents", "recent", "recent_apps", "app_switcher", "overview" -> recents()
+                "open_settings", "opensettings", "open_setting", "settings" -> {
+                    val section = firstNonEmpty(json, "section", "name", "page", "screen", "setting", "target")
+                    openSettings(section)
+                }
+                "open_url", "openurl", "open_link", "url", "browse", "search_web", "web_search", "google_search" -> {
+                    val raw = firstNonEmpty(json, "url", "query", "q", "text", "search")
+                    val target = if (actionName == "search_web" || actionName == "web_search" || actionName == "google_search") {
+                        if (raw.isEmpty()) raw else "https://www.google.com/search?q=" + URLEncoder.encode(raw, "UTF-8")
+                    } else {
+                        raw
+                    }
+                    if (target.isEmpty()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        openUrl(target)
                     }
                 }
                 "swipe" -> {
@@ -473,6 +868,45 @@ class ActionExecutor(context: Context) {
         return result
     }
 
+    /**
+     * 5.0: 여러 액션을 순서대로 실행합니다. (최대 5개)
+     * `wait` 액션은 Thread.sleep 으로 대기하므로 백그라운드 스레드에서 호출하세요.
+     * 중간 액션이 실패해도 나머지 액션은 계속 실행하고, 하나라도 실패하면 false 를 돌려줍니다.
+     */
+    fun executeActions(actionsJsonArray: JSONArray): Boolean {
+        val total = actionsJsonArray.length()
+        if (total <= 0) return false
+        val count = minOf(total, MAX_ACTIONS)
+        if (total > MAX_ACTIONS) {
+            VoicePilotLog.add(appContext.getString(R.string.log_action_limit_fmt, total, MAX_ACTIONS))
+        }
+        var allOk = true
+        for (i in 0 until count) {
+            val item = actionsJsonArray.opt(i) ?: continue
+            val actionJson = when (item) {
+                is JSONObject -> item.toString()
+                is String -> item
+                else -> continue
+            }
+            val ok = executeAction(actionJson)
+            if (!ok) allOk = false
+        }
+        return allOk
+    }
+
+    /** 5.0: JSON 배열 문자열("[{...},{...}]")을 받아 순서대로 실행합니다. */
+    fun executeActions(actionsJsonArray: String): Boolean {
+        val array = try {
+            JSONArray(actionsJsonArray.trim())
+        } catch (e: Exception) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_action_invalid, actionsJsonArray, e.message ?: e.javaClass.simpleName)
+            )
+            return false
+        }
+        return executeActions(array)
+    }
+
     private fun firstNonEmpty(json: JSONObject, vararg keys: String): String {
         for (key in keys) {
             val value = json.optString(key, "").trim()
@@ -483,6 +917,11 @@ class ActionExecutor(context: Context) {
 
     companion object {
         private const val CLIP_LABEL = "VoicePilot"
+        private const val MAX_ACTIONS = 5
+        private const val DOUBLE_TAP_GAP_MS = 100L
+        private const val LONG_PRESS_MS = 600L
+        private const val WAIT_MIN_MS = 100L
+        private const val WAIT_MAX_MS = 3000L
 
         /**
          * 같은 앱을 가리키는 한국어·일본어·영어 이름 묶음입니다.

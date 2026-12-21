@@ -415,4 +415,22 @@
     <string name="wake_word_status_off">Wake-word mode: OFF — reacts to all speech</string>
     <string name="wake_word_hint">Turn this on to use it completely hands-free while watching Korean YouTube. It reacts only when you put \'Noah\' (or Noah, ノア, 파일럿, Pilot) before your command, such as \'Noah pause\', and silently ignores YouTube dialogue.</string>
     <string name="log_wake_word_set_fmt">Wake-word mode: %1$s</string>
+    <!-- 5.0 · Universal phone control: click by text, normalized coordinates, settings, URL, autonomous loop -->
+    <string name="log_click_text_not_found">No on-screen text or button found for: %1$s</string>
+    <string name="log_text_click_node_ok">Tapped \"%1$s\" via accessibility node</string>
+    <string name="log_text_click_bounds_ok">Tapped \"%1$s\" at the center of the element (fallback)</string>
+    <string name="log_text_long_click_node_ok">Long-pressed \"%1$s\" via accessibility node</string>
+    <string name="log_text_long_click_bounds_ok">Long-pressed \"%1$s\" at the center of the element (fallback)</string>
+    <string name="log_double_tap">Double-tap at (%1$.1f, %2$.1f) sent: %3$s</string>
+    <string name="log_long_press">Long-press at (%1$.1f, %2$.1f) for %3$d ms sent: %4$s</string>
+    <string name="log_wait_action">Waiting %1$d ms</string>
+    <string name="log_action_limit_fmt">Too many actions (%1$d) — only the first %2$d are executed</string>
+    <string name="log_open_settings_ok">Opened settings: %1$s</string>
+    <string name="log_open_settings_failed">Could not open settings (%1$s): %2$s</string>
+    <string name="log_open_url_ok">Opened URL: %1$s</string>
+    <string name="log_open_url_failed">Could not open URL (%1$s): %2$s</string>
+    <string name="log_autoloop_turn_fmt">Autonomous loop turn %1$d/%2$d — actions: %3$d, continue: %4$s</string>
+    <string name="log_autoloop_recheck_fmt">Re-checking the screen after the action — waiting %1$d ms (turn %2$d/%3$d)</string>
+    <string name="log_autoloop_max_reached_fmt">Autonomous loop reached the maximum of %1$d turns — finishing</string>
+    <string name="overlay_speech_bubble_placeholder">🗣️ Question and answer appear here</string>
 </resources>

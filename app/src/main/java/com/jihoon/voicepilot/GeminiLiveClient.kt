@@ -107,6 +107,7 @@ class GeminiLiveClient(
 
     // ---- 화면 입력 ----
     private var screenThread: Thread? = null
+    private val screenCaptureLock = Any()
 
     // ---- 오디오 출력 ----
     private var audioTrack: AudioTrack? = null
@@ -316,6 +317,17 @@ class GeminiLiveClient(
             ""
         }
         if (wakeRule.isNotEmpty()) sb.append("\n\n").append(wakeRule)
+        // 5.0: 실제 폰 화면 크기를 알려 좌표·비율 계산 오차를 줄입니다.
+        try {
+            val size = ActionExecutor(context).screenSize()
+            if (size.x > 0 && size.y > 0) {
+                sb.append("\n\nPhone screen size in pixels: screen: {").append(size.x).append("}x{").append(size.y)
+                sb.append("}. Use click_pct (0..1000 normalized) for positions estimated from the screenshot, or pixel ")
+                sb.append("coordinates from the UI tree bounds. The screenshot image may be scaled down.")
+            }
+        } catch (e: Exception) {
+            // 화면 크기를 읽지 못해도 Live 세션은 계속 진행합니다.
+        }
         return sb.toString()
     }
 
@@ -342,6 +354,129 @@ class GeminiLiveClient(
                     .put("x", prop("NUMBER", "Pixel x coordinate on the current screen"))
                     .put("y", prop("NUMBER", "Pixel y coordinate on the current screen")),
                 listOf("x", "y")
+            )
+        )
+        // ---- 5.0: 이름 기반 클릭 · 비율 좌표 · 범용 제스처 · 설정 · URL
+        declarations.put(
+            declaration(
+                "click_text",
+                "Find the visible on-screen element whose text or content description equals or contains the label, " +
+                    "and tap it. Use this FIRST whenever a button or link has a readable label (e.g. 전체화면, 일시정지, " +
+                    "Pause, 구독, 좋아요, 로그인, 검색, 送信). Much more reliable than guessing coordinates.",
+                JSONObject().put("text", prop("STRING", "Visible text or content description of the element")),
+                listOf("text")
+            )
+        )
+        declarations.put(
+            declaration(
+                "long_click_text",
+                "Long-press the visible element whose text or content description equals or contains the label.",
+                JSONObject().put("text", prop("STRING", "Visible text or content description of the element")),
+                listOf("text")
+            )
+        )
+        declarations.put(
+            declaration(
+                "click_pct",
+                "Tap at a normalized position on the real phone screen: x_pct and y_pct are 0 to 1000 " +
+                    "(0,0 = top-left, 500,500 = center, 1000,1000 = bottom-right). Resolution independent — use this for " +
+                    "positions estimated from the screenshot.",
+                JSONObject()
+                    .put("x_pct", prop("NUMBER", "Horizontal position 0..1000"))
+                    .put("y_pct", prop("NUMBER", "Vertical position 0..1000")),
+                listOf("x_pct", "y_pct")
+            )
+        )
+        declarations.put(
+            declaration(
+                "double_tap",
+                "Double-tap at pixel (x, y) — two quick taps about 100 ms apart (e.g. YouTube skip 10 seconds).",
+                JSONObject()
+                    .put("x", prop("NUMBER", "Pixel x coordinate"))
+                    .put("y", prop("NUMBER", "Pixel y coordinate")),
+                listOf("x", "y")
+            )
+        )
+        declarations.put(
+            declaration(
+                "double_tap_pct",
+                "Double-tap at normalized (x_pct, y_pct) 0..1000 — two quick taps about 100 ms apart.",
+                JSONObject()
+                    .put("x_pct", prop("NUMBER", "Horizontal position 0..1000"))
+                    .put("y_pct", prop("NUMBER", "Vertical position 0..1000")),
+                listOf("x_pct", "y_pct")
+            )
+        )
+        declarations.put(
+            declaration(
+                "long_click",
+                "Press and hold at pixel (x, y) for 600 ms (context menu, select text, etc.).",
+                JSONObject()
+                    .put("x", prop("NUMBER", "Pixel x coordinate"))
+                    .put("y", prop("NUMBER", "Pixel y coordinate")),
+                listOf("x", "y")
+            )
+        )
+        declarations.put(
+            declaration(
+                "long_click_pct",
+                "Press and hold at normalized (x_pct, y_pct) 0..1000 for 600 ms.",
+                JSONObject()
+                    .put("x_pct", prop("NUMBER", "Horizontal position 0..1000"))
+                    .put("y_pct", prop("NUMBER", "Vertical position 0..1000")),
+                listOf("x_pct", "y_pct")
+            )
+        )
+        declarations.put(
+            declaration(
+                "wait",
+                "Pause for ms milliseconds (100 to 3000) between steps, for example while an animation or video controls appear.",
+                JSONObject().put("ms", prop("NUMBER", "Wait time in milliseconds (100..3000)")),
+                listOf("ms")
+            )
+        )
+        declarations.put(
+            declaration(
+                "notifications",
+                "Open the notification shade.",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "quick_settings",
+                "Open the quick settings panel (Wi-Fi, brightness toggles, etc.).",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "recents",
+                "Open the recent apps / app switcher screen.",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "open_settings",
+                "Open a phone settings screen directly. section: wifi, bluetooth, sound, display, battery, " +
+                    "accessibility, or settings (empty for the main Settings screen).",
+                JSONObject().put("section", prop("STRING", "wifi | bluetooth | sound | display | battery | accessibility | settings")),
+                listOf("section")
+            )
+        )
+        declarations.put(
+            declaration(
+                "open_url",
+                "Open a website in the browser. Use a full https:// URL, or a Google search URL " +
+                    "https://www.google.com/search?q=... for web searches.",
+                JSONObject()
+                    .put("url", prop("STRING", "URL to open (https://...)"))
+                    .put("query", prop("STRING", "Optional search words instead of a URL")),
+                null
             )
         )
         declarations.put(
@@ -601,8 +736,11 @@ class GeminiLiveClient(
         if (stopRequested) {
             post { listener.onStopRequested() }
         } else {
-            // 액션 직후 화면이 바뀌었을 수 있으니 잠시 뒤 UI 트리 요약을 보완 전송합니다.
-            mainHandler.postDelayed({ sendUiTreeNow() }, 500L)
+            // 액션 직후 화면이 바뀌었을 수 있으니 잠시 뒤 UI 트리와 새 스크린샷을 보완 전송합니다.
+            mainHandler.postDelayed({
+                sendUiTreeNow()
+                sendScreenNow()
+            }, 450L)
         }
     }
 
@@ -616,6 +754,56 @@ class GeminiLiveClient(
                 .put("action", "click")
                 .put("x", args.optDouble("x", Double.NaN))
                 .put("y", args.optDouble("y", Double.NaN))
+
+            // 5.0: 이름 기반 클릭 · 비율 좌표 · 제스처 · 설정 · URL
+            "click_text" -> JSONObject()
+                .put("action", "click_text")
+                .put("text", args.optString("text", args.optString("label", "")))
+
+            "long_click_text" -> JSONObject()
+                .put("action", "long_click_text")
+                .put("text", args.optString("text", args.optString("label", "")))
+
+            "click_pct" -> JSONObject()
+                .put("action", "click_pct")
+                .put("x_pct", args.optDouble("x_pct", Double.NaN))
+                .put("y_pct", args.optDouble("y_pct", Double.NaN))
+
+            "double_tap" -> JSONObject()
+                .put("action", "double_tap")
+                .put("x", args.optDouble("x", Double.NaN))
+                .put("y", args.optDouble("y", Double.NaN))
+
+            "double_tap_pct" -> JSONObject()
+                .put("action", "double_tap_pct")
+                .put("x_pct", args.optDouble("x_pct", Double.NaN))
+                .put("y_pct", args.optDouble("y_pct", Double.NaN))
+
+            "long_click" -> JSONObject()
+                .put("action", "long_click")
+                .put("x", args.optDouble("x", Double.NaN))
+                .put("y", args.optDouble("y", Double.NaN))
+
+            "long_click_pct" -> JSONObject()
+                .put("action", "long_click_pct")
+                .put("x_pct", args.optDouble("x_pct", Double.NaN))
+                .put("y_pct", args.optDouble("y_pct", Double.NaN))
+
+            "wait" -> JSONObject()
+                .put("action", "wait")
+                .put("ms", args.optLong("ms", args.optLong("duration_ms", 500L)))
+
+            "notifications" -> JSONObject().put("action", "notifications")
+            "quick_settings" -> JSONObject().put("action", "quick_settings")
+            "recents" -> JSONObject().put("action", "recents")
+
+            "open_settings" -> JSONObject()
+                .put("action", "open_settings")
+                .put("section", args.optString("section", args.optString("name", "")))
+
+            "open_url" -> JSONObject()
+                .put("action", "open_url")
+                .put("url", args.optString("url", args.optString("query", args.optString("q", ""))))
 
             "scroll_down" -> JSONObject().put("action", "scroll_down")
             "scroll_up" -> JSONObject().put("action", "scroll_up")
@@ -683,6 +871,35 @@ class GeminiLiveClient(
             .put(
                 "realtimeInput",
                 JSONObject().put("text", "Current screen UI tree (buttons, text, bounds):\n$clipped")
+            )
+            .toString()
+        sendJson(message)
+    }
+
+    /** 5.0: 액션 직후의 새 화면 스크린샷을 Live 세션에 바로 보냅니다. */
+    fun sendScreenNow() {
+        if (stopped || !ready) return
+        if (isPausedForSensitive()) return
+        val shot = try {
+            synchronized(screenCaptureLock) {
+                ScreenCaptureService.captureJpeg(SCREEN_MAX_DIM, SCREEN_JPEG_QUALITY)
+            }
+        } catch (e: Exception) {
+            null
+        }
+        if (shot == null || shot.isEmpty()) return
+        val base64 = Base64.encodeToString(shot, Base64.NO_WRAP)
+        val message = JSONObject()
+            .put(
+                "realtimeInput",
+                JSONObject().put(
+                    "mediaChunks",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("mimeType", "image/jpeg")
+                            .put("data", base64)
+                    )
+                )
             )
             .toString()
         sendJson(message)
@@ -884,7 +1101,9 @@ class GeminiLiveClient(
                 if (isPausedForSensitive()) continue
 
                 val shot = try {
-                    ScreenCaptureService.captureJpeg(SCREEN_MAX_DIM, SCREEN_JPEG_QUALITY)
+                    synchronized(screenCaptureLock) {
+                        ScreenCaptureService.captureJpeg(SCREEN_MAX_DIM, SCREEN_JPEG_QUALITY)
+                    }
                 } catch (e: Exception) {
                     null
                 }
@@ -1084,29 +1303,23 @@ class GeminiLiveClient(
         private const val SPEECH_END_MS = 600L
         private const val UI_TREE_AFTER_SPEECH_COOLDOWN_MS = 1200L
 
-        private const val SYSTEM_INSTRUCTION =
-            "You are VoicePilot, a hands-free voice assistant that controls the user's Android phone while looking at its screen.\n" +
-                "The user may speak Korean, Japanese, English, or any mix of languages. Always detect the spoken language " +
-                "automatically and answer in the SAME language, very briefly (one short spoken sentence). Never use markdown, " +
-                "lists, emoji, or URLs. Your answer is played aloud as speech, so write natural spoken language.\n" +
-                "You continuously receive the user's voice audio, a screenshot of the phone screen about once per second, and " +
-                "text dumps of the screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds).\n" +
-                "When the user asks you to do something on the phone (tap or click something, scroll down or up, swipe, type " +
-                "text, go back, go home, open an app), IMMEDIATELY call the matching tool without asking for confirmation. " +
-                "Scroll direction means the part of the CONTENT the user wants to see, NOT the finger direction: " +
-                "\"위로 올려줘\", \"위쪽으로 올라가\", \"이전 내용\", \"上にスクロール\" -> scroll_up; " +
-                "\"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"下にスクロール\" -> scroll_down. " +
-                "Use the pixel coordinates from the UI tree or screenshot for click and swipe. After the tool result arrives, " +
-                "say briefly what you did.\n" +
-                "Playback and volume commands work even while the screen is off or locked, because they use OS-level media " +
-                "keys and volume APIs: \"재생해\", \"다시 틀어\" -> media_play; \"일시정지\", \"멈춰\", \"pause\" -> media_pause; " +
-                "\"재생 멈춰\" -> media_toggle; \"다음 곡\", \"다음 영상\" -> media_next; \"이전 곡\" -> media_previous; " +
-                "\"소리 키워\" -> volume_up; \"소리 줄여\" -> volume_down; \"음소거\" -> volume_mute. Call these tools " +
-                "immediately instead of tapping the screen, and never ask the user to unlock the screen for them. " +
-                "\"일시정지\" / \"멈춰\" / \"pause\" / \"一時停止\" mean media_pause, NOT stop_hands_free.\n" +
-                "If the user says stop, 그만, 스톱, ストップ, やめて, 止めて, 종료 or otherwise wants to end hands-free mode, " +
-                "immediately call the stop_hands_free tool and say a short goodbye.\n" +
-                "If the user is only chatting or asking a question, answer briefly without calling a tool. " +
-                "If you cannot read the screen, say so briefly."
+        private const val SYSTEM_INSTRUCTION = """You are VoicePilot, a hands-free voice assistant that controls the user's Android phone while looking at its screen.
+The user may speak Korean, Japanese, English, or any mix of languages. Always detect the spoken language automatically and answer in the SAME language, very briefly (one short spoken sentence). Never use markdown, lists, emoji, or URLs. Your answer is played aloud as speech, so write natural spoken language.
+You continuously receive the user's voice audio, a screenshot of the phone screen about once per second, and text dumps of the screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds). The real phone screen size is given to you as screen: {W}x{H}. The screenshot may be scaled down — never estimate pixel coordinates from the image size; use the UI tree bounds or click_pct (0..1000 normalized coordinates on the real screen).
+When the user asks you to do something on the phone, IMMEDIATELY call the matching tool without asking for confirmation.
+Tool guidance:
+- Prefer click_text whenever the target has a readable text label or content description (for example 전체화면, 일시정지, Pause, 구독, 좋아요, 로그인, 검색, 送信). It finds the visible element by name and taps it. Use long_click_text to long-press by label.
+- Use click (pixel coordinates from the UI tree bounds) or click_pct (0..1000 normalized, resolution independent — best for positions estimated from the screenshot, like the center of a video).
+- Use double_tap / double_tap_pct (two taps about 100 ms apart, e.g. YouTube skip 10 seconds), long_click / long_click_pct (600 ms long press), wait (100-3000 ms pause between steps), swipe, scroll_down / scroll_up, type, back, home.
+- Use notifications (notification shade), quick_settings (Wi-Fi / brightness toggles) and recents (recent apps) for system panels.
+- Use open_settings with section wifi, bluetooth, sound, display, battery, accessibility, or settings (main Settings screen) to open a settings screen directly.
+- Use open_url for websites (https://...) or Google searches (https://www.google.com/search?q=...).
+- For multi-step tasks, call several tools one after another (for example click_pct on the video to show the controls, wait 500 ms, then click_text "전체화면"). A fresh screenshot and UI tree arrive automatically after each tool call, so look at the new screen before the next call.
+- Scroll direction means the part of the CONTENT the user wants to see, NOT the finger direction: "위로 올려줘", "위쪽으로 올라가", "이전 내용", "上にスクロール" -> scroll_up; "아래로 내려줘", "밑으로 내려", "다음 내용", "下にスクロール" -> scroll_down.
+- Media pause/pause: when the screen is ON and YouTube (or another video/music app) is visible, prefer the on-screen controls — tap the video with click_pct to show the controls, then click_text "일시정지" (or "Pause" / "一時停止"); if the control is already visible, click_text right away. When the screen is off, locked, or the media app is in the background, use the OS-level media keys below.
+- Media playback and volume (OS-level media keys and volume APIs; they work even while the screen is off or locked): "재생해", "다시 틀어" -> media_play; "일시정지", "멈춰", "pause" -> media_pause; "재생 멈춰" -> media_toggle; "다음 곡", "다음 영상" -> media_next; "이전 곡" -> media_previous; "소리 키워" -> volume_up; "소리 줄여" -> volume_down; "음소거" -> volume_mute. Call these tools immediately instead of tapping the screen, and never ask the user to unlock the screen for them. "일시정지" / "멈춰" / "pause" / "一時停止" mean media_pause, NOT stop_hands_free.
+After the tool result arrives, say briefly what you did.
+If the user says stop, 그만, 스톱, ストップ, やめて, 止めて, 종료 or otherwise wants to end hands-free mode, immediately call the stop_hands_free tool and say a short goodbye.
+If the user is only chatting or asking a question, answer briefly without calling a tool. If you cannot read the screen, say so briefly."""
     }
 }

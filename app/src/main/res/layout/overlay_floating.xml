@@ -92,7 +92,7 @@
             android:maxWidth="235dp"
             android:text="@string/overlay_ready"
             android:textColor="#CCFFFFFF"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <!-- 4단계: 🎙️ 핸즈프리 시작 / 중지 -->
         <Button
@@ -138,13 +138,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_ai_answer"
-            android:lineSpacingMultiplier="1.1"
-            android:maxLines="6"
+            android:lineSpacingMultiplier="1.15"
+            android:maxLines="8"
             android:maxWidth="235dp"
-            android:padding="8dp"
+            android:padding="9dp"
             android:text="@string/placeholder_gemini_answer"
             android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:visibility="gone" />
 
         <Button

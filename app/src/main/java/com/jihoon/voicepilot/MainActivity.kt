@@ -502,13 +502,20 @@ class MainActivity : Activity() {
             if (shot != null) {
                 VoicePilotLog.add(getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
             }
+            val size = try {
+                ActionExecutor(this).screenSize()
+            } catch (e: Exception) {
+                null
+            }
             GeminiClient.ask(
                 GeminiClient.Query(
                     apiKey = apiKey,
                     model = model,
                     questionText = question,
                     screenshotJpeg = shot,
-                    uiTree = uiTree
+                    uiTree = uiTree,
+                    screenWidth = size?.x ?: 0,
+                    screenHeight = size?.y ?: 0
                 )
             ) { reply ->
                 handleTextAiReply(reply)
@@ -541,19 +548,38 @@ class MainActivity : Activity() {
         val sb = StringBuilder(
             GeminiClient.formatWithHeard(heard, speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) })
         )
-        val actionJson = reply.actionJson
-        if (actionJson != null) {
-            val actionName = actionLabel(actionJson)
-            val ok = ActionExecutor(this).executeAction(actionJson)
-            VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
-            sb.append('\n')
-            sb.append(
-                if (ok) {
-                    getString(R.string.overlay_ai_action_ok_fmt, actionName)
-                } else {
-                    getString(R.string.overlay_ai_action_fail_fmt, actionName)
+        val actions = reply.actionsJson
+        if (actions.isNotEmpty()) {
+            // 5.0: 응답의 actions 배열(최대 5개)을 백그라운드 스레드에서 순서대로 실행합니다.
+            val baseText = sb.toString()
+            val executor = ActionExecutor(this)
+            val thread = Thread({
+                val lines = ArrayList<String>()
+                for (actionJson in actions.take(5)) {
+                    val ok = try {
+                        executor.executeAction(actionJson)
+                    } catch (e: Exception) {
+                        false
+                    }
+                    VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+                    val actionName = actionLabel(actionJson)
+                    val msg = if (ok) {
+                        getString(R.string.overlay_ai_action_ok_fmt, actionName)
+                    } else {
+                        getString(R.string.overlay_ai_action_fail_fmt, actionName)
+                    }
+                    lines.add(msg)
+                    val shown = baseText + "\n" + lines.joinToString("\n")
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) tvGeminiAnswer.text = shown
+                    }
                 }
-            )
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) refreshStatus()
+                }
+            }, "VoicePilotAskTextActions")
+            thread.isDaemon = true
+            thread.start()
         }
         tvGeminiAnswer.text = sb.toString()
         lastShownOverlayAnswer = FloatingOverlayService.lastAiAnswer

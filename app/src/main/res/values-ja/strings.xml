@@ -411,4 +411,22 @@
     <string name="wake_word_status_off">呼び出しワードモード：オフ — すべての言葉に反応します</string>
     <string name="wake_word_hint">韓国語の YouTube を見ながら完全に手を触れずに使いたいときにオンにします。「ノア 再生して」のように命令の前に「ノア」（Noah・ノア・ファイルパイロット・Pilot）を付けた言葉にだけ反応し、YouTube のセリフは静かに無視します。</string>
     <string name="log_wake_word_set_fmt">呼び出しワードモード：%1$s</string>
+    <!-- 5.0 · 汎用スマホ操作：名前ベースのタップ・正規化座標・設定・URL・自律ループ -->
+    <string name="log_click_text_not_found">画面で文字・ボタンが見つかりません: %1$s</string>
+    <string name="log_text_click_node_ok">文字「%1$s」をアクセシビリティノードでタップ</string>
+    <string name="log_text_click_bounds_ok">文字「%1$s」を要素の中央座標でタップ（フォールバック）</string>
+    <string name="log_text_long_click_node_ok">文字「%1$s」をアクセシビリティノードで長押し</string>
+    <string name="log_text_long_click_bounds_ok">文字「%1$s」を要素の中央座標で長押し（フォールバック）</string>
+    <string name="log_double_tap">ダブルタップ (%1$.1f, %2$.1f) 送信: %3$s</string>
+    <string name="log_long_press">長押し (%1$.1f, %2$.1f) %3$d ms 送信: %4$s</string>
+    <string name="log_wait_action">%1$d ms 待機</string>
+    <string name="log_action_limit_fmt">アクションが多すぎます（%1$d件）— 先頭の %2$d 件だけ実行します</string>
+    <string name="log_open_settings_ok">設定画面を開きました: %1$s</string>
+    <string name="log_open_settings_failed">設定画面を開けませんでした（%1$s）: %2$s</string>
+    <string name="log_open_url_ok">URL を開きました: %1$s</string>
+    <string name="log_open_url_failed">URL を開けませんでした（%1$s）: %2$s</string>
+    <string name="log_autoloop_turn_fmt">自律ループ %1$d/%2$d ターン — アクション %3$d 件、続行: %4$s</string>
+    <string name="log_autoloop_recheck_fmt">操作後に画面を再確認 — %1$d ms 待って %2$d/%3$d ターン</string>
+    <string name="log_autoloop_max_reached_fmt">自律ループの上限 %1$d ターンに達しました — 終了します</string>
+    <string name="overlay_speech_bubble_placeholder">🗣️ 質問と回答がここに表示されます</string>
 </resources>

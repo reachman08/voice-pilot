@@ -1,6 +1,8 @@
-# VoicePilot · 4.3 (화면 꺼짐·잠금 상태 미디어 제어 · 호출어 모드 "노아")
+# VoicePilot · 5.0 (범용 폰 제어 · 다중 스텝 자율 루프 · 풍선말)
 
-말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 4단계 프로젝트입니다.
+말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**입니다.
+5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 VP 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
+
 4.3에서는 **화면이 꺼진 잠금 상태에서도** 말만으로 유튜브 PIP·음악 플레이어를 조작(재생·일시정지·다음/이전 곡·소리 키우기/줄이기/음소거)할 수 있고, 4단계 카드의 **호출어 모드**를 켜면 말 앞에 **"노아"** 를 붙인 명령에만 반응합니다. 핸즈프리 중에는 CPU·마이크가 꺼지지 않도록 `PARTIAL_WAKE_LOCK` 을 유지하고, 메인 화면에서 **배터리 제한 없음 설정**으로 바로 갈 수 있습니다.
 
 4.2에서는 **앱을 다시 설치하지 않아도** GitHub의 `releases/config.json` 으로 Gemini 규칙·앱 별칭·VAD 기본값을 원격 업데이트하고, 앱 안에서 새 버전을 확인해 바로 내려받아 설치할 수 있습니다.
@@ -12,9 +14,25 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 7 / versionName 0.4.3**
+- 버전: **versionCode 8 / versionName 0.5.0**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0 변경 사항 (범용 폰 제어 · 다중 스텝 자율 루프 · 풍선말)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 이름 기반 클릭 `click_text` / `long_click_text` | `VoicePilotAccessibilityService.kt`, `ActionExecutor.kt` | 활성 창(`rootInActiveWindow`)과 모든 상호작용 창(`windows`)을 탐색해 `text` 또는 `contentDescription`이 정확히 일치·포함되는 visible 노드를 찾음(정확 일치 > 앞부분 > 단어 경계 > 부분 포함, 같으면 짧은 글자·작은 면적 우선). 노드 또는 클릭 가능한 부모에 `ACTION_CLICK`/`ACTION_LONG_CLICK` → 실패 시 노드 `bounds` 중심으로 `clickAt`/`longPressAt` 폴백 |
+| 비율 좌표 · 제스처 · 대기 | `ActionExecutor.kt`, `VoicePilotAccessibilityService.kt` | `click_pct(x_pct,y_pct)` 0~1000 정규화 좌표를 `getScreenSize()`로 픽셀 변환(스크린샷 해상도 오차 제거). `double_tap`/`double_tap_pct`(100ms 간격 2연속 탭), `long_click`/`long_click_pct`(600ms), `wait(ms)`(100~3000ms, 백그라운드 `Thread.sleep`) |
+| 시스템 패널 · 설정 · URL | `ActionExecutor.kt` | `notifications` / `quick_settings` / `recents` (`GLOBAL_ACTION_NOTIFICATIONS/QUICK_SETTINGS/RECENTS`). `open_settings(section)` — `wifi`·`bluetooth`·`sound`·`display`·`battery`·`accessibility`·기본 설정 화면을 `FLAG_ACTIVITY_NEW_TASK`로 바로 열기. `open_url(url)` — `ACTION_VIEW`로 웹사이트·구글 검색(`https://www.google.com/search?q=...`) 열기 |
+| 다중 액션 실행 | `ActionExecutor.kt` | `executeActions(JSONArray)` / `executeActions(String)` — 최대 5개 액션을 순서대로 실행, `wait`는 백그라운드에서 대기 |
+| 다중 스텝 자율 루프 (최대 3턴) | `GeminiClient.kt`, `HandsFreeSessionManager.kt` | 응답 JSON을 `{"lang","speech","actions":[...],"continue_loop":false,"heard","stop"}`로 확장(기존 단일 `action` 하위 호환). `buildPromptText()`에 실제 폰 화면 크기 `screen: {W}x{H}` 포함. `continue_loop: true`면 액션 실행 후 **450ms 대기 → 최신 스크린샷 + 최신 UI 트리로 Gemini 재호출**(최대 3턴). 예: 유튜브 영상 중앙 `click_pct` 탭 → 컨트롤 바가 뜬 뒤 `click_text("전체화면")`. 한 번에 끝나는 명령은 `continue_loop: false`로 즉시 종료. 최종 턴의 `speech`만 TTS로 읽음 |
+| Live 모드 툴 보강 | `GeminiLiveClient.kt` | `click_text`, `long_click_text`, `click_pct`, `double_tap`, `double_tap_pct`, `long_click`, `long_click_pct`, `wait`, `notifications`, `quick_settings`, `recents`, `open_settings`, `open_url` 툴 추가. 동적 화면 크기 안내, 툴 실행 450ms 뒤 새 UI 트리 + 새 스크린샷 즉시 전송 |
+| 미디어 일시정지 안내 | `GeminiClient.kt`, `GeminiLiveClient.kt`, `config.json` | 화면이 켜져 있고 유튜브 등이 보이면 `click_text("일시정지"/"Pause")` 또는 영상 탭 후 정지 버튼, 화면이 꺼졌거나 백그라운드면 `media_pause`를 쓰도록 프롬프트에 명시 |
+| 접힌 버블 풍선말 | `FloatingOverlayService.kt`, `overlay_speech_bubble.xml`, `bg_overlay_speech_bubble.xml` | 패널을 접어 VP 버블만 떠 있을 때도 음성 질문·AI 대답을 `🗣️ "내 말" / AI 대답` 작은 말풍선 창으로 표시. 버블 옆(공간 부족 시 아래/위), 7초 뒤 페이드아웃, 탭하면 즉시 닫힘. 펼친 패널은 기존 `tvOverlayAiAnswer`(13sp로 확대) |
+| 버전·다국어 | `app/build.gradle.kts`, `values*/strings.xml`, `releases/config.json` | `versionCode 8`, `versionName "0.5.0"`. 세 언어 **378개 키 100% 동기화**. `config.json` `latestVersionCode: 8`, `latestVersionName: "0.5.0"`, 새 `releaseNotes`·규칙 |
 
 ---
 
@@ -132,7 +150,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 7 / versionName 0.4.3)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 8 / versionName 0.5.0)
 > 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
@@ -251,7 +269,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.0, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
@@ -265,14 +283,14 @@ android-voice-pilot/
       │  ├─ HandsFreeSessionManager.kt          ← 4단계 엔진 B: 자동 VAD 폴백 + 통합 세션 제어 + 10분 타이머 + 민감 앱 보호
       │  ├─ VoiceQueryRecorder.kt               ← 16kHz WAV 녹음(메모리, 8초 자동 종료)
       │  ├─ TtsSpeaker.kt                       ← TextToSpeech 싱글톤, lang 별 언어 적용, isSpeaking/waitUntilDone
-      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행
+      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
-      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + Ask AI + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + Ask AI + 5.0 접힌 버블 풍선말 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/
-         ├─ layout/activity_main.xml, overlay_floating.xml
+         ├─ layout/activity_main.xml, overlay_floating.xml, overlay_speech_bubble.xml (5.0 풍선말)
          ├─ values/strings.xml              ← 영어 (기본·전 세계 폴백)
          ├─ values-ko/strings.xml           ← 한국어
          ├─ values-ja/strings.xml           ← 일본어

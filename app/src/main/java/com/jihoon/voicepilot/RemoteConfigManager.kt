@@ -124,8 +124,13 @@ object RemoteConfigManager {
         if (raw.isEmpty()) return ""
         return raw.lineSequence().filterNot { line ->
             val lower = line.lowercase()
-            lower.contains("volume") &&
+            val oldVolume = lower.contains("volume") &&
                 (lower.contains("cannot") || lower.contains("no action") || lower.contains("action null"))
+            // 5.0: 0.4.x 캐시에 남아 있는 "Wi-Fi·Bluetooth·밝기 같은 설정은 할 수 없다"는 옛 규칙 줄을 걸러 냅니다.
+            // (이제 open_settings 액션으로 설정 화면을 바로 열 수 있으므로 더 이상 맞지 않습니다)
+            val oldSettings = (lower.contains("wi-fi") || lower.contains("bluetooth") || lower.contains("brightness")) &&
+                (lower.contains("no action") || lower.contains("cannot") || lower.contains("action null"))
+            oldVolume || oldSettings
         }.joinToString("\n").trim()
     }
 
