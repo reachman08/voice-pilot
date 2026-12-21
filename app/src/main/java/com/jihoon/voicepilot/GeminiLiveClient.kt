@@ -279,7 +279,7 @@ class GeminiLiveClient(
             )
             .put(
                 "systemInstruction",
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_INSTRUCTION)))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", buildSystemInstruction())))
             )
             .put(
                 "tools",
@@ -288,6 +288,19 @@ class GeminiLiveClient(
             .put("inputAudioTranscription", JSONObject())
             .put("outputAudioTranscription", JSONObject())
         return JSONObject().put("setup", setup).toString()
+    }
+
+    /**
+     * 4.2: 기본 Live 시스템 지시 끝에 원격 설정(config.json)의 extraPromptRules 를 덧붙입니다.
+     * (3단계 REST GeminiClient 와 같은 원격 규칙을 Live 모드에서도 따릅니다.)
+     */
+    private fun buildSystemInstruction(): String {
+        val extra = try {
+            RemoteConfigManager.extraPromptRules(context).trim()
+        } catch (e: Exception) {
+            ""
+        }
+        return if (extra.isEmpty()) SYSTEM_INSTRUCTION else SYSTEM_INSTRUCTION + "\n\n" + extra
     }
 
     private fun buildFunctionDeclarations(): JSONArray {

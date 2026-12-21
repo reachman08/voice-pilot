@@ -1,6 +1,7 @@
-# VoicePilot · 4.1 (4단계 버튼 없는 핸즈프리 · 음성 인식 감도·스크롤 방향 개선)
+# VoicePilot · 4.2 (원격 두뇌 규칙·설정 업데이트 · 앱 내 새 버전 확인 · 음성 민감도)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 4단계 프로젝트입니다.
+4.2에서는 **앱을 다시 설치하지 않아도** GitHub의 `releases/config.json` 으로 Gemini 규칙·앱 별칭·VAD 기본값을 원격 업데이트하고, 앱 안에서 새 버전을 확인해 바로 내려받아 설치할 수 있습니다.
 한 번 핸즈프리 모드를 켜 두면 **버튼을 또 누르지 않아도 말만 하면** 알아듣고, 화면을 보고,
 폰을 조작(터치·스크롤·입력·앱 실행·뒤로·홈)하며 말로 대답합니다.
 
@@ -9,8 +10,31 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 5 / versionName 0.4.1**
+- 버전: **versionCode 6 / versionName 0.4.2**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
+- 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 4.2 변경 사항 (원격 규칙·업데이트·민감도)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 원격 두뇌 규칙·설정 | `RemoteConfigManager.kt` (신규), `releases/config.json` (신규) | GitHub의 `https://raw.githubusercontent.com/reachman08/voice-pilot/main/releases/config.json` 을 앱 시작 시(및 **업데이트 &amp; 규칙 확인** 버튼 클릭 시) `HttpURLConnection` 으로 받아 SharedPreferences 에 캐시. 오프라인·실패·JSON 오류 시 **기존 캐시 → 내장 기본값** 순으로 안전 폴백 |
+| config.json 항목 | `releases/config.json` | `latestVersionCode: 6`, `latestVersionName: "0.4.2"`, `apkUrl`, `releaseNotes`, `extraPromptRules`(Gemini 시스템 프롬프트에 덧붙일 최신 규칙), `extraAppAliases`(앱 이름 → 패키지명, 예: `카톡 → com.kakao.talk`, `라인 → jp.naver.line.android`), `vadMinRms`, `vadSilenceMs` |
+| 원격 규칙 연결 | `GeminiClient.kt`, `GeminiLiveClient.kt`, `ActionExecutor.kt`, `HandsFreeSessionManager.kt` | `extraPromptRules` 를 3단계 REST·4단계 Live 시스템 프롬프트 끝에 덧붙임. `extraAppAliases` 를 `launchAppByNameOrPackage` 의 별칭 검색에 추가. `vadMinRms`·`vadSilenceMs` 를 사용자가 민감도를 직접 고르지 않았을 때 VAD 기준값·종료 무음 시간으로 사용 |
+| 앱 내 새 버전 확인 | `AppUpdater.kt` (신규), `MainActivity.kt`, `activity_main.xml` | 메인 화면 맨 위 **"앱 버전 &amp; 업데이트"** 카드: 현재 버전(`v0.4.2`) 표시 + **업데이트 &amp; 규칙 확인** 버튼. 원격 `latestVersionCode` 보다 설치된 versionCode 가 낮으면 **새 버전 내려받아 설치** 버튼과 `releaseNotes` 를 표시. 0.4.2 설치 직후에는 **최신 버전입니다 ✅** 로 표시 |
+| 원클릭 다운로드·설치 | `AppUpdater.kt`, `AndroidManifest.xml`, `res/xml/file_paths.xml` (신규) | `HttpURLConnection` 으로 APK 를 앱 전용 저장소(`filesDir/apk/VoicePilot-update.apk`)에 내려받고, `androidx.core:core-ktx:1.13.1` 의 `FileProvider`(`${applicationId}.fileprovider`)로 시스템 설치 화면(`application/vnd.android.package-archive`)을 엶. `REQUEST_INSTALL_PACKAGES` 권한 추가. '출처를 알 수 없는 앱 설치' 권한이 없으면 설정 화면을 열고, 돌아왔을 때 자동으로 이어서 설치 |
+| 음성 민감도 선택 | `MainActivity.kt`, `activity_main.xml`, `RemoteConfigManager.kt` | 4단계 카드에 **낮음 / 보통 / 높음** 버튼과 현재 기준값(threshold · 무음 시간) 표시. 고르지 않으면 원격 기본값(`vadMinRms`·`vadSilenceMs`) 사용. 낮음: 기준 700·배수 3.6·무음 1.4초, 보통: 350·2.4·1.2초, 높음: 180·1.7·1.0초 |
+| 빌드 설정 | `gradle.properties`, `app/build.gradle.kts` | `android.useAndroidX=true`, `androidx.core:core-ktx:1.13.1` 추가, `versionCode 6`, `versionName "0.4.2"` |
+| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 **324개 100% 동기화** (누락 0, 미사용 0, 포맷 인자 불일치 0) |
+| 자동 APK 빌드 | `.github/workflows/main.yml` | main 브랜치에 올리면 자동 실행 (변경 없음) |
+
+### 4.2 동작 요약
+
+- **앱을 열 때마다**: 저장된 원격 설정을 먼저 화면에 보여 주고, 조용히 `config.json` 을 다시 받아 최신 버전·규칙으로 갱신합니다. 인터넷이 없으면 저장해 둔 규칙을 그대로 씁니다.
+- **업데이트 &amp; 규칙 확인 버튼**: 원격 설정을 즉시 다시 받아 "최신 버전입니다 ✅" 또는 "새 버전 v0.4.2…" 를 표시합니다. 새 버전이 있으면 **새 버전 내려받아 설치** 버튼이 나타나고, 누르면 내려받기 진행률 → 시스템 설치 화면 순서로 진행됩니다.
+- **원격 규칙 바꾸기**: GitHub에서 `releases/config.json` 의 `extraPromptRules`·`extraAppAliases`·`vadMinRms`·`vadSilenceMs` 만 고쳐 올리면, 앱을 다시 설치하지 않아도 다음 확인 때부터 새 규칙이 적용됩니다. (`latestVersionCode`·`latestVersionName` 도 함께 올리면 앱이 새 버전을 안내합니다)
 
 ---
 
@@ -74,7 +98,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 ### 다국어 지원 (모든 언어)
 
-- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 **100% 같고**(각 286개), 미사용 문자열이 없으며, 포맷 인자도 모두 일치합니다.
+- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 **100% 같고**(각 324개), 미사용 문자열이 없으며, 포맷 인자도 모두 일치합니다.
 - 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **어떤 언어의 앱 화면도** 읽을 수 있고, Gemini 도 별도 언어 설정 없이 질문 언어를 알아듣고 같은 언어로 답합니다. Live 모드의 systemInstruction 도 한국어·일본어·영어(및 혼용)를 자동 인식해 같은 언어로 짧게 답하도록 지시합니다.
 
 ---
@@ -87,7 +111,8 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 5 / versionName 0.4.1)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 6 / versionName 0.4.2)
+> 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
 
@@ -184,6 +209,8 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 플로팅 버블이 안 뜸 | 1번 "다른 앱 위에 표시"가 켜짐 ✅인지 확인하세요. |
 | Actions가 빨간 X로 실패 | 실패한 빌드 → **build-apk** → **디버그 APK 빌드** 단계를 펼쳐 빨간 글씨를 확인하세요. |
 | 앱 설치가 안 됨 | "출처를 알 수 없는 앱 설치"를 허용했는지 확인하세요. 이미 같은 앱을 설치했다면 그대로 덮어설치하거나 삭제 후 다시 설치합니다. |
+| "업데이트 &amp; 규칙 확인"이 실패함 | 인터넷 연결을 확인하세요. 실패해도 저장된 규칙과 이전에 받은 버전 정보로 계속 동작합니다. (로그에 `HTTP …` 가 남습니다) |
+| "새 버전 내려받아 설치"가 안 됨 | 잠시 뒤 다시 시도하거나, 폰 브라우저에서 [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) 를 직접 열어 설치하세요. 설정 → 앱 → VoicePilot → **출처를 알 수 없는 앱 설치**를 허용해야 설치 화면이 뜨고, 허용 후에는 메인 화면으로 돌아오면 자동으로 이어서 설치합니다. |
 | 접근성 목록에 VoicePilot이 안 보임 | 앱을 한 번 실행했다가 다시 설정 → 접근성 → 설치된 앱에 들어가 보세요. 그래도 없으면 폰을 재부팅해 보세요. |
 
 ---
@@ -193,16 +220,19 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 ```
 android-voice-pilot/
 ├─ .github/workflows/build-apk.yml      ← GitHub Actions 자동 APK 빌드 (참고용)
+├─ releases/                            ← releases/VoicePilot-app-debug.apk, releases/config.json (4.2 원격 규칙·설정)
 ├─ build.gradle.kts                     ← 플러그인 버전 (AGP 8.7.3, Kotlin 2.0.21)
 ├─ settings.gradle.kts
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.1, okhttp 4.12.0
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.2, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
-      ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + MainActivity
+      ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
-      │  ├─ MainActivity.kt                     ← 권한 상태 + Gemini API 설정·3단계 테스트 + 4단계 핸즈프리 카드 + 2단계 로컬 테스트
+      │  ├─ MainActivity.kt                     ← 권한 상태 + 앱 버전·업데이트 카드 + Gemini API 설정·3단계 테스트 + 4단계 핸즈프리 카드 + 음성 민감도 + 2단계 로컬 테스트
+      │  ├─ RemoteConfigManager.kt              ← 4.2: 원격 config.json (규칙·별칭·VAD 기본값·버전) 가져와 캐시
+      │  ├─ AppUpdater.kt                       ← 4.2: 새 버전 확인 + APK 다운로드 + FileProvider 설치 화면
       │  ├─ GeminiPrefs.kt                      ← API 키·모델·Live 모델 SharedPreferences 저장
       │  ├─ GeminiClient.kt                     ← 3단계 REST generateContent(멀티모달), heard/stop 필드 추가, 방어적 JSON 파싱
       │  ├─ GeminiLiveClient.kt                 ← 4단계 엔진 A: Live WebSocket (setup, 16kHz PCM, 1 FPS 화면, 24kHz 재생, Barge-in, 툴 실행)
@@ -220,7 +250,7 @@ android-voice-pilot/
          ├─ values/strings.xml              ← 영어 (기본·전 세계 폴백)
          ├─ values-ko/strings.xml           ← 한국어
          ├─ values-ja/strings.xml           ← 일본어
-         ├─ xml/accessibility_service_config.xml
+         ├─ xml/accessibility_service_config.xml, file_paths.xml (4.2 FileProvider)
          ├─ drawable/… (bg_overlay_bubble, bg_status_dot, bg_ai_answer 등)
          ├─ mipmap-anydpi-v26/ic_launcher.xml
          └─ values/colors.xml, themes.xml
@@ -230,4 +260,6 @@ android-voice-pilot/
 
 - 4단계 핸즈프리는 10분 자동 종료와 민감 앱 보호가 들어 있어, 켜 둔 채 잊어버려도 안전하게 멈춥니다.
 - API 키는 앱 코드에 들어 있지 않고 이 폰의 비공개 `SharedPreferences` 에만 저장됩니다. 핸즈프리 중 음성·화면·UI 트리 텍스트는 Google Gemini API 로만 전송되며, 기기에 파일로 저장되지 않습니다.
+- 4.2의 원격 설정(`releases/config.json`)은 공개 GitHub 페이지에서 작은 JSON 만 내려받으며, API 키나 개인 정보는 보내지 않습니다. 받은 규칙·버전 정보는 이 폰의 `SharedPreferences` 에만 캐시됩니다.
+- 새 버전 APK 는 앱 전용 저장소(`filesDir/apk`)에 내려받고 `FileProvider` 로만 설치 화면에 넘기며, 다른 앱은 읽을 수 없습니다.
 - Live WebSocket 모델 이름은 메인 화면 4단계 카드에서 바꿀 수 있고, 4초 안에 연결되지 않거나 오류가 나면 자동으로 VAD 연속 모드(3단계 REST 모델)로 전환됩니다.

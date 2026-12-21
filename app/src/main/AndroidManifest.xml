@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 4단계: AcousticEchoCanceler (스피커 소리 제거) 사용 -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 4.2: 앱 안에서 내려받은 새 버전 APK 를 설치하기 위한 권한 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
       2단계: 앱 열기(launchAppByNameOrPackage)가 설치된 모든 런처 앱을 볼 수 있게 합니다.
@@ -79,6 +81,17 @@
             android:name=".ScreenCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- 4.2: 내려받은 APK 를 설치 화면에 안전하게 넘겨주는 FileProvider -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

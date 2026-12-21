@@ -326,4 +326,46 @@
     <string name="log_audio_resumed_after_handsfree">Hands-free ended; microphone sensing resumed</string>
     <string name="overlay_notification_text_handsfree_live">Hands-free is on (Live WebSocket) — just speak</string>
     <string name="overlay_notification_text_handsfree_vad">Hands-free is on (VAD continuous mode) — just speak</string>
+
+    <!-- 4.2 · App version & update -->
+    <string name="update_card_title">App version &amp; update</string>
+    <string name="update_current_version_fmt">Current version: v%1$s (code %2$d)</string>
+    <string name="update_status_unknown">Update info has not been checked yet. Tap \'Check updates &amp; rules\'.</string>
+    <string name="update_status_checking">Checking the latest version and rules…</string>
+    <string name="update_status_latest">You have the latest version ✅</string>
+    <string name="update_status_available_fmt">New version v%1$s (code %2$d) is available</string>
+    <string name="update_release_notes_fmt">What\'s new: %1$s</string>
+    <string name="btn_update_check">Check updates &amp; rules</string>
+    <string name="btn_update_install">Download &amp; install the new version</string>
+    <string name="update_hint">Fetches the latest rules and version from the internet and saves them on this phone. When a new version is available, the install button appears.</string>
+    <string name="update_status_downloading_fmt">Downloading… %1$d%%</string>
+    <string name="update_status_downloading_unknown">Downloading…</string>
+    <string name="update_status_downloaded">Download complete — opening the install screen</string>
+    <string name="update_status_download_failed_fmt">Download failed: %1$s</string>
+    <string name="update_status_need_install_permission">Install permission is needed — allow \'Install unknown apps\' for VoicePilot in the settings, then come back.</string>
+    <string name="update_status_install_failed">Could not open the install screen</string>
+    <string name="update_rules_fmt">Remote rules applied — %1$d app aliases · %2$d extra rule chars</string>
+    <string name="update_rules_offline_fmt">Using saved rules (%1$s)</string>
+    <string name="update_rules_none">No extra rules received yet.</string>
+    <string name="toast_update_latest">You have the latest version</string>
+    <string name="toast_update_available_fmt">New version v%1$s is available</string>
+    <string name="toast_update_check_failed_fmt">Could not check for updates: %1$s</string>
+    <string name="log_update_check_started">Checking remote rules and version updates…</string>
+    <string name="log_update_config_ok_fmt">Remote config saved: latest v%1$s (code %2$d), aliases %3$d, extra rules %4$d chars</string>
+    <string name="log_update_config_fail_fmt">Remote config fetch failed (using saved/default): %1$s</string>
+    <string name="log_update_download_started_fmt">APK download started: %1$s</string>
+    <string name="log_update_download_ok_fmt">APK downloaded: %1$s (%2$d KB)</string>
+    <string name="log_update_download_fail_fmt">APK download failed: %1$s</string>
+    <string name="log_update_install_open">Opening the install screen</string>
+    <string name="log_update_install_need_permission">Install unknown apps permission needed → opened settings</string>
+    <string name="log_sensitivity_set_fmt">Voice sensitivity: %1$s</string>
+
+    <!-- 4.2 · Voice sensitivity -->
+    <string name="label_voice_sensitivity">Voice sensitivity</string>
+    <string name="sens_low">Low</string>
+    <string name="sens_normal">Normal</string>
+    <string name="sens_high">High</string>
+    <string name="voice_sensitivity_hint">Choose Low in a noisy place and High in a quiet place. If you do not choose, the remote default is used.</string>
+    <string name="sens_status_remote_fmt">Voice sensitivity: %1$s (remote default · threshold %2$d · silence %3$.1f s)</string>
+    <string name="sens_status_user_fmt">Voice sensitivity: %1$s (manual · threshold %2$d · silence %3$.1f s)</string>
 </resources>

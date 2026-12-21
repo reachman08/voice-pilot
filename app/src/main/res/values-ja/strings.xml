@@ -322,4 +322,46 @@
     <string name="log_audio_resumed_after_handsfree">ハンズフリーが終わり、マイクの音検知を再開しました</string>
     <string name="overlay_notification_text_handsfree_live">ハンズフリー実行中（Live WebSocket）— ボタンなしで話してください</string>
     <string name="overlay_notification_text_handsfree_vad">ハンズフリー実行中（VAD 連続モード）— ボタンなしで話してください</string>
+
+    <!-- 4.2 · アプリ版と更新 -->
+    <string name="update_card_title">アプリ版と更新</string>
+    <string name="update_current_version_fmt">現在のバージョン：v%1$s（コード %2$d）</string>
+    <string name="update_status_unknown">まだ更新情報を確認していません。「更新とルールを確認」を押してください。</string>
+    <string name="update_status_checking">最新バージョンとルールを確認中…</string>
+    <string name="update_status_latest">最新バージョンです ✅</string>
+    <string name="update_status_available_fmt">新しいバージョン v%1$s（コード %2$d）があります</string>
+    <string name="update_release_notes_fmt">更新内容：%1$s</string>
+    <string name="btn_update_check">更新とルールを確認</string>
+    <string name="btn_update_install">新バージョンをダウンロードしてインストール</string>
+    <string name="update_hint">インターネットから最新のルールとバージョンを確認してこの端末に保存します。新バージョンがあるとインストールボタンが表示されます。</string>
+    <string name="update_status_downloading_fmt">ダウンロード中… %1$d%%</string>
+    <string name="update_status_downloading_unknown">ダウンロード中…</string>
+    <string name="update_status_downloaded">ダウンロード完了 — インストール画面を開きます</string>
+    <string name="update_status_download_failed_fmt">ダウンロード失敗：%1$s</string>
+    <string name="update_status_need_install_permission">インストールの許可が必要です — 設定で VoicePilot の「不明なアプリのインストール」を許可して戻ってきてください。</string>
+    <string name="update_status_install_failed">インストール画面を開けませんでした</string>
+    <string name="update_rules_fmt">リモートルールを適用 — アプリ別名 %1$d件・追加ルール %2$d文字</string>
+    <string name="update_rules_offline_fmt">保存済みのルールを使用中（%1$s）</string>
+    <string name="update_rules_none">追加ルールはまだありません。</string>
+    <string name="toast_update_latest">最新バージョンです</string>
+    <string name="toast_update_available_fmt">新バージョン v%1$s があります</string>
+    <string name="toast_update_check_failed_fmt">更新の確認に失敗：%1$s</string>
+    <string name="log_update_check_started">リモート設定・バージョンの更新を確認中…</string>
+    <string name="log_update_config_ok_fmt">リモート設定を保存：最新 v%1$s（コード %2$d）、別名 %3$d件、追加ルール %4$d文字</string>
+    <string name="log_update_config_fail_fmt">リモート設定の取得に失敗（保存値/既定値を使用）：%1$s</string>
+    <string name="log_update_download_started_fmt">APK のダウンロード開始：%1$s</string>
+    <string name="log_update_download_ok_fmt">APK のダウンロード完了：%1$s（%2$d KB）</string>
+    <string name="log_update_download_fail_fmt">APK のダウンロード失敗：%1$s</string>
+    <string name="log_update_install_open">インストール画面を開きます</string>
+    <string name="log_update_install_need_permission">不明なアプリのインストール許可が必要 → 設定を開きました</string>
+    <string name="log_sensitivity_set_fmt">音声の感度：%1$s</string>
+
+    <!-- 4.2 · 音声の感度 -->
+    <string name="label_voice_sensitivity">音声の感度</string>
+    <string name="sens_low">低め</string>
+    <string name="sens_normal">普通</string>
+    <string name="sens_high">高め</string>
+    <string name="voice_sensitivity_hint">うるさい場所では「低め」、静かな場所では「高め」を選んでください。選ばない場合はリモートの既定値を使います。</string>
+    <string name="sens_status_remote_fmt">音声の感度：%1$s（リモート既定・しきい値 %2$d・無音 %3$.1f秒）</string>
+    <string name="sens_status_user_fmt">音声の感度：%1$s（手動設定・しきい値 %2$d・無音 %3$.1f秒）</string>
 </resources>

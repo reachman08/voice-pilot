@@ -28,6 +28,56 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
+        <!-- 4.2: 앱 버전 & 업데이트 (맨 위) -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/update_card_title" />
+
+            <TextView
+                android:id="@+id/tvCurrentVersion"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking"
+                android:textColor="@color/text_primary" />
+
+            <TextView
+                android:id="@+id/tvUpdateStatus"
+                style="@style/StatusText"
+                android:text="@string/update_status_unknown" />
+
+            <TextView
+                android:id="@+id/tvReleaseNotes"
+                style="@style/StatusText"
+                android:textColor="@color/text_primary"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnUpdateCheck"
+                style="@style/ActionButton"
+                android:text="@string/btn_update_check" />
+
+            <Button
+                android:id="@+id/btnUpdateInstall"
+                style="@style/ActionButton"
+                android:backgroundTint="@color/accent"
+                android:text="@string/btn_update_install"
+                android:textColor="#FFFFFF"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvRuleStatus"
+                style="@style/StatusText"
+                android:text="@string/update_rules_none" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/update_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <!-- 3단계: Gemini API 설정 (맨 위) -->
         <LinearLayout style="@style/Card">
             <TextView
@@ -123,6 +173,48 @@
                 android:id="@+id/tvHandsFreeStatus"
                 style="@style/StatusText"
                 android:text="@string/hf_main_status_idle" />
+
+            <!-- 4.2: 음성 민감도 (낮음 / 보통 / 높음) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_voice_sensitivity" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSensLow"
+                    style="@style/HalfButton"
+                    android:text="@string/sens_low" />
+
+                <Button
+                    android:id="@+id/btnSensNormal"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/sens_normal" />
+
+                <Button
+                    android:id="@+id/btnSensHigh"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/sens_high" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvSensitivityStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/voice_sensitivity_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
 
             <TextView
                 android:layout_width="match_parent"

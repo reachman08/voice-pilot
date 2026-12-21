@@ -253,7 +253,7 @@ class ActionExecutor(context: Context) {
         }
     }
 
-    /** 앱 이름 검색어를 한국어·일본어·영어 별칭까지 넓혀 줍니다. */
+    /** 앱 이름 검색어를 한국어·일본어·영어 별칭과 원격 설정의 별칭(extraAppAliases)까지 넓혀 줍니다. */
     private fun expandAliases(query: String): List<String> {
         val q = normalize(query)
         val result = LinkedHashSet<String>()
@@ -262,6 +262,25 @@ class ActionExecutor(context: Context) {
             if (group.any { normalize(it) == q }) {
                 for (alias in group) result.add(normalize(alias))
             }
+        }
+        // 4.2: 원격 설정(config.json)의 extraAppAliases — 예: {"카톡": "com.kakao.talk"}
+        // 앱 이름(별칭)으로 말했을 때 그 별칭과 패키지명을 모두 검색어에 더합니다.
+        try {
+            val remoteAliases = RemoteConfigManager.extraAppAliases(appContext)
+            for ((alias, pkg) in remoteAliases) {
+                val aliasNorm = normalize(alias)
+                val pkgNorm = normalize(pkg)
+                if (aliasNorm.isEmpty()) continue
+                val matched = q == aliasNorm ||
+                    (pkgNorm.isNotEmpty() && q == pkgNorm) ||
+                    (pkgNorm.isNotEmpty() && q.endsWith(".$aliasNorm"))
+                if (matched) {
+                    result.add(aliasNorm)
+                    if (pkgNorm.isNotEmpty()) result.add(pkgNorm)
+                }
+            }
+        } catch (e: Exception) {
+            // 원격 별칭을 읽지 못해도 기본 별칭으로 계속 찾습니다.
         }
         return result.toList()
     }

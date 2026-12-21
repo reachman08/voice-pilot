@@ -158,7 +158,7 @@ object GeminiClient {
         val body = JSONObject().apply {
             put(
                 "systemInstruction",
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT)))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", buildSystemInstruction())))
             )
             put(
                 "contents",
@@ -226,6 +226,19 @@ object GeminiClient {
                 .put("mimeType", mimeType)
                 .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))
         )
+
+    /**
+     * 4.2: 기본 시스템 프롬프트 끝에 원격 설정(config.json)의 extraPromptRules 를 덧붙입니다.
+     * 앱을 다시 설치하지 않아도 자주 헷갈리는 명령 규칙을 바로 개선할 수 있습니다.
+     */
+    private fun buildSystemInstruction(): String {
+        val extra = try {
+            RemoteConfigManager.extraPromptRules().trim()
+        } catch (e: Exception) {
+            ""
+        }
+        return if (extra.isEmpty()) SYSTEM_PROMPT else SYSTEM_PROMPT + "\n\n" + extra
+    }
 
     private fun buildPromptText(query: Query): String {
         val sb = StringBuilder()

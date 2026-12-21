@@ -12,11 +12,13 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.File
 
 /**
  * VoicePilot 3단계 메인 화면.
@@ -56,6 +58,22 @@ class MainActivity : Activity() {
     private lateinit var tvHandsFreeStatus: TextView
     private lateinit var btnHandsFreeStart: Button
     private var pendingHandsFreeAfterGrant = false
+
+    // 4.2: 앱 버전 & 업데이트 · 원격 규칙
+    private lateinit var tvCurrentVersion: TextView
+    private lateinit var tvUpdateStatus: TextView
+    private lateinit var tvReleaseNotes: TextView
+    private lateinit var tvRuleStatus: TextView
+    private lateinit var btnUpdateCheck: Button
+    private lateinit var btnUpdateInstall: Button
+    private var updateDownloading = false
+    private var remoteChecking = false
+
+    // 4.2: 음성 민감도 (낮음 / 보통 / 높음)
+    private lateinit var btnSensLow: Button
+    private lateinit var btnSensNormal: Button
+    private lateinit var btnSensHigh: Button
+    private lateinit var tvSensitivityStatus: TextView
 
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
@@ -174,11 +192,43 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnTypeTest).setOnClickListener {
             runTypeTest()
         }
+
+        // 4.2: 원격 규칙·설정 캐시 초기화 (GeminiClient·ActionExecutor·HandsFreeSessionManager 가 읽음)
+        RemoteConfigManager.init(this)
+
+        // 4.2: 앱 버전 & 업데이트 카드
+        tvCurrentVersion = findViewById(R.id.tvCurrentVersion)
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
+        tvReleaseNotes = findViewById(R.id.tvReleaseNotes)
+        tvRuleStatus = findViewById(R.id.tvRuleStatus)
+        btnUpdateCheck = findViewById(R.id.btnUpdateCheck)
+        btnUpdateInstall = findViewById(R.id.btnUpdateInstall)
+        btnUpdateCheck.setOnClickListener { checkRemoteAndUpdate(manual = true) }
+        btnUpdateInstall.setOnClickListener { startUpdateDownload() }
+
+        // 4.2: 음성 민감도 버튼
+        btnSensLow = findViewById(R.id.btnSensLow)
+        btnSensNormal = findViewById(R.id.btnSensNormal)
+        btnSensHigh = findViewById(R.id.btnSensHigh)
+        tvSensitivityStatus = findViewById(R.id.tvSensitivityStatus)
+        btnSensLow.setOnClickListener { onSensitivityClicked(RemoteConfigManager.SENSITIVITY_LOW) }
+        btnSensNormal.setOnClickListener { onSensitivityClicked(RemoteConfigManager.SENSITIVITY_NORMAL) }
+        btnSensHigh.setOnClickListener { onSensitivityClicked(RemoteConfigManager.SENSITIVITY_HIGH) }
+
+        // 저장된 캐시로 먼저 표시한 뒤, 앱 시작 시 원격 설정을 조용히 다시 받아옵니다.
+        refreshUpdateCard()
+        refreshRuleStatus()
+        refreshSensitivityUi()
+        checkRemoteAndUpdate(manual = false)
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        refreshUpdateCard()
+        refreshRuleStatus()
+        refreshSensitivityUi()
+        continuePendingInstall()
         mainHandler.removeCallbacks(audioStatusTicker)
         mainHandler.post(audioStatusTicker)
     }
@@ -855,6 +905,263 @@ class MainActivity : Activity() {
             Toast.LENGTH_SHORT
         ).show()
         refreshStatus()
+    }
+
+    // ---------------------------------------------------------------- 4.2: 앱 버전 & 업데이트 · 원격 규칙
+
+    /** 저장된(캐시) 원격 설정을 버전 표시에 반영합니다. */
+    private fun refreshUpdateCard() {
+        val installedCode = AppUpdater.installedVersionCode(this)
+        val installedName = AppUpdater.installedVersionName(this)
+        tvCurrentVersion.text = getString(
+            R.string.update_current_version_fmt,
+            installedName.ifEmpty { "?" },
+            installedCode.toInt()
+        )
+        if (updateDownloading) return
+
+        val config = RemoteConfigManager.get(this)
+        if (AppUpdater.hasUpdate(this, config)) {
+            tvUpdateStatus.text = getString(
+                R.string.update_status_available_fmt,
+                config.latestVersionName.ifEmpty { "?" },
+                config.latestVersionCode
+            )
+            tvUpdateStatus.setTextColor(getColor(R.color.accent))
+            btnUpdateInstall.visibility = View.VISIBLE
+            if (config.releaseNotes.isNotEmpty()) {
+                tvReleaseNotes.text = getString(R.string.update_release_notes_fmt, config.releaseNotes)
+                tvReleaseNotes.visibility = View.VISIBLE
+            } else {
+                tvReleaseNotes.visibility = View.GONE
+            }
+        } else if (config.latestVersionCode > 0) {
+            tvUpdateStatus.text = getString(R.string.update_status_latest)
+            tvUpdateStatus.setTextColor(getColor(R.color.ok))
+            btnUpdateInstall.visibility = View.GONE
+            tvReleaseNotes.visibility = View.GONE
+        } else {
+            tvUpdateStatus.text = getString(R.string.update_status_unknown)
+            tvUpdateStatus.setTextColor(getColor(R.color.text_secondary))
+            btnUpdateInstall.visibility = View.GONE
+            tvReleaseNotes.visibility = View.GONE
+        }
+    }
+
+    /** 원격 규칙(추가 프롬프트 규칙·앱 별칭)이 몇 개 캐시돼 있는지 보여 줍니다. */
+    private fun refreshRuleStatus() {
+        val config = RemoteConfigManager.get(this)
+        val hasRules = config.extraPromptRules.isNotEmpty() || config.extraAppAliases.isNotEmpty()
+        if (hasRules) {
+            tvRuleStatus.text = getString(
+                R.string.update_rules_fmt,
+                config.extraAppAliases.size,
+                config.extraPromptRules.length
+            )
+        } else {
+            tvRuleStatus.text = getString(R.string.update_rules_none)
+        }
+        tvRuleStatus.setTextColor(getColor(if (hasRules) R.color.ok else R.color.text_secondary))
+    }
+
+    /**
+     * 원격 설정(config.json)을 다시 받아 버전·규칙 표시를 갱신합니다.
+     * 앱 시작 시에는 조용히(manual=false), 버튼을 누르면 상태 문구·토스트와 함께 확인합니다.
+     */
+    private fun checkRemoteAndUpdate(manual: Boolean) {
+        if (remoteChecking) return
+        remoteChecking = true
+        btnUpdateCheck.isEnabled = false
+        if (manual) {
+            tvUpdateStatus.text = getString(R.string.update_status_checking)
+            tvUpdateStatus.setTextColor(getColor(R.color.text_secondary))
+            VoicePilotLog.add(getString(R.string.log_update_check_started))
+        }
+        RemoteConfigManager.refreshAsync(this) { result ->
+            remoteChecking = false
+            btnUpdateCheck.isEnabled = true
+            val config = result.config
+            if (result.ok) {
+                VoicePilotLog.add(
+                    getString(
+                        R.string.log_update_config_ok_fmt,
+                        config.latestVersionName.ifEmpty { "?" },
+                        config.latestVersionCode,
+                        config.extraAppAliases.size,
+                        config.extraPromptRules.length
+                    )
+                )
+                refreshRuleStatus()
+            } else {
+                val err = result.error ?: "unknown"
+                VoicePilotLog.add(getString(R.string.log_update_config_fail_fmt, err))
+                tvRuleStatus.text = getString(R.string.update_rules_offline_fmt, err)
+                tvRuleStatus.setTextColor(getColor(R.color.text_secondary))
+            }
+            refreshUpdateCard()
+            if (manual) {
+                when {
+                    result.ok && AppUpdater.hasUpdate(this, config) -> Toast.makeText(
+                        this,
+                        getString(R.string.toast_update_available_fmt, config.latestVersionName.ifEmpty { "?" }),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    result.ok && config.latestVersionCode > 0 -> Toast.makeText(
+                        this,
+                        R.string.toast_update_latest,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    !result.ok -> Toast.makeText(
+                        this,
+                        getString(R.string.toast_update_check_failed_fmt, result.error ?: "unknown"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            refreshStatus()
+        }
+    }
+
+    /** "새 버전 내려받아 설치" 버튼: APK 를 내려받은 뒤 시스템 설치 화면을 엽니다. */
+    private fun startUpdateDownload() {
+        if (updateDownloading) return
+        val config = RemoteConfigManager.get(this)
+        val url = AppUpdater.apkUrl(config)
+        updateDownloading = true
+        btnUpdateInstall.isEnabled = false
+        btnUpdateCheck.isEnabled = false
+        tvUpdateStatus.text = getString(R.string.update_status_downloading_unknown)
+        tvUpdateStatus.setTextColor(getColor(R.color.text_secondary))
+        VoicePilotLog.add(getString(R.string.log_update_download_started_fmt, url))
+
+        AppUpdater.downloadApk(
+            this,
+            url,
+            onProgress = { percent ->
+                if (updateDownloading) {
+                    tvUpdateStatus.text = if (percent >= 0) {
+                        getString(R.string.update_status_downloading_fmt, percent)
+                    } else {
+                        getString(R.string.update_status_downloading_unknown)
+                    }
+                }
+            },
+            onDone = { result ->
+                updateDownloading = false
+                btnUpdateInstall.isEnabled = true
+                btnUpdateCheck.isEnabled = true
+                val file = result.file
+                if (result.ok && file != null) {
+                    VoicePilotLog.add(
+                        getString(
+                            R.string.log_update_download_ok_fmt,
+                            file.name,
+                            (file.length() / 1024L).toInt()
+                        )
+                    )
+                    tvUpdateStatus.text = getString(R.string.update_status_downloaded)
+                    tvUpdateStatus.setTextColor(getColor(R.color.ok))
+                    continueInstall(file)
+                } else {
+                    val err = result.error ?: "unknown"
+                    VoicePilotLog.add(getString(R.string.log_update_download_fail_fmt, err))
+                    tvUpdateStatus.text = getString(R.string.update_status_download_failed_fmt, err)
+                    tvUpdateStatus.setTextColor(getColor(R.color.bad))
+                }
+                refreshStatus()
+            }
+        )
+    }
+
+    /** 내려받은 APK 의 설치 화면을 엽니다. (권한이 없으면 설정 화면을 열고 다음에 이어서 설치) */
+    private fun continueInstall(file: File) {
+        when (AppUpdater.installApk(this, file)) {
+            AppUpdater.InstallResult.STARTED -> {
+                VoicePilotLog.add(getString(R.string.log_update_install_open))
+            }
+            AppUpdater.InstallResult.NEED_PERMISSION -> {
+                VoicePilotLog.add(getString(R.string.log_update_install_need_permission))
+                tvUpdateStatus.text = getString(R.string.update_status_need_install_permission)
+                tvUpdateStatus.setTextColor(getColor(R.color.accent))
+            }
+            AppUpdater.InstallResult.FAILED -> {
+                tvUpdateStatus.text = getString(R.string.update_status_install_failed)
+                tvUpdateStatus.setTextColor(getColor(R.color.bad))
+            }
+        }
+        refreshStatus()
+    }
+
+    /** '출처를 알 수 없는 앱 설치' 설정에서 돌아왔을 때, 허용됐으면 설치 화면을 이어서 엽니다. */
+    private fun continuePendingInstall() {
+        if (updateDownloading) return
+        val path = AppUpdater.pendingInstallPath(this) ?: return
+        if (!AppUpdater.canInstallPackages(this)) return
+        AppUpdater.clearPendingInstall(this)
+        val file = File(path)
+        if (!file.exists()) {
+            tvUpdateStatus.text = getString(R.string.update_status_install_failed)
+            tvUpdateStatus.setTextColor(getColor(R.color.bad))
+            return
+        }
+        tvUpdateStatus.text = getString(R.string.update_status_downloaded)
+        tvUpdateStatus.setTextColor(getColor(R.color.ok))
+        continueInstall(file)
+    }
+
+    // ---------------------------------------------------------------- 4.2: 음성 민감도
+
+    private fun onSensitivityClicked(value: String) {
+        RemoteConfigManager.setUserSensitivity(this, value)
+        refreshSensitivityUi()
+        val label = when (value) {
+            RemoteConfigManager.SENSITIVITY_LOW -> getString(R.string.sens_low)
+            RemoteConfigManager.SENSITIVITY_HIGH -> getString(R.string.sens_high)
+            else -> getString(R.string.sens_normal)
+        }
+        val message = getString(R.string.log_sensitivity_set_fmt, label)
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun refreshSensitivityUi() {
+        val current = RemoteConfigManager.userSensitivity(this)
+        val params = RemoteConfigManager.effectiveVadParams(this)
+        val selectedId = when (current) {
+            RemoteConfigManager.SENSITIVITY_LOW -> R.id.btnSensLow
+            RemoteConfigManager.SENSITIVITY_HIGH -> R.id.btnSensHigh
+            else -> R.id.btnSensNormal
+        }
+        for ((id, button) in listOf(
+            R.id.btnSensLow to btnSensLow,
+            R.id.btnSensNormal to btnSensNormal,
+            R.id.btnSensHigh to btnSensHigh
+        )) {
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (id == selectedId) R.color.ok else R.color.primary)
+            )
+        }
+        val label = when (current) {
+            RemoteConfigManager.SENSITIVITY_LOW -> getString(R.string.sens_low)
+            RemoteConfigManager.SENSITIVITY_HIGH -> getString(R.string.sens_high)
+            else -> getString(R.string.sens_normal)
+        }
+        tvSensitivityStatus.text = if (params.manual) {
+            getString(
+                R.string.sens_status_user_fmt,
+                label,
+                params.minRms.toInt(),
+                params.endSilenceMs / 1000.0
+            )
+        } else {
+            getString(
+                R.string.sens_status_remote_fmt,
+                label,
+                params.minRms.toInt(),
+                params.endSilenceMs / 1000.0
+            )
+        }
     }
 
     companion object {

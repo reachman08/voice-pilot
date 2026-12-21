@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.2: FileProvider 가 공유할 수 있는 파일 위치 (앱 전용 저장소의 apk 폴더) -->
+<paths>
+    <files-path name="apk" path="apk/" />
+    <cache-path name="cache_apk" path="apk/" />
+</paths>

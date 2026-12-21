@@ -222,6 +222,8 @@ class FloatingOverlayService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
         createChannel()
         TtsSpeaker.init(this)
+        // 4.2: 원격 규칙·설정 캐시를 서비스에서도 읽을 수 있게 초기화합니다.
+        RemoteConfigManager.init(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

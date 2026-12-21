@@ -542,6 +542,20 @@ class HandsFreeSessionManager(
             var totalMs = 0
             var silenceMs = 0
             var activeMs = 0
+            // 4.2: 원격 설정(vadMinRms·vadSilenceMs) 또는 사용자가 고른 민감도를 반영합니다.
+            val vadParams = try {
+                RemoteConfigManager.effectiveVadParams(context)
+            } catch (e: Exception) {
+                RemoteConfigManager.VadParams(
+                    minRms = MIN_SPEECH_RMS,
+                    noiseFactor = SPEECH_NOISE_FACTOR,
+                    endSilenceMs = END_SILENCE_MS,
+                    manual = false
+                )
+            }
+            val minSpeechRms = vadParams.minRms
+            val speechNoiseFactor = vadParams.noiseFactor
+            val endSilenceMs = vadParams.endSilenceMs
 
             try {
                 rec.startRecording()
@@ -597,7 +611,7 @@ class HandsFreeSessionManager(
                         }
                     }
 
-                    val threshold = max(MIN_SPEECH_RMS, noiseFloor * SPEECH_NOISE_FACTOR)
+                    val threshold = max(minSpeechRms, noiseFloor * speechNoiseFactor)
                     val loud = rms >= threshold
 
                     if (!recording) {
@@ -633,7 +647,7 @@ class HandsFreeSessionManager(
                         } else {
                             silenceMs += VAD_FRAME_MS
                         }
-                        if (silenceMs >= END_SILENCE_MS || totalMs >= MAX_UTTERANCE_MS) {
+                        if (silenceMs >= endSilenceMs || totalMs >= MAX_UTTERANCE_MS) {
                             val pcmBytes = pcm.toByteArray()
                             pcm.reset()
                             recording = false
@@ -931,13 +945,13 @@ class HandsFreeSessionManager(
         private const val PRE_ROLL_FRAMES = 17 // 510ms (약 500ms) — 첫 글자 잘림 방지
         private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
         private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
-        private const val END_SILENCE_MS = 1200 // 1.2초 무음 = 발화 종료 (숨 고르는 사이 문장이 끊기지 않게)
+        private const val END_SILENCE_MS = 1200 // 1.2초 무음 = 발화 종료 (기본값 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
         private const val MAX_UTTERANCE_MS = 12_000
         private const val MIN_ACTIVE_MS = 240
         private const val MIN_UTTERANCE_MS = 420
         private const val MIN_NOISE_FLOOR = 30.0
         private const val MAX_NOISE_FLOOR = 4000.0
-        private const val MIN_SPEECH_RMS = 350.0 // 4.1: 550 → 350 (작은 목소리도 잘 잡히게)
+        private const val MIN_SPEECH_RMS = 350.0 // 4.1: 550 → 350 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
         private const val SPEECH_NOISE_FACTOR = 2.4 // 4.1: 3.0 → 2.4 (소음 바닥보다 조금만 커도 발화로 인식)
         private const val ECHO_GRACE_MS = 350L
         private const val ERROR_RESUME_DELAY_MS = 900L
