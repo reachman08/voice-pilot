@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/main_title"
+            android:textColor="@color/primary_dark"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/main_subtitle"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <!-- 1. 다른 앱 위에 표시 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section1_title" />
+
+            <TextView
+                android:id="@+id/tvOverlayStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <Button
+                android:id="@+id/btnOverlaySettings"
+                style="@style/ActionButton"
+                android:text="@string/btn_open_overlay_settings" />
+        </LinearLayout>
+
+        <!-- 2. 접근성 서비스 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section2_title" />
+
+            <TextView
+                android:id="@+id/tvAccessibilityStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <Button
+                android:id="@+id/btnAccessibilitySettings"
+                style="@style/ActionButton"
+                android:text="@string/btn_open_accessibility_settings" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/section2_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 3. 마이크 · 알림 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section3_title" />
+
+            <TextView
+                android:id="@+id/tvPermissionStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <Button
+                android:id="@+id/btnRequestPermissions"
+                style="@style/ActionButton"
+                android:text="@string/btn_request_permissions" />
+        </LinearLayout>
+
+        <!-- 4. 화면 캡처 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section4_title" />
+
+            <TextView
+                style="@style/StatusText"
+                android:text="@string/section4_hint" />
+
+            <Button
+                android:id="@+id/btnCaptureTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_capture_test" />
+        </LinearLayout>
+
+        <!-- 플로팅 컨트롤러 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section5_title" />
+
+            <TextView
+                android:id="@+id/tvFloatingStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <Button
+                android:id="@+id/btnFloatingStart"
+                style="@style/ActionButton"
+                android:text="@string/btn_floating_start" />
+
+            <Button
+                android:id="@+id/btnFloatingStop"
+                style="@style/DangerButton"
+                android:text="@string/btn_floating_stop" />
+        </LinearLayout>
+
+        <!-- 접근성 UI 트리 읽기 테스트 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/section6_title" />
+
+            <Button
+                android:id="@+id/btnUiScanTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_ui_scan_test" />
+
+            <TextView
+                android:id="@+id/tvScanResult"
+                style="@style/StatusText"
+                android:fontFamily="monospace"
+                android:text="@string/placeholder_no_scan"
+                android:textSize="11sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/section6_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 로그 -->
+        <LinearLayout style="@style/Card">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/section7_title" />
+
+                <Button
+                    android:id="@+id/btnRefresh"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/btn_refresh"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_log"
+                android:padding="10dp">
+
+                <TextView
+                    android:id="@+id/tvLog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="@string/placeholder_no_log"
+                    android:textColor="@color/log_text"
+                    android:textSize="11sp" />
+            </ScrollView>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

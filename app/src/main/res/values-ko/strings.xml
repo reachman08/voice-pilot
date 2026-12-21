@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 한국어 (기기 언어가 한국어일 때 자동 사용) -->
+<resources>
+    <string name="app_name">VoicePilot</string>
+    <string name="accessibility_service_label">VoicePilot 화면 읽기·터치</string>
+    <string name="accessibility_service_description">VoicePilot이 현재 화면의 버튼·글자를 읽고, 대신 터치·스와이프할 수 있게 합니다. (1단계: 화면 읽기 테스트)</string>
+
+    <!-- 메인 화면 -->
+    <string name="main_title">VoicePilot · 1단계</string>
+    <string name="main_subtitle">말로 폰을 조작하는 비서 앱의 뼈대입니다. 아래 4가지를 차례대로 켜 보세요.</string>
+
+    <string name="section1_title">1. 다른 앱 위에 표시 (플로팅 버튼)</string>
+    <string name="btn_open_overlay_settings">다른 앱 위에 표시 설정 열기</string>
+
+    <string name="section2_title">2. 접근성 서비스 (화면 읽기·터치)</string>
+    <string name="section2_hint">설정 목록에서 VoicePilot 화면 읽기·터치를 찾아 켜 주세요.</string>
+    <string name="btn_open_accessibility_settings">접근성 설정 열기</string>
+
+    <string name="section3_title">3. 마이크 · 알림 권한</string>
+    <string name="btn_request_permissions">마이크 · 알림 권한 요청</string>
+
+    <string name="section4_title">4. 화면 캡처 테스트 (1프레임)</string>
+    <string name="section4_hint">누르면 화면 공유 동의 창이 뜹니다. 지금 시작을 누르면 화면을 1장 캡처해 크기만 확인하고 바로 끝납니다.</string>
+    <string name="btn_capture_test">화면 캡처 1회 테스트</string>
+
+    <string name="section5_title">플로팅 컨트롤러 (화면 위 작은 버튼)</string>
+    <string name="btn_floating_start">플로팅 컨트롤러 시작</string>
+    <string name="btn_floating_stop">플로팅 컨트롤러 중지</string>
+
+    <string name="section6_title">접근성 UI 트리 읽기 테스트</string>
+    <string name="btn_ui_scan_test">지금 화면 UI 읽기</string>
+    <string name="section6_hint">팁: 다른 앱을 연 상태에서 플로팅 창의 UI 스캔 버튼을 누르면 그 앱 화면을 읽습니다. 결과는 아래 로그에도 남습니다.</string>
+
+    <string name="section7_title">실행 로그</string>
+    <string name="btn_refresh">새로고침</string>
+
+    <!-- 상태 표시 -->
+    <string name="placeholder_checking">상태 확인 중…</string>
+    <string name="placeholder_no_scan">(아직 UI 트리를 읽지 않았습니다.)</string>
+    <string name="placeholder_no_log">(아직 기록이 없습니다)</string>
+    <string name="status_on">상태: 켜짐 ✅</string>
+    <string name="status_off">상태: 꺼짐 ❌</string>
+    <string name="status_permissions_fmt">마이크: %1$s   알림: %2$s</string>
+    <string name="permission_granted">허용 ✅</string>
+    <string name="permission_denied">안 됨 ❌</string>
+    <string name="status_floating_on">상태: 실행 중 ✅ (창을 끌어서 옮기고, UI 스캔 버튼을 누르세요)</string>
+    <string name="status_floating_off">상태: 중지됨</string>
+    <string name="status_floating_starting">상태: 시작 중…</string>
+
+    <!-- 플로팅 창 -->
+    <string name="overlay_drag_handle">⠿ VoicePilot  (끌어서 이동)</string>
+    <string name="overlay_ready">대기 중</string>
+    <string name="overlay_scanning">화면 읽는 중…</string>
+    <string name="btn_scan_short">UI 스캔</string>
+    <string name="btn_stop_short">정지</string>
+    <string name="overlay_channel_name">VoicePilot 플로팅 컨트롤러</string>
+    <string name="overlay_channel_desc">플로팅 버튼 상태 표시</string>
+    <string name="overlay_notification_title">VoicePilot 플로팅 컨트롤러</string>
+    <string name="overlay_notification_text">플로팅 버튼이 화면에 떠 있습니다.</string>
+
+    <!-- 화면 캡처 서비스 -->
+    <string name="capture_channel_name">VoicePilot 화면 캡처</string>
+    <string name="capture_channel_desc">화면 캡처 테스트 상태 표시</string>
+    <string name="capture_notification_title">VoicePilot 화면 캡처</string>
+    <string name="capture_notification_preparing">화면 캡처 준비 중…</string>
+    <string name="capture_notification_waiting">화면 캡처 중… (첫 프레임을 기다리는 중)</string>
+
+    <!-- 토스트 -->
+    <string name="toast_accessibility_hint">목록에서 VoicePilot 화면 읽기·터치를 찾아 켜 주세요.</string>
+    <string name="toast_permissions_already">마이크와 알림 권한이 이미 허용되어 있습니다.</string>
+    <string name="toast_overlay_first">먼저 다른 앱 위에 표시 권한을 켜 주세요.</string>
+    <string name="toast_floating_already_running">이미 플로팅 컨트롤러가 떠 있습니다.</string>
+    <string name="toast_ui_scan_none">UI 트리 결과 없음</string>
+
+    <!-- 로그 -->
+    <string name="log_accessibility_connected">접근성 서비스 연결됨</string>
+    <string name="log_accessibility_interrupted">접근성 서비스 중단됨</string>
+    <string name="log_scan_needs_accessibility">접근성 서비스가 꺼져 있어 현재 화면을 읽을 수 없습니다. 설정 &gt; 접근성에서 켜 주세요.</string>
+    <string name="log_ui_tree_header">현재 화면 UI 요소: %1$d개 (패키지: %2$s, 탐색한 노드: %3$d개)</string>
+    <string name="log_ui_tree_line">%1$d. %2$s</string>
+    <string name="log_ui_scan_tag">[UI 스캔] %1$s</string>
+    <string name="log_ui_tree_test_tag">[UI 트리 테스트] %1$s</string>
+    <string name="log_permission_result">권한 요청 결과: 마이크=%1$s, 알림=%2$s</string>
+    <string name="log_permission_allowed">허용</string>
+    <string name="log_permission_denied">거부</string>
+    <string name="log_capture_consent_opened">화면 캡처 권한 창을 열었습니다. 전체 화면 공유를 고르고 지금 시작을 눌러 주세요.</string>
+    <string name="log_capture_approved">화면 캡처 권한 승인됨 → 첫 프레임 캡처를 시작합니다.</string>
+    <string name="log_capture_cancelled">화면 캡처 권한이 취소되었습니다.</string>
+    <string name="log_capture_failed_no_result">화면 캡처 실패: 화면 공유 권한 결과가 없습니다.</string>
+    <string name="log_capture_failed_no_projection">화면 캡처 실패: MediaProjection을 만들 수 없습니다.</string>
+    <string name="log_capture_already_running">화면 캡처가 이미 진행 중입니다.</string>
+    <string name="log_capture_started">화면 캡처 시작: %1$d x %2$d px, %3$d dpi</string>
+    <string name="log_capture_success">화면 캡처 성공: %1$d x %2$d px, 첫 프레임 %3$d KB (rowStride=%4$d, pixelStride=%5$d)</string>
+    <string name="log_capture_stopped">화면 캡처가 중지되었습니다.</string>
+    <string name="log_capture_service_ended">화면 캡처 서비스 종료</string>
+    <string name="log_floating_start_requested">플로팅 컨트롤러 시작 요청</string>
+    <string name="log_floating_stop_requested">플로팅 컨트롤러 중지 요청</string>
+    <string name="log_floating_start_failed_no_overlay">플로팅 컨트롤러 시작 실패: 오버레이 권한이 꺼져 있습니다.</string>
+    <string name="log_floating_overlay_shown">플로팅 컨트롤러가 화면에 표시되었습니다.</string>
+    <string name="log_floating_overlay_add_failed">플로팅 창을 띄우지 못했습니다: %1$s</string>
+    <string name="log_floating_stopped">플로팅 컨트롤러가 중지되었습니다.</string>
+    <string name="log_floating_stop_pressed">플로팅 정지 버튼을 눌렀습니다.</string>
+    <string name="log_click_at">(%1$.1f, %2$.1f) 터치 전송: %3$s</string>
+    <string name="log_swipe">스와이프 (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) 전송: %5$s</string>
+    <string name="log_global_action">전역 동작 %1$d 전송: %2$s</string>
+</resources>

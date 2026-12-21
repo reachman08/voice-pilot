@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 日本語（端末の言語が日本語のときに自動で使われます） -->
+<resources>
+    <string name="app_name">VoicePilot</string>
+    <string name="accessibility_service_label">VoicePilot 画面読み取り・タップ</string>
+    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプできるようにします。（ステップ1：画面読み取りテスト）</string>
+
+    <!-- メイン画面 -->
+    <string name="main_title">VoicePilot · ステップ1</string>
+    <string name="main_subtitle">声でスマホを操作するアシスタントアプリの土台です。下の4つを順番にオンにしてみましょう。</string>
+
+    <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
+    <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
+
+    <string name="section2_title">2. ユーザー補助サービス（画面の読み取り・タップ）</string>
+    <string name="section2_hint">設定の一覧で「VoicePilot 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="btn_open_accessibility_settings">ユーザー補助設定を開く</string>
+
+    <string name="section3_title">3. マイク・通知の権限</string>
+    <string name="btn_request_permissions">マイク・通知の権限をリクエスト</string>
+
+    <string name="section4_title">4. 画面キャプチャテスト（1フレーム）</string>
+    <string name="section4_hint">押すと画面共有の同意ダイアログが開きます。「今すぐ開始」を押すと、画面を1枚キャプチャしてサイズだけ確認し、すぐに終了します。</string>
+    <string name="btn_capture_test">画面キャプチャを1回テスト</string>
+
+    <string name="section5_title">フローティングコントローラー（画面上の小さなボタン）</string>
+    <string name="btn_floating_start">フローティングコントローラーを開始</string>
+    <string name="btn_floating_stop">フローティングコントローラーを停止</string>
+
+    <string name="section6_title">ユーザー補助 UI ツリー読み取りテスト</string>
+    <string name="btn_ui_scan_test">今の画面の UI を読み取る</string>
+    <string name="section6_hint">ヒント：他のアプリを開いた状態で、フローティングパネルの「UI スキャン」ボタンを押すと、そのアプリの画面を読み取ります。結果は下のログにも残ります。</string>
+
+    <string name="section7_title">実行ログ</string>
+    <string name="btn_refresh">更新</string>
+
+    <!-- 状態表示 -->
+    <string name="placeholder_checking">状態を確認中…</string>
+    <string name="placeholder_no_scan">（まだ UI ツリーを読み取っていません。）</string>
+    <string name="placeholder_no_log">（まだ記録がありません）</string>
+    <string name="status_on">状態：オン ✅</string>
+    <string name="status_off">状態：オフ ❌</string>
+    <string name="status_permissions_fmt">マイク：%1$s　通知：%2$s</string>
+    <string name="permission_granted">許可 ✅</string>
+    <string name="permission_denied">未許可 ❌</string>
+    <string name="status_floating_on">状態：実行中 ✅（パネルをドラッグして移動、「UI スキャン」ボタンで読み取り）</string>
+    <string name="status_floating_off">状態：停止中</string>
+    <string name="status_floating_starting">状態：開始中…</string>
+
+    <!-- フローティングパネル -->
+    <string name="overlay_drag_handle">⠿ VoicePilot（ドラッグで移動）</string>
+    <string name="overlay_ready">待機中</string>
+    <string name="overlay_scanning">画面を読み取り中…</string>
+    <string name="btn_scan_short">UI スキャン</string>
+    <string name="btn_stop_short">停止</string>
+    <string name="overlay_channel_name">VoicePilot フローティングコントローラー</string>
+    <string name="overlay_channel_desc">フローティングボタンの状態表示</string>
+    <string name="overlay_notification_title">VoicePilot フローティングコントローラー</string>
+    <string name="overlay_notification_text">フローティングボタンが画面に表示されています。</string>
+
+    <!-- 画面キャプチャサービス -->
+    <string name="capture_channel_name">VoicePilot 画面キャプチャ</string>
+    <string name="capture_channel_desc">画面キャプチャテストの状態表示</string>
+    <string name="capture_notification_title">VoicePilot 画面キャプチャ</string>
+    <string name="capture_notification_preparing">画面キャプチャを準備中…</string>
+    <string name="capture_notification_waiting">画面をキャプチャ中…（最初のフレームを待っています）</string>
+
+    <!-- トースト -->
+    <string name="toast_accessibility_hint">一覧で「VoicePilot 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="toast_permissions_already">マイクと通知の権限はすでに許可されています。</string>
+    <string name="toast_overlay_first">先に「他のアプリの上に表示」の権限をオンにしてください。</string>
+    <string name="toast_floating_already_running">フローティングコントローラーはすでに表示されています。</string>
+    <string name="toast_ui_scan_none">UI ツリーの結果がありません</string>
+
+    <!-- ログ -->
+    <string name="log_accessibility_connected">ユーザー補助サービスに接続しました</string>
+    <string name="log_accessibility_interrupted">ユーザー補助サービスが中断されました</string>
+    <string name="log_scan_needs_accessibility">ユーザー補助サービスがオフのため、現在の画面を読み取れません。設定 &gt; ユーザー補助でオンにしてください。</string>
+    <string name="log_ui_tree_header">現在の画面の UI 要素：%1$d 個（パッケージ：%2$s、探索したノード：%3$d 個）</string>
+    <string name="log_ui_tree_line">%1$d. %2$s</string>
+    <string name="log_ui_scan_tag">[UI スキャン] %1$s</string>
+    <string name="log_ui_tree_test_tag">[UI ツリーテスト] %1$s</string>
+    <string name="log_permission_result">権限リクエストの結果：マイク=%1$s、通知=%2$s</string>
+    <string name="log_permission_allowed">許可</string>
+    <string name="log_permission_denied">拒否</string>
+    <string name="log_capture_consent_opened">画面キャプチャの同意ダイアログを開きました。「画面全体を共有」を選んで「今すぐ開始」を押してください。</string>
+    <string name="log_capture_approved">画面キャプチャの権限が承認されました → 最初のフレームをキャプチャします。</string>
+    <string name="log_capture_cancelled">画面キャプチャの権限がキャンセルされました。</string>
+    <string name="log_capture_failed_no_result">画面キャプチャ失敗：画面共有の権限結果がありません。</string>
+    <string name="log_capture_failed_no_projection">画面キャプチャ失敗：MediaProjection を作成できません。</string>
+    <string name="log_capture_already_running">画面キャプチャはすでに実行中です。</string>
+    <string name="log_capture_started">画面キャプチャ開始：%1$d x %2$d px、%3$d dpi</string>
+    <string name="log_capture_success">画面キャプチャ成功：%1$d x %2$d px、最初のフレーム %3$d KB（rowStride=%4$d、pixelStride=%5$d）</string>
+    <string name="log_capture_stopped">画面キャプチャが停止されました。</string>
+    <string name="log_capture_service_ended">画面キャプチャサービスを終了しました</string>
+    <string name="log_floating_start_requested">フローティングコントローラーの開始をリクエストしました</string>
+    <string name="log_floating_stop_requested">フローティングコントローラーの停止をリクエストしました</string>
+    <string name="log_floating_start_failed_no_overlay">フローティングコントローラー開始失敗：オーバーレイの権限がオフです。</string>
+    <string name="log_floating_overlay_shown">フローティングコントローラーを表示しました。</string>
+    <string name="log_floating_overlay_add_failed">フローティングパネルを表示できませんでした：%1$s</string>
+    <string name="log_floating_stopped">フローティングコントローラーが停止しました。</string>
+    <string name="log_floating_stop_pressed">フローティングの停止ボタンが押されました。</string>
+    <string name="log_click_at">(%1$.1f, %2$.1f) にタップを送信：%3$s</string>
+    <string name="log_swipe">スワイプ (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) を送信：%5$s</string>
+    <string name="log_global_action">グローバル操作 %1$d を送信：%2$s</string>
+</resources>

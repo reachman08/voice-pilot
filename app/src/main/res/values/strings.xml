@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Default strings (English) = fallback for every language.
+  To add a new language, copy this file to res/values-{lang}/strings.xml
+  (e.g. values-zh, values-es, values-fr) and translate the values.
+-->
+<resources>
+    <string name="app_name">VoicePilot</string>
+    <string name="accessibility_service_label">VoicePilot Screen Reader &amp; Touch</string>
+    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap or swipe on your behalf. (Step 1: screen reading test)</string>
+
+    <!-- Main screen -->
+    <string name="main_title">VoicePilot · Step 1</string>
+    <string name="main_subtitle">The skeleton of an assistant app that controls your phone by voice. Turn on the 4 permissions below, one by one.</string>
+
+    <string name="section1_title">1. Display over other apps (floating button)</string>
+    <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
+
+    <string name="section2_title">2. Accessibility service (read screen &amp; tap)</string>
+    <string name="section2_hint">In the settings list, find VoicePilot Screen Reader &amp; Touch and turn it on.</string>
+    <string name="btn_open_accessibility_settings">Open accessibility settings</string>
+
+    <string name="section3_title">3. Microphone &amp; notification permissions</string>
+    <string name="btn_request_permissions">Request microphone &amp; notification permissions</string>
+
+    <string name="section4_title">4. Screen capture test (1 frame)</string>
+    <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — VoicePilot captures one frame, checks its size, and stops right away.</string>
+    <string name="btn_capture_test">One-frame screen capture test</string>
+
+    <string name="section5_title">Floating controller (small buttons over other apps)</string>
+    <string name="btn_floating_start">Start floating controller</string>
+    <string name="btn_floating_stop">Stop floating controller</string>
+
+    <string name="section6_title">Accessibility UI tree reading test</string>
+    <string name="btn_ui_scan_test">Read current screen UI</string>
+    <string name="section6_hint">Tip: with another app open, tap the Scan UI button on the floating panel to read that app screen. The result is also saved in the log below.</string>
+
+    <string name="section7_title">Run log</string>
+    <string name="btn_refresh">Refresh</string>
+
+    <!-- Status labels -->
+    <string name="placeholder_checking">Checking status…</string>
+    <string name="placeholder_no_scan">(No UI tree read yet.)</string>
+    <string name="placeholder_no_log">(No records yet)</string>
+    <string name="status_on">Status: ON ✅</string>
+    <string name="status_off">Status: OFF ❌</string>
+    <string name="status_permissions_fmt">Microphone: %1$s   Notifications: %2$s</string>
+    <string name="permission_granted">Allowed ✅</string>
+    <string name="permission_denied">Not allowed ❌</string>
+    <string name="status_floating_on">Status: running ✅ (drag the panel, use the Scan UI button)</string>
+    <string name="status_floating_off">Status: stopped</string>
+    <string name="status_floating_starting">Status: starting…</string>
+
+    <!-- Floating overlay -->
+    <string name="overlay_drag_handle">⠿ VoicePilot (drag to move)</string>
+    <string name="overlay_ready">Ready</string>
+    <string name="overlay_scanning">Reading screen…</string>
+    <string name="btn_scan_short">Scan UI</string>
+    <string name="btn_stop_short">Stop</string>
+    <string name="overlay_channel_name">VoicePilot floating controller</string>
+    <string name="overlay_channel_desc">Status of the floating button</string>
+    <string name="overlay_notification_title">VoicePilot floating controller</string>
+    <string name="overlay_notification_text">The floating button is shown over your apps.</string>
+
+    <!-- Screen capture service -->
+    <string name="capture_channel_name">VoicePilot screen capture</string>
+    <string name="capture_channel_desc">Shows screen capture test status</string>
+    <string name="capture_notification_title">VoicePilot screen capture</string>
+    <string name="capture_notification_preparing">Preparing screen capture…</string>
+    <string name="capture_notification_waiting">Capturing screen… (waiting for the first frame)</string>
+
+    <!-- Toast messages -->
+    <string name="toast_accessibility_hint">In the list, find VoicePilot Screen Reader &amp; Touch and turn it on.</string>
+    <string name="toast_permissions_already">Microphone and notification permissions are already allowed.</string>
+    <string name="toast_overlay_first">Please turn on Display over other apps first.</string>
+    <string name="toast_floating_already_running">The floating controller is already running.</string>
+    <string name="toast_ui_scan_none">No UI tree result</string>
+
+    <!-- Log messages -->
+    <string name="log_accessibility_connected">Accessibility service connected</string>
+    <string name="log_accessibility_interrupted">Accessibility service interrupted</string>
+    <string name="log_scan_needs_accessibility">The accessibility service is off, so the current screen cannot be read. Turn it on in Settings &gt; Accessibility.</string>
+    <string name="log_ui_tree_header">UI elements on screen: %1$d (package: %2$s, nodes visited: %3$d)</string>
+    <string name="log_ui_tree_line">%1$d. %2$s</string>
+    <string name="log_ui_scan_tag">[UI scan] %1$s</string>
+    <string name="log_ui_tree_test_tag">[UI tree test] %1$s</string>
+    <string name="log_permission_result">Permission result: microphone=%1$s, notifications=%2$s</string>
+    <string name="log_permission_allowed">allowed</string>
+    <string name="log_permission_denied">denied</string>
+    <string name="log_capture_consent_opened">Opened the screen capture consent dialog. Choose Share entire screen and tap Start now.</string>
+    <string name="log_capture_approved">Screen capture permission granted → capturing the first frame.</string>
+    <string name="log_capture_cancelled">Screen capture permission was cancelled.</string>
+    <string name="log_capture_failed_no_result">Screen capture failed: no screen-sharing permission result.</string>
+    <string name="log_capture_failed_no_projection">Screen capture failed: could not create MediaProjection.</string>
+    <string name="log_capture_already_running">Screen capture is already in progress.</string>
+    <string name="log_capture_started">Screen capture started: %1$d x %2$d px, %3$d dpi</string>
+    <string name="log_capture_success">Screen capture succeeded: %1$d x %2$d px, first frame %3$d KB (rowStride=%4$d, pixelStride=%5$d)</string>
+    <string name="log_capture_stopped">Screen capture stopped.</string>
+    <string name="log_capture_service_ended">Screen capture service ended.</string>
+    <string name="log_floating_start_requested">Floating controller start requested</string>
+    <string name="log_floating_stop_requested">Floating controller stop requested</string>
+    <string name="log_floating_start_failed_no_overlay">Floating controller failed to start: overlay permission is off.</string>
+    <string name="log_floating_overlay_shown">Floating controller is shown.</string>
+    <string name="log_floating_overlay_add_failed">Could not add the floating panel: %1$s</string>
+    <string name="log_floating_stopped">Floating controller stopped.</string>
+    <string name="log_floating_stop_pressed">Floating Stop button pressed.</string>
+    <string name="log_click_at">Tap at (%1$.1f, %2$.1f) sent: %3$s</string>
+    <string name="log_swipe">Swipe (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) sent: %5$s</string>
+    <string name="log_global_action">Global action %1$d sent: %2$s</string>
+</resources>
