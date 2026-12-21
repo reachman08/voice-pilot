@@ -1,0 +1,36 @@
+name: Build VoicePilot APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 저장소 내려받기
+        uses: actions/checkout@v4
+
+      - name: Java 17 준비 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle 8.10.2 준비 (gradlew 없이 사용)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: 디버그 APK 빌드
+        run: gradle assembleDebug --stacktrace --no-daemon
+
+      - name: APK를 다운로드할 수 있게 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoicePilot-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
