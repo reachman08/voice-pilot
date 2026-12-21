@@ -587,7 +587,6 @@ class ActionExecutor(context: Context) {
             isSectionDisplay(key) -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
             isSectionBattery(key) -> listOf(
                 Settings.ACTION_BATTERY_SAVER_SETTINGS,
-                Settings.ACTION_POWER_USAGE_SUMMARY,
                 Settings.ACTION_SETTINGS
             )
             isSectionAccessibility(key) -> listOf(Settings.ACTION_ACCESSIBILITY_SETTINGS)
