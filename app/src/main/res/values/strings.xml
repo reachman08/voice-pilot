@@ -368,4 +368,26 @@
     <string name="voice_sensitivity_hint">Choose Low in a noisy place and High in a quiet place. If you do not choose, the remote default is used.</string>
     <string name="sens_status_remote_fmt">Voice sensitivity: %1$s (remote default · threshold %2$d · silence %3$.1f s)</string>
     <string name="sens_status_user_fmt">Voice sensitivity: %1$s (manual · threshold %2$d · silence %3$.1f s)</string>
+
+    <!-- 4.2 · Media audio focus & double-tap one-shot listening -->
+    <string name="hf_status_force_listen">Media paused — speak now (one-shot listening)</string>
+    <string name="hf_force_listen_unavailable">Not ready to listen right now. Wait a moment and double-tap again.</string>
+    <string name="log_hf_force_listen">Double-tap → media paused (AUDIOFOCUS_GAIN_TRANSIENT) and one-shot listening started</string>
+    <string name="log_hf_force_listen_live">Double-tap → media paused briefly (Live mode)</string>
+    <string name="log_hf_force_listen_unavailable">Double-tap listen is unavailable right now (busy or not ready)</string>
+    <string name="log_hf_force_listen_no_speech">No speech detected during one-shot listening</string>
+    <string name="log_hf_focus_duck">Speech detected → lowering media volume (audio focus duck)</string>
+    <string name="log_hf_focus_pause">Media paused for one-shot listening (audio focus transient)</string>
+    <string name="log_hf_focus_release">Back to listening → media focus released (volume restored)</string>
+    <string name="overlay_handsfree_doubletap_hint">Tip: while hands-free is on, double-tap the VP bubble → lowers YouTube and listens right away</string>
+
+    <!-- 4.2 · My command language -->
+    <string name="label_command_language">My command language</string>
+    <string name="lang_auto">Auto (all languages)</string>
+    <string name="lang_ko">Korean (ko)</string>
+    <string name="lang_ja">Japanese (ja)</string>
+    <string name="lang_en">English (en)</string>
+    <string name="voice_language_hint">If you pick a language, VoicePilot ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
+    <string name="log_command_language_set_fmt">Command language: %1$s</string>
+    <string name="log_hf_media_ignored_fmt">Background media / no command → ignored silently (heard: %1$s)</string>
 </resources>

@@ -75,6 +75,13 @@ class MainActivity : Activity() {
     private lateinit var btnSensHigh: Button
     private lateinit var tvSensitivityStatus: TextView
 
+    // 4.2: 내 명령 언어 (자동 / 한국어 / 日本語 / English)
+    private lateinit var btnLangAuto: Button
+    private lateinit var btnLangKo: Button
+    private lateinit var btnLangJa: Button
+    private lateinit var btnLangEn: Button
+    private lateinit var tvCommandLanguageStatus: TextView
+
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
     private var geminiStatusOk: Boolean? = null
@@ -195,6 +202,7 @@ class MainActivity : Activity() {
 
         // 4.2: 원격 규칙·설정 캐시 초기화 (GeminiClient·ActionExecutor·HandsFreeSessionManager 가 읽음)
         RemoteConfigManager.init(this)
+        GeminiPrefs.init(this)
 
         // 4.2: 앱 버전 & 업데이트 카드
         tvCurrentVersion = findViewById(R.id.tvCurrentVersion)
@@ -215,10 +223,22 @@ class MainActivity : Activity() {
         btnSensNormal.setOnClickListener { onSensitivityClicked(RemoteConfigManager.SENSITIVITY_NORMAL) }
         btnSensHigh.setOnClickListener { onSensitivityClicked(RemoteConfigManager.SENSITIVITY_HIGH) }
 
+        // 4.2: 내 명령 언어 버튼
+        btnLangAuto = findViewById(R.id.btnLangAuto)
+        btnLangKo = findViewById(R.id.btnLangKo)
+        btnLangJa = findViewById(R.id.btnLangJa)
+        btnLangEn = findViewById(R.id.btnLangEn)
+        tvCommandLanguageStatus = findViewById(R.id.tvCommandLanguageStatus)
+        btnLangAuto.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_AUTO) }
+        btnLangKo.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_KO) }
+        btnLangJa.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_JA) }
+        btnLangEn.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_EN) }
+
         // 저장된 캐시로 먼저 표시한 뒤, 앱 시작 시 원격 설정을 조용히 다시 받아옵니다.
         refreshUpdateCard()
         refreshRuleStatus()
         refreshSensitivityUi()
+        refreshCommandLanguageUi()
         checkRemoteAndUpdate(manual = false)
     }
 
@@ -228,6 +248,7 @@ class MainActivity : Activity() {
         refreshUpdateCard()
         refreshRuleStatus()
         refreshSensitivityUi()
+        refreshCommandLanguageUi()
         continuePendingInstall()
         mainHandler.removeCallbacks(audioStatusTicker)
         mainHandler.post(audioStatusTicker)
@@ -1162,6 +1183,48 @@ class MainActivity : Activity() {
                 params.endSilenceMs / 1000.0
             )
         }
+    }
+
+    // ---------------------------------------------------------------- 4.2: 내 명령 언어
+
+    private fun onCommandLanguageClicked(language: String) {
+        GeminiPrefs.setCommandLanguage(this, language)
+        refreshCommandLanguageUi()
+        val message = getString(R.string.log_command_language_set_fmt, commandLanguageLabel(language))
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun commandLanguageLabel(language: String): String = when (language) {
+        GeminiPrefs.LANG_KO -> getString(R.string.lang_ko)
+        GeminiPrefs.LANG_JA -> getString(R.string.lang_ja)
+        GeminiPrefs.LANG_EN -> getString(R.string.lang_en)
+        else -> getString(R.string.lang_auto)
+    }
+
+    private fun refreshCommandLanguageUi() {
+        val current = GeminiPrefs.getCommandLanguage(this)
+        val selectedId = when (current) {
+            GeminiPrefs.LANG_KO -> R.id.btnLangKo
+            GeminiPrefs.LANG_JA -> R.id.btnLangJa
+            GeminiPrefs.LANG_EN -> R.id.btnLangEn
+            else -> R.id.btnLangAuto
+        }
+        for ((id, button) in listOf(
+            R.id.btnLangAuto to btnLangAuto,
+            R.id.btnLangKo to btnLangKo,
+            R.id.btnLangJa to btnLangJa,
+            R.id.btnLangEn to btnLangEn
+        )) {
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (id == selectedId) R.color.ok else R.color.primary)
+            )
+        }
+        tvCommandLanguageStatus.text = getString(
+            R.string.log_command_language_set_fmt,
+            commandLanguageLabel(current)
+        )
     }
 
     companion object {

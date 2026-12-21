@@ -216,6 +216,70 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
+            <!-- 4.2: 내 명령 언어 (자동 / 한국어 / 日本語 / English) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_command_language" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnLangAuto"
+                    style="@style/HalfButton"
+                    android:text="@string/lang_auto" />
+
+                <Button
+                    android:id="@+id/btnLangKo"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/lang_ko" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnLangJa"
+                    style="@style/HalfButton"
+                    android:text="@string/lang_ja" />
+
+                <Button
+                    android:id="@+id/btnLangEn"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/lang_en" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvCommandLanguageStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/voice_language_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <!-- 4.2: 핸즈프리 중 더블탭 안내 -->
+            <TextView
+                android:id="@+id/tvHandsFreeDoubleTapHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/overlay_handsfree_doubletap_hint"
+                android:textColor="@color/handsfree_teal"
+                android:textSize="12sp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

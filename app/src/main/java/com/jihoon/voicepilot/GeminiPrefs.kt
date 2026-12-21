@@ -16,6 +16,21 @@ object GeminiPrefs {
     private const val KEY_API_KEY = "gemini_api_key"
     private const val KEY_MODEL = "gemini_model"
     private const val KEY_LIVE_MODEL = "gemini_live_model"
+    private const val KEY_COMMAND_LANGUAGE = "command_language"
+
+    /** 4.2: 내 명령 언어 설정 값 */
+    const val LANG_AUTO = "auto"
+    const val LANG_KO = "ko"
+    const val LANG_JA = "ja"
+    const val LANG_EN = "en"
+
+    @Volatile
+    private var appContext: Context? = null
+
+    /** 4.2: Context 없이 쓰는 곳(GeminiClient)을 위해 앱 Context 를 한 번 기억해 둡니다. */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
 
     /** 기본 모델 (바꾸고 싶으면 메인 화면 모델 칸에서 바꿉니다) */
     const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
@@ -56,6 +71,48 @@ object GeminiPrefs {
     }
 
     fun hasApiKey(context: Context): Boolean = getApiKey(context).isNotEmpty()
+
+    // ------------------------------------------------------------------ 4.2: 내 명령 언어
+
+    /** 저장된 내 명령 언어: "auto"(기본) / "ko" / "ja" / "en" */
+    fun getCommandLanguage(context: Context): String {
+        val saved = prefs(context).getString(KEY_COMMAND_LANGUAGE, LANG_AUTO)?.trim() ?: LANG_AUTO
+        return when (saved) {
+            LANG_KO, LANG_JA, LANG_EN -> saved
+            else -> LANG_AUTO
+        }
+    }
+
+    fun setCommandLanguage(context: Context, language: String) {
+        val clean = when (language) {
+            LANG_KO, LANG_JA, LANG_EN -> language
+            else -> LANG_AUTO
+        }
+        prefs(context).edit().putString(KEY_COMMAND_LANGUAGE, clean).apply()
+    }
+
+    /**
+     * 4.2: 사용자가 고른 명령 언어를 Gemini 시스템 프롬프트에 덧붙일 지시문으로 만듭니다.
+     * "auto" 면 빈 문자열(추가 지시 없음).
+     */
+    fun commandLanguageInstruction(context: Context): String {
+        val label = when (getCommandLanguage(context)) {
+            LANG_KO -> "Korean (ko)"
+            LANG_JA -> "Japanese (ja)"
+            LANG_EN -> "English (en)"
+            else -> return ""
+        }
+        return "LANGUAGE RULE: The user speaks ONLY in $label. Ignore any background media/YouTube speech in other " +
+            "languages (or distant/secondary audio). If the audio only contains background video dialogue or no " +
+            "clear user command in $label, set \"action\" to null and \"speech\" to an empty string \"\" so the " +
+            "assistant stays silent and does not react to the video."
+    }
+
+    /** Context 없이 부르는 버전 (GeminiClient 전용) */
+    fun commandLanguageInstruction(): String {
+        val ctx = appContext ?: return ""
+        return commandLanguageInstruction(ctx)
+    }
 
     /** 저장된 키를 마지막 4글자만 보이게 가린 문자열. 키가 없으면 빈 문자열. */
     fun maskedKey(context: Context): String {

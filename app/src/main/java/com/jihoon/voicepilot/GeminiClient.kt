@@ -228,16 +228,25 @@ object GeminiClient {
         )
 
     /**
-     * 4.2: 기본 시스템 프롬프트 끝에 원격 설정(config.json)의 extraPromptRules 를 덧붙입니다.
+     * 4.2: 기본 시스템 프롬프트 끝에 원격 설정(config.json)의 extraPromptRules 와
+     * 사용자가 고른 내 명령 언어 규칙을 덧붙입니다.
      * 앱을 다시 설치하지 않아도 자주 헷갈리는 명령 규칙을 바로 개선할 수 있습니다.
      */
     private fun buildSystemInstruction(): String {
+        val sb = StringBuilder(SYSTEM_PROMPT)
         val extra = try {
             RemoteConfigManager.extraPromptRules().trim()
         } catch (e: Exception) {
             ""
         }
-        return if (extra.isEmpty()) SYSTEM_PROMPT else SYSTEM_PROMPT + "\n\n" + extra
+        if (extra.isNotEmpty()) sb.append("\n\n").append(extra)
+        val langRule = try {
+            GeminiPrefs.commandLanguageInstruction().trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (langRule.isNotEmpty()) sb.append("\n\n").append(langRule)
+        return sb.toString()
     }
 
     private fun buildPromptText(query: Query): String {

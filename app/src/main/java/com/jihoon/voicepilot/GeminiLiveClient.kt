@@ -291,16 +291,25 @@ class GeminiLiveClient(
     }
 
     /**
-     * 4.2: 기본 Live 시스템 지시 끝에 원격 설정(config.json)의 extraPromptRules 를 덧붙입니다.
-     * (3단계 REST GeminiClient 와 같은 원격 규칙을 Live 모드에서도 따릅니다.)
+     * 4.2: 기본 Live 시스템 지시 끝에 원격 설정(config.json)의 extraPromptRules 와
+     * 사용자가 고른 내 명령 언어 규칙을 덧붙입니다.
+     * (3단계 REST GeminiClient 와 같은 원격·언어 규칙을 Live 모드에서도 따릅니다.)
      */
     private fun buildSystemInstruction(): String {
+        val sb = StringBuilder(SYSTEM_INSTRUCTION)
         val extra = try {
             RemoteConfigManager.extraPromptRules(context).trim()
         } catch (e: Exception) {
             ""
         }
-        return if (extra.isEmpty()) SYSTEM_INSTRUCTION else SYSTEM_INSTRUCTION + "\n\n" + extra
+        if (extra.isNotEmpty()) sb.append("\n\n").append(extra)
+        val langRule = try {
+            GeminiPrefs.commandLanguageInstruction(context).trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (langRule.isNotEmpty()) sb.append("\n\n").append(langRule)
+        return sb.toString()
     }
 
     private fun buildFunctionDeclarations(): JSONArray {

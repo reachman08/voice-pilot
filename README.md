@@ -16,7 +16,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 ---
 
-## 4.2 변경 사항 (원격 규칙·업데이트·민감도)
+## 4.2 변경 사항 (원격 규칙·업데이트·민감도·유튜브 속 음성 인식)
 
 | 항목 | 파일 | 내용 |
 |---|---|---|
@@ -26,8 +26,12 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 앱 내 새 버전 확인 | `AppUpdater.kt` (신규), `MainActivity.kt`, `activity_main.xml` | 메인 화면 맨 위 **"앱 버전 &amp; 업데이트"** 카드: 현재 버전(`v0.4.2`) 표시 + **업데이트 &amp; 규칙 확인** 버튼. 원격 `latestVersionCode` 보다 설치된 versionCode 가 낮으면 **새 버전 내려받아 설치** 버튼과 `releaseNotes` 를 표시. 0.4.2 설치 직후에는 **최신 버전입니다 ✅** 로 표시 |
 | 원클릭 다운로드·설치 | `AppUpdater.kt`, `AndroidManifest.xml`, `res/xml/file_paths.xml` (신규) | `HttpURLConnection` 으로 APK 를 앱 전용 저장소(`filesDir/apk/VoicePilot-update.apk`)에 내려받고, `androidx.core:core-ktx:1.13.1` 의 `FileProvider`(`${applicationId}.fileprovider`)로 시스템 설치 화면(`application/vnd.android.package-archive`)을 엶. `REQUEST_INSTALL_PACKAGES` 권한 추가. '출처를 알 수 없는 앱 설치' 권한이 없으면 설정 화면을 열고, 돌아왔을 때 자동으로 이어서 설치 |
 | 음성 민감도 선택 | `MainActivity.kt`, `activity_main.xml`, `RemoteConfigManager.kt` | 4단계 카드에 **낮음 / 보통 / 높음** 버튼과 현재 기준값(threshold · 무음 시간) 표시. 고르지 않으면 원격 기본값(`vadMinRms`·`vadSilenceMs`) 사용. 낮음: 기준 700·배수 3.6·무음 1.4초, 보통: 350·2.4·1.2초, 높음: 180·1.7·1.0초 |
+| 유튜브 재생 중 음성 인식 (오디오 포커스) | `MediaAudioFocus.kt` (신규), `HandsFreeSessionManager.kt` | `AudioManager` 로 **발화가 감지되어 녹음을 시작한 순간에만** `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 요청 → 유튜브 소리를 잠깐 줄임. 응답·TTS 가 끝나고 대기로 돌아오면 `abandonAudioFocusRequest` 로 소리 복구. **대기·캘리브레이션 중에는 포커스를 잡지 않아** 유튜브가 정상 재생됨. 더블탭 1회 듣기는 `AUDIOFOCUS_GAIN_TRANSIENT` 로 유튜브를 잠깐 멈춤 |
+| VAD 종료 판단·최대 녹음 보강 | `HandsFreeSessionManager.kt` | 최대 발화 길이 **12초 → 7초**(더블탭 1회 듣기는 6초). 미디어 더킹으로 배경이 작아지면 소음 바닥을 빠르게 낮추고, 발화 피크의 35% 아래로 떨어지는 에너지 급하강이 0.7초 이어지면 문장 종료로 판단(기본 무음 1.2초와 함께) |
+| VP 버블 더블탭 바로 듣기 | `FloatingOverlayService.kt`, `HandsFreeSessionManager.kt` | 핸즈프리 활성 중 접힌 **VP 버블을 두 번 톡톡(더블탭)** → `triggerListenNow()`: 미디어를 `AUDIOFOCUS_GAIN_TRANSIENT` 로 잠깐 멈추고 바로 1회 녹음·처리 후 다시 대기 + 유튜브 복구. 싱글탭 = 패널 열기(더블탭 확인을 위해 약 0.3초 뒤 열림), 롱프레스 = 긴급 정지는 그대로 |
+| 내 명령 언어 설정 | `GeminiPrefs.kt`, `GeminiClient.kt`, `GeminiLiveClient.kt`, `HandsFreeSessionManager.kt`, `MainActivity.kt` | 4단계 카드에 **자동 (모든 언어) / 한국어 (ko) / 日本語 (ja) / English (en)** 버튼(기본 자동). 언어를 고르면 시스템 프롬프트에 `LANGUAGE RULE: The user speaks ONLY in …` 를 추가해 유튜브 등 다른 언어의 배경 대사를 무시하게 함. Gemini 가 `speech=""` · `action=null` 로 답하면 **TTS 없이 조용히 무시**하고 다시 대기 |
 | 빌드 설정 | `gradle.properties`, `app/build.gradle.kts` | `android.useAndroidX=true`, `androidx.core:core-ktx:1.13.1` 추가, `versionCode 6`, `versionName "0.4.2"` |
-| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 **324개 100% 동기화** (누락 0, 미사용 0, 포맷 인자 불일치 0) |
+| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 **342개 100% 동기화** (누락 0, 미사용 0, 포맷 인자 불일치 0) |
 | 자동 APK 빌드 | `.github/workflows/main.yml` | main 브랜치에 올리면 자동 실행 (변경 없음) |
 
 ### 4.2 동작 요약
@@ -35,6 +39,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - **앱을 열 때마다**: 저장된 원격 설정을 먼저 화면에 보여 주고, 조용히 `config.json` 을 다시 받아 최신 버전·규칙으로 갱신합니다. 인터넷이 없으면 저장해 둔 규칙을 그대로 씁니다.
 - **업데이트 &amp; 규칙 확인 버튼**: 원격 설정을 즉시 다시 받아 "최신 버전입니다 ✅" 또는 "새 버전 v0.4.2…" 를 표시합니다. 새 버전이 있으면 **새 버전 내려받아 설치** 버튼이 나타나고, 누르면 내려받기 진행률 → 시스템 설치 화면 순서로 진행됩니다.
 - **원격 규칙 바꾸기**: GitHub에서 `releases/config.json` 의 `extraPromptRules`·`extraAppAliases`·`vadMinRms`·`vadSilenceMs` 만 고쳐 올리면, 앱을 다시 설치하지 않아도 다음 확인 때부터 새 규칙이 적용됩니다. (`latestVersionCode`·`latestVersionName` 도 함께 올리면 앱이 새 버전을 안내합니다)
+- **유튜브를 보면서 명령할 때**: ① 평소처럼 말하면 발화가 감지된 순간 자동으로 유튜브 소리가 줄고(duck) 내 말을 듣습니다. 응답이 끝나면 유튜브 소리가 돌아옵니다. ② 유튜브 소리가 너무 커서 자동 감지가 어려우면 **VP 버블을 두 번 톡톡** → 유튜브가 잠깐 멈추고 바로 1회 듣습니다. ③ 4단계 카드의 **내 명령 언어**에서 **한국어 (ko)** 를 고르면 유튜브의 일본어·영어 대사를 무시하고 한국어 명령에만 반응합니다. ④ 주변이 시끄럽거나 작은 목소리가 안 잡히면 **음성 민감도**를 조절하세요.
 
 ---
 
@@ -98,7 +103,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 ### 다국어 지원 (모든 언어)
 
-- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 **100% 같고**(각 324개), 미사용 문자열이 없으며, 포맷 인자도 모두 일치합니다.
+- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 **100% 같고**(각 342개), 미사용 문자열이 없으며, 포맷 인자도 모두 일치합니다.
 - 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **어떤 언어의 앱 화면도** 읽을 수 있고, Gemini 도 별도 언어 설정 없이 질문 언어를 알아듣고 같은 언어로 답합니다. Live 모드의 systemInstruction 도 한국어·일본어·영어(및 혼용)를 자동 인식해 같은 언어로 짧게 답하도록 지시합니다.
 
 ---
@@ -158,6 +163,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - **Live WebSocket** 모드에서는 실시간으로 듣고 바로 음성으로 답하며, 필요하면 즉시 툴(click / scroll_down / scroll_up / swipe / type / back / home / launch_app)을 실행합니다.
 - **VAD 연속 모드** 에서는 말을 마치고 약 1.2초 조용하면 자동으로 전송됩니다. 답하는 동안에는 마이크가 잠시 꺼져(에코 방지) 있어서, 대답이 끝나면 다시 말하면 됩니다.
 - **들린 내 말 확인**: 답변 자막 맨 위에 `🗣️ "..."` 로 Gemini가 받아쓴 내 말이 함께 표시됩니다. (메인 화면 답변란에도 표시)
+- **유튜브 속에서도 내 목소리만**: 발화가 시작되면 미디어 소리를 자동으로 줄이고(오디오 포커스 duck), 응답이 끝나면 되살립니다. 유튜브 소리가 너무 크면 **VP 버블을 두 번 톡톡(더블탭)** → 잠깐 멈추고 바로 듣습니다. **내 명령 언어**를 한국어로 고르면 다른 언어의 유튜브 대사는 조용히 무시합니다.
 - 한국어·일본어·영어를 섞어 말해도 같은 언어로 짧게 답합니다.
 - **말로 종료**: "그만", "정지", "스톱", "stop", "ストップ", "やめて" 등이라고 말하면 핸즈프리 세션이 자동 종료됩니다.
 
@@ -199,6 +205,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 화면을 못 보고 UI 글자로만 답함 | 화면 캡처 세션이 꺼져 있으면 스크린샷 없이 UI 트리로만 동작합니다. 메인 화면 3단계 카드의 **화면 캡처 세션 시작** 또는 핸즈프리 시작 시 뜨는 **전체 화면 공유 → 지금 시작**을 눌러 주세요. |
 | 스크린샷·화면 전송이 멈춤 (`민감 앱 ... 일시정지 중`) | 은행·결제·비밀번호 앱이 화면에 있으면 자동으로 멈춘 것입니다. 다른 앱으로 돌아가면 자동 재개됩니다. |
 | 내 말이 잘 안 들림 | 폰을 입에서 20~30cm 정도 두고 또박또박 말하세요. VAD 모드는 말을 마친 뒤 1.2초 조용해야 전송됩니다. 주변 소음이 크면 첫 0.8초 정도 조용히 기다린 뒤 말하세요. 자막 맨 위의 `🗣️ "..."` 로 실제로 어떻게 들렸는지 확인할 수 있습니다. |
+| 유튜브를 보다가 내 말을 못 알아듣거나 영상 소리에 반응함 | 4.2부터 발화가 감지되면 유튜브 소리가 자동으로 줄어듭니다. 그래도 안 되면 **VP 버블 더블탭**으로 유튜브를 잠깐 멈추고 바로 말하세요. 4단계 카드의 **내 명령 언어**를 **한국어 (ko)** 로 고르면 일본어·영어 유튜브 대사는 무시합니다. 필요하면 **음성 민감도**를 높음/낮음으로 바꿔 보세요. |
 | 대답이 질문과 다른 언어로 옴 | 질문 언어를 자동으로 판단합니다. 같은 언어로 다시 말해 보세요. VAD 모드는 3단계 모델을 쓰므로 모델을 `gemini-2.5-flash` 등으로 바꿔 볼 수 있습니다. |
 | 대답 소리가 안 남 (VAD 모드) | 폰의 미디어 음량과 TTS 엔진(설정 → 언어 및 입력 → 텍스트 음성 변환)을 확인하세요. Live 모드 소리가 안 나면 미디어 음량을 확인하세요. |
 | 스크롤·입력·앱 열기·터치가 안 됨 | 2번 **접근성 서비스**가 켜짐 ✅인지 확인하세요. 로그에 "접근성 서비스가 꺼져 있어…" 가 남습니다. |
@@ -232,6 +239,7 @@ android-voice-pilot/
       ├─ java/com/jihoon/voicepilot/
       │  ├─ MainActivity.kt                     ← 권한 상태 + 앱 버전·업데이트 카드 + Gemini API 설정·3단계 테스트 + 4단계 핸즈프리 카드 + 음성 민감도 + 2단계 로컬 테스트
       │  ├─ RemoteConfigManager.kt              ← 4.2: 원격 config.json (규칙·별칭·VAD 기본값·버전) 가져와 캐시
+      │  ├─ MediaAudioFocus.kt                  ← 4.2: 유튜브 등 미디어 오디오 포커스 duck/pause/abandon
       │  ├─ AppUpdater.kt                       ← 4.2: 새 버전 확인 + APK 다운로드 + FileProvider 설치 화면
       │  ├─ GeminiPrefs.kt                      ← API 키·모델·Live 모델 SharedPreferences 저장
       │  ├─ GeminiClient.kt                     ← 3단계 REST generateContent(멀티모달), heard/stop 필드 추가, 방어적 JSON 파싱

@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -47,6 +48,9 @@ import kotlin.math.abs
  *     실패/시간 초과 시 VAD 연속 모드(엔진 B)로 자동 전환합니다. 버튼을 다시 누르지 않아도
  *     말만 하면 알아듣고 화면을 보고 폰을 조작합니다. 버블을 길게 누르거나 패널 Stop 으로 언제든 긴급 정지.
  *     10분 자동 종료, 민감 앱(은행·결제) 보호 기능이 들어 있습니다.
+ * - 4.2: 핸즈프리 중 접힌 VP 버블을 두 번 톡톡(더블탭)하면 미디어(유튜브 등)를 잠깐 멈추고
+ *      바로 1회 듣기(HandsFreeSessionManager.triggerListenNow)를 시작합니다.
+ *      (싱글탭 = 패널 펼치기, 롱프레스 = 핸즈프리 긴급 정지는 그대로입니다)
  */
 class FloatingOverlayService : Service() {
 
@@ -222,8 +226,9 @@ class FloatingOverlayService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
         createChannel()
         TtsSpeaker.init(this)
-        // 4.2: 원격 규칙·설정 캐시를 서비스에서도 읽을 수 있게 초기화합니다.
+        // 4.2: 원격 규칙·설정 캐시와 명령 언어 설정을 서비스에서도 읽을 수 있게 초기화합니다.
         RemoteConfigManager.init(this)
+        GeminiPrefs.init(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -309,8 +314,14 @@ class FloatingOverlayService : Service() {
 
         val bubble = bubbleView
         if (bubble != null) {
-            // 버블은 끌면 이동, 짧게 누르면 패널 펼치기, 길게 누르면 핸즈프리 긴급 정지
-            attachDragHandler(bubble, onTap = { expandPanel() }, onLongPress = { onBubbleLongPress() })
+            // 버블은 끌면 이동, 한 번 누르면 패널 펼치기, 두 번 톡톡하면(핸즈프리 중) 미디어를 멈추고 바로 듣기,
+            // 길게 누르면 핸즈프리 긴급 정지
+            attachDragHandler(
+                bubble,
+                onTap = { expandPanel() },
+                onLongPress = { onBubbleLongPress() },
+                onDoubleTap = { onBubbleDoubleTap() }
+            )
         }
         val dragHandle = view.findViewById<TextView>(R.id.overlayDragHandle)
         attachDragHandler(dragHandle, null)
@@ -470,6 +481,36 @@ class FloatingOverlayService : Service() {
         if (handsFreeManager != null) {
             VoicePilotLog.add(getString(R.string.log_hf_emergency_stop))
             stopHandsFree(getString(R.string.hf_stopped_emergency))
+        }
+    }
+
+    /** 4.2: 접힌 VP 버블을 두 번 톡톡(더블탭) — 핸즈프리 중이면 미디어를 멈추고 바로 1회 듣기 */
+    private fun onBubbleDoubleTap() {
+        if (handsFreeManager != null) {
+            onBubbleForceListen()
+        } else {
+            // 핸즈프리 중이 아니면 더블탭도 패널 열기로 동작합니다.
+            expandPanel()
+        }
+    }
+
+    /** 4.2: 유튜브 볼륨이 커서 자동 감지가 어려울 때 더블탭으로 바로 듣습니다. */
+    private fun onBubbleForceListen() {
+        val manager = handsFreeManager ?: return
+        val ok = try {
+            manager.triggerListenNow()
+        } catch (e: Exception) {
+            false
+        }
+        if (ok) {
+            try {
+                bubbleView?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            } catch (e: Exception) {
+                // 진동 피드백을 못 줘도 계속합니다.
+            }
+        } else {
+            VoicePilotLog.add(getString(R.string.log_hf_force_listen_unavailable))
+            setPanelStatus(getString(R.string.hf_force_listen_unavailable))
         }
     }
 
@@ -737,9 +778,15 @@ class FloatingOverlayService : Service() {
      * 버블(또는 패널 제목)을 끌면 이동하고, onTap 이 있으면 짧게 눌렀을 때,
      * onLongPress 가 있으면 길게 눌렀을 때 실행합니다. (4단계: 길게 누르면 핸즈프리 긴급 정지)
      */
-    private fun attachDragHandler(target: View, onTap: (() -> Unit)?, onLongPress: (() -> Unit)? = null) {
+    private fun attachDragHandler(
+        target: View,
+        onTap: (() -> Unit)?,
+        onLongPress: (() -> Unit)? = null,
+        onDoubleTap: (() -> Unit)? = null
+    ) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+        val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
         target.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
@@ -747,6 +794,8 @@ class FloatingOverlayService : Service() {
             private var downRawY = 0f
             private var dragging = false
             private var longPressFired = false
+            private var lastTapUpTime = 0L
+            private var singleTapRunnable: Runnable? = null
             private val longPressRunnable = Runnable {
                 if (!dragging && onLongPress != null) {
                     longPressFired = true
@@ -757,6 +806,11 @@ class FloatingOverlayService : Service() {
                     }
                     onLongPress.invoke()
                 }
+            }
+
+            fun cancelSingleTap() {
+                singleTapRunnable?.let { mainHandler.removeCallbacks(it) }
+                singleTapRunnable = null
             }
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
@@ -790,7 +844,29 @@ class FloatingOverlayService : Service() {
                     MotionEvent.ACTION_UP -> {
                         mainHandler.removeCallbacks(longPressRunnable)
                         if (!dragging && !longPressFired) {
-                            onTap?.invoke()
+                            if (onDoubleTap != null) {
+                                // 4.2: 더블탭을 확인하기 위해 더블탭 시간(약 300ms)만큼 단일 탭을 기다립니다.
+                                val now = SystemClock.uptimeMillis()
+                                if (lastTapUpTime > 0L && now - lastTapUpTime <= doubleTapTimeout) {
+                                    lastTapUpTime = 0L
+                                    cancelSingleTap()
+                                    onDoubleTap.invoke()
+                                } else {
+                                    lastTapUpTime = now
+                                    cancelSingleTap()
+                                    val runnable = Runnable {
+                                        singleTapRunnable = null
+                                        if (lastTapUpTime > 0L) {
+                                            lastTapUpTime = 0L
+                                            onTap?.invoke()
+                                        }
+                                    }
+                                    singleTapRunnable = runnable
+                                    mainHandler.postDelayed(runnable, doubleTapTimeout + 16L)
+                                }
+                            } else {
+                                onTap?.invoke()
+                            }
                         }
                         return true
                     }

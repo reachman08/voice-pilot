@@ -83,6 +83,13 @@ class HandsFreeSessionManager(
 
     private var activePackage: String? = null
 
+    // ---- 4.2: 미디어(유튜브 등) 오디오 포커스 ----
+    private val mediaFocus by lazy { MediaAudioFocus(context) }
+    private var mediaFocusMode = MediaAudioFocus.MODE_NONE
+    private val releaseLiveFocusRunnable = Runnable {
+        if (engine == Engine.LIVE) releaseMediaFocus()
+    }
+
     // ------------------------------------------------------------------ 시작 / 종료
 
     fun start(): Boolean {
@@ -172,8 +179,85 @@ class HandsFreeSessionManager(
         }
 
         TtsSpeaker.stop()
+        releaseMediaFocus()
         if (!announceAfter.isNullOrBlank()) {
             TtsSpeaker.speak(announceAfter, Locale.getDefault().language)
+        }
+    }
+
+    // ------------------------------------------------------------------ 4.2: 미디어 오디오 포커스 · 더블탭 즉시 듣기
+
+    /**
+     * 유튜브 등 미디어 소리를 잠깐 줄이거나(duck) 멈춥니다(pause).
+     * 발화를 감지해 녹음에 들어가거나 강제 듣기를 시작한 순간에만 부릅니다.
+     * (대기·캘리브레이션 중에는 절대 포커스를 잡지 않습니다)
+     */
+    private fun acquireMediaFocus(mode: Int) {
+        val changed = try {
+            mediaFocus.request(mode)
+        } catch (e: Exception) {
+            false
+        }
+        if (changed) {
+            mediaFocusMode = if (mode == MediaAudioFocus.MODE_PAUSE) {
+                MediaAudioFocus.MODE_PAUSE
+            } else {
+                MediaAudioFocus.MODE_DUCK
+            }
+            listener.onLog(
+                context.getString(
+                    if (mediaFocusMode == MediaAudioFocus.MODE_PAUSE) R.string.log_hf_focus_pause
+                    else R.string.log_hf_focus_duck
+                )
+            )
+        } else if (mediaFocus.currentMode != MediaAudioFocus.MODE_NONE) {
+            mediaFocusMode = mediaFocus.currentMode
+        }
+    }
+
+    /** 포커스를 해제해 유튜브 등이 원래 소리로 돌아오게 합니다. */
+    private fun releaseMediaFocus() {
+        mainHandler.removeCallbacks(releaseLiveFocusRunnable)
+        if (mediaFocusMode == MediaAudioFocus.MODE_NONE && mediaFocus.currentMode == MediaAudioFocus.MODE_NONE) return
+        mediaFocusMode = MediaAudioFocus.MODE_NONE
+        try {
+            mediaFocus.abandon()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        listener.onLog(context.getString(R.string.log_hf_focus_release))
+    }
+
+    /**
+     * 4.2: 유튜브 소리가 너무 커서 자동 감지가 어려울 때, 접힌 VP 버블 더블탭으로 부릅니다.
+     *  - VAD 모드: 미디어를 AUDIOFOCUS_GAIN_TRANSIENT 로 잠깐 멈추고 바로 1회 녹음을 시작합니다.
+     *  - Live 모드: 미디어를 잠깐(8초) 멈춰 모델이 내 목소리를 듣기 쉽게 합니다.
+     *  - 연결 중이거나 응답·발화 처리 중이면 false 를 돌려줍니다.
+     */
+    fun triggerListenNow(): Boolean {
+        if (!running) return false
+        if (pausedForSensitive) return false
+        if (TtsSpeaker.isSpeaking) return false
+        return when (engine) {
+            Engine.VAD -> {
+                val vad = vadLoop ?: return false
+                if (!vad.requestForceListen()) return false
+                acquireMediaFocus(MediaAudioFocus.MODE_PAUSE)
+                listener.onLog(context.getString(R.string.log_hf_force_listen))
+                listener.onStatus(context.getString(R.string.hf_status_force_listen))
+                notifySubtitle(context.getString(R.string.hf_status_force_listen))
+                true
+            }
+            Engine.LIVE -> {
+                acquireMediaFocus(MediaAudioFocus.MODE_PAUSE)
+                mainHandler.removeCallbacks(releaseLiveFocusRunnable)
+                mainHandler.postDelayed(releaseLiveFocusRunnable, LIVE_FORCE_FOCUS_MS)
+                listener.onLog(context.getString(R.string.log_hf_force_listen_live))
+                listener.onStatus(context.getString(R.string.hf_status_force_listen))
+                notifySubtitle(context.getString(R.string.hf_status_force_listen))
+                true
+            }
+            else -> false
         }
     }
 
@@ -324,6 +408,11 @@ class HandsFreeSessionManager(
                 setState(State.SPEAKING)
             } else if (state == State.SPEAKING) {
                 setState(State.LISTENING)
+                // 4.2: 더블탭으로 잡은 미디어 일시정지 포커스를 응답이 끝나면 천천히 풀어 줍니다.
+                if (mediaFocusMode != MediaAudioFocus.MODE_NONE) {
+                    mainHandler.removeCallbacks(releaseLiveFocusRunnable)
+                    mainHandler.postDelayed(releaseLiveFocusRunnable, 800L)
+                }
             }
         }
 
@@ -380,6 +469,8 @@ class HandsFreeSessionManager(
         if (!running || switchedToVad || engine == Engine.VAD) return
         switchedToVad = true
         mainHandler.removeCallbacks(liveSetupTimeout)
+        // 4.2: Live 모드에서 잡아 둔 미디어 포커스가 있으면 풀어 줍니다.
+        releaseMediaFocus()
         try {
             liveClient?.stop()
         } catch (e: Exception) {
@@ -426,6 +517,10 @@ class HandsFreeSessionManager(
 
         @Volatile
         private var recalibrate = true
+
+        /** 4.2: 더블탭 강제 듣기 요청 */
+        @Volatile
+        private var forceListenRequested = false
 
         private var worker: Thread? = null
         private var record: AudioRecord? = null
@@ -489,6 +584,7 @@ class HandsFreeSessionManager(
         fun stop() {
             alive = false
             processing = false
+            forceListenRequested = false
             val rec = record
             try {
                 rec?.stop()
@@ -530,6 +626,13 @@ class HandsFreeSessionManager(
             recalibrate = true
         }
 
+        /** 4.2: 더블탭으로 받은 강제 듣기 요청. 녹음·처리 중이거나 일시정지 상태면 false. */
+        fun requestForceListen(): Boolean {
+            if (!alive || paused || processing || TtsSpeaker.isSpeaking) return false
+            forceListenRequested = true
+            return true
+        }
+
         private fun loop(rec: AudioRecord) {
             val frame = ShortArray(VAD_FRAME_SAMPLES)
             val preRoll = ArrayDeque<ShortArray>()
@@ -556,6 +659,9 @@ class HandsFreeSessionManager(
             val minSpeechRms = vadParams.minRms
             val speechNoiseFactor = vadParams.noiseFactor
             val endSilenceMs = vadParams.endSilenceMs
+            var forcedRecording = false
+            var relativeSilenceMs = 0
+            var activePeakRms = 0.0
 
             try {
                 rec.startRecording()
@@ -576,10 +682,12 @@ class HandsFreeSessionManager(
                     if (gated) {
                         if (recording) {
                             recording = false
+                            forcedRecording = false
                             pcm.reset()
                         }
                         preRoll.clear()
                         consecutiveLoud = 0
+                        relativeSilenceMs = 0
                         recalibrate = true
                         continue
                     }
@@ -595,6 +703,35 @@ class HandsFreeSessionManager(
                         sum += s.toDouble() * s.toDouble()
                     }
                     val rms = sqrt(sum / read)
+
+                    // 4.2: 더블탭 강제 듣기 — 캘리브레이션·임계값을 건너뛰고 바로 녹음을 시작합니다.
+                    //       (미디어는 이미 AUDIOFOCUS_GAIN_TRANSIENT 로 멈춰 있는 상태)
+                    if (forceListenRequested && !recording) {
+                        forceListenRequested = false
+                        forcedRecording = true
+                        recording = true
+                        pcm.reset()
+                        for (f in preRoll) writeShorts(pcm, f)
+                        totalMs = preRoll.size * VAD_FRAME_MS
+                        activeMs = 0
+                        silenceMs = 0
+                        relativeSilenceMs = 0
+                        activePeakRms = 0.0
+                        consecutiveLoud = 0
+                        preRoll.clear()
+                        noiseFloor = minOf(noiseFloor, rms).coerceIn(MIN_NOISE_FLOOR, MAX_NOISE_FLOOR)
+                        calibrated = true
+                        calibrateStart = now
+                        writeShorts(pcm, frame)
+                        totalMs += VAD_FRAME_MS
+                        postToMain {
+                            if (running && engine == Engine.VAD && !pausedForSensitive) {
+                                listener.onStatus(context.getString(R.string.hf_status_hearing))
+                                setState(State.LISTENING)
+                            }
+                        }
+                        continue
+                    }
 
                     // 말소리가 나기 전에는 주변 소음 바닥(noise floor)을 자동 보정합니다.
                     if (!recording) {
@@ -621,17 +758,23 @@ class HandsFreeSessionManager(
                             consecutiveLoud++
                             if (consecutiveLoud >= ONSET_FRAMES) {
                                 recording = true
+                                forcedRecording = false
                                 pcm.reset()
                                 for (f in preRoll) writeShorts(pcm, f)
                                 totalMs = preRoll.size * VAD_FRAME_MS
                                 activeMs = (preRoll.size - 1) * VAD_FRAME_MS
                                 silenceMs = 0
+                                relativeSilenceMs = 0
+                                activePeakRms = 0.0
                                 consecutiveLoud = 0
                                 preRoll.clear()
                                 postToMain {
                                     if (running && engine == Engine.VAD && !pausedForSensitive) {
                                         listener.onStatus(context.getString(R.string.hf_status_hearing))
                                         setState(State.LISTENING)
+                                        // 4.2: 발화가 감지된 순간에만 오디오 포커스로 미디어 소리를 줄입니다.
+                                        //       (대기·캘리브레이션 중에는 포커스를 잡지 않습니다)
+                                        acquireMediaFocus(MediaAudioFocus.MODE_DUCK)
                                     }
                                 }
                             }
@@ -643,16 +786,38 @@ class HandsFreeSessionManager(
                         totalMs += VAD_FRAME_MS
                         if (loud) {
                             silenceMs = 0
+                            relativeSilenceMs = 0
                             activeMs += VAD_FRAME_MS
+                            if (rms > activePeakRms) activePeakRms = rms
                         } else {
+                            // 4.2: 미디어가 더킹/일시정지되어 배경이 갑자기 작아지면
+                            //       소음 바닥도 빠르게 낮춰 사용자 목소리가 다시 기준을 넘게 합니다.
+                            if (rms < noiseFloor) {
+                                noiseFloor = (noiseFloor * 0.8 + rms * 0.2).coerceAtLeast(MIN_NOISE_FLOOR)
+                            }
                             silenceMs += VAD_FRAME_MS
+                            // 4.2: 발화 피크 대비 에너지가 확 떨어지면(말이 끝나고 배경 수준으로 돌아옴)
+                            //       더 짧은 무음으로도 문장 종료를 판단합니다.
+                            if (activePeakRms > 0.0 && rms < activePeakRms * RELATIVE_DROP_FACTOR) {
+                                relativeSilenceMs += VAD_FRAME_MS
+                            } else {
+                                relativeSilenceMs = 0
+                            }
                         }
-                        if (silenceMs >= endSilenceMs || totalMs >= MAX_UTTERANCE_MS) {
+                        val maxUtteranceMs = if (forcedRecording) FORCED_LISTEN_MAX_MS else MAX_UTTERANCE_MS
+                        val timeUp = totalMs >= maxUtteranceMs
+                        val silenceUp = (silenceMs >= endSilenceMs || relativeSilenceMs >= RELATIVE_END_SILENCE_MS) &&
+                            (!forcedRecording || activeMs >= MIN_ACTIVE_MS)
+                        if (timeUp || silenceUp) {
                             val pcmBytes = pcm.toByteArray()
                             pcm.reset()
+                            val wasForced = forcedRecording
                             recording = false
+                            forcedRecording = false
                             preRoll.clear()
                             consecutiveLoud = 0
+                            silenceMs = 0
+                            relativeSilenceMs = 0
                             if (activeMs >= MIN_ACTIVE_MS && totalMs >= MIN_UTTERANCE_MS) {
                                 processing = true
                                 val wav = VoiceQueryRecorder.encodeWav(pcmBytes, VAD_SAMPLE_RATE)
@@ -660,6 +825,7 @@ class HandsFreeSessionManager(
                                 postToMain { onVadUtterance(wav) }
                             } else {
                                 recalibrate = true
+                                postToMain { onVadSpeechDiscarded(wasForced) }
                             }
                         }
                     }
@@ -727,10 +893,26 @@ class HandsFreeSessionManager(
         stop(message)
     }
 
+    /** 4.2: 녹음된 소리가 너무 짧거나 말소리가 없어 버릴 때 (포커스 해제·다시 대기) */
+    private fun onVadSpeechDiscarded(wasForced: Boolean) {
+        if (!running) return
+        if (wasForced) {
+            listener.onLog(context.getString(R.string.log_hf_force_listen_no_speech))
+            listener.onStatus(context.getString(R.string.hf_status_vad_ready))
+        }
+        if (!processing && !TtsSpeaker.isSpeaking) {
+            releaseMediaFocus()
+        }
+        if (!pausedForSensitive && engine == Engine.VAD) {
+            setState(State.LISTENING, force = true)
+        }
+    }
+
     /** VAD 가 발화 한 건(WAV)을 끝냈을 때 메인 스레드에서 불립니다. */
     private fun onVadUtterance(wav: ByteArray) {
         if (!running || engine != Engine.VAD || pausedForSensitive) {
             vadLoop?.finishProcessing()
+            if (pausedForSensitive) releaseMediaFocus()
             return
         }
         val apiKey = GeminiPrefs.getApiKey(context)
@@ -827,6 +1009,15 @@ class HandsFreeSessionManager(
             return
         }
 
+        val actionJson = reply.actionJson
+        // 4.2: 배경 미디어(유튜브 대사 등)만 들렸거나 내 명령 언어로 된 명령이 없을 때
+        //       Gemini 가 speech="" · action=null 로 답하면 TTS 없이 조용히 무시하고 다시 대기합니다.
+        if (speech.isEmpty() && actionJson == null) {
+            listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, said.ifEmpty { "-" }))
+            finishVadAfter(0L)
+            return
+        }
+
         listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
 
         if (speech.isNotEmpty()) {
@@ -837,7 +1028,6 @@ class HandsFreeSessionManager(
             notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply)))
         }
 
-        val actionJson = reply.actionJson
         if (actionJson != null) {
             val actionName = actionLabel(actionJson)
             val ok = if (pausedForSensitive) {
@@ -880,6 +1070,10 @@ class HandsFreeSessionManager(
                 if (running && engine == Engine.VAD && !pausedForSensitive) {
                     setState(State.LISTENING, force = true)
                 }
+                if (running && engine == Engine.VAD && !TtsSpeaker.isSpeaking) {
+                    // 4.2: 응답과 TTS 가 끝나면 미디어 포커스를 풀어 유튜브 소리를 되살립니다.
+                    releaseMediaFocus()
+                }
             }
         }, "VoicePilotTtsGate")
         thread.isDaemon = true
@@ -891,6 +1085,7 @@ class HandsFreeSessionManager(
             if (!running || engine != Engine.VAD) return@Runnable
             vadLoop?.finishProcessing()
             if (!pausedForSensitive) setState(State.LISTENING, force = true)
+            if (!TtsSpeaker.isSpeaking) releaseMediaFocus()
         }
         if (delayMs <= 0L) {
             mainHandler.post(resume)
@@ -946,7 +1141,11 @@ class HandsFreeSessionManager(
         private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
         private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
         private const val END_SILENCE_MS = 1200 // 1.2초 무음 = 발화 종료 (기본값 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
-        private const val MAX_UTTERANCE_MS = 12_000
+        private const val MAX_UTTERANCE_MS = 7_000 // 4.2: 12초 → 7초 (유튜브 소음 환경에서 녹음이 너무 길게 끌리지 않게)
+        private const val FORCED_LISTEN_MAX_MS = 6_000 // 4.2: 더블탭 1회 듣기 최대 길이
+        private const val RELATIVE_END_SILENCE_MS = 700 // 4.2: 발화 피크 대비 에너지 급하강 시 더 빨리 종료
+        private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주
+        private const val LIVE_FORCE_FOCUS_MS = 8_000L // 4.2: Live 모드 더블탭 시 미디어 일시정지 유지 시간
         private const val MIN_ACTIVE_MS = 240
         private const val MIN_UTTERANCE_MS = 420
         private const val MIN_NOISE_FLOOR = 30.0
