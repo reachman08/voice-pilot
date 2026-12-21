@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 4.2: 앱 안에서 내려받은 새 버전 APK 를 설치하기 위한 권한 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 4.3: 화면이 꺼진 동안에도 핸즈프리 CPU·마이크 대기를 유지하기 위한 PARTIAL_WAKE_LOCK -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!--
       2단계: 앱 열기(launchAppByNameOrPackage)가 설치된 모든 런처 앱을 볼 수 있게 합니다.
@@ -73,7 +75,7 @@
             android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating voice assistant bubble with clap detection and hands-free voice control" />
+                android:value="Floating voice assistant bubble with clap detection, hands-free voice control and screen-off standby" />
         </service>
 
         <!-- 화면 캡처 서비스 (1회성 테스트 + 3단계 세션 유지 캡처) -->

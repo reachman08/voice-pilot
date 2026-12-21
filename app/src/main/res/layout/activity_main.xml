@@ -270,6 +270,55 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
+            <!-- 4.3: 호출어 모드 ("노아"라고 말할 때만 반응) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_wake_word_mode" />
+
+            <Switch
+                android:id="@+id/swWakeWordMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/wake_word_switch_label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvWakeWordStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/wake_word_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <!-- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음 설정) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_screen_off_keep" />
+
+            <TextView
+                android:id="@+id/tvBatteryOptimizationStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <Button
+                android:id="@+id/btnBatteryOptimization"
+                style="@style/ActionButton"
+                android:text="@string/btn_open_battery_settings" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/screen_off_keep_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
             <!-- 4.2: 핸즈프리 중 더블탭 안내 -->
             <TextView
                 android:id="@+id/tvHandsFreeDoubleTapHint"

@@ -8,7 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Point
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
@@ -24,6 +27,10 @@ import java.util.Locale
  *              패키지명 부분 일치로 앱을 찾아 실행합니다.
  * - [executeAction]: 3~4단계 Gemini Live API 가 보내는 JSON 액션
  *              (click, swipe, scroll_down, scroll_up, type, back, home, launch_app)을 바로 실행합니다.
+ * - 4.3: 화면이 꺼져 있거나 잠금 상태에서도 OS 수준에서 바로 동작하는 미디어·음량 액션
+ *              (media_play, media_pause, media_toggle, media_next, media_previous,
+ *               volume_up, volume_down, volume_mute)을 실행합니다.
+ *              미디어 키는 AudioManager.dispatchMediaKeyEvent, 음량은 adjustStreamVolume 을 씁니다.
  */
 class ActionExecutor(context: Context) {
 
@@ -293,6 +300,85 @@ class ActionExecutor(context: Context) {
             .replace("-", "")
             .replace("_", "")
 
+    // ------------------------------------------------------------ 4.3: 미디어 · 음량 제어 (잠금 화면에서도 동작)
+
+    /**
+     * 4.3: 시스템 미디어 키(재생/일시정지/다음/이전)를 보냅니다.
+     * AudioManager.dispatchMediaKeyEvent 는 현재 활성 미디어 세션(유튜브 PIP·음악 앱 등)으로
+     * 키 이벤트를 전달하므로 화면 잠금 해제나 접근성 서비스 없이도 동작합니다.
+     */
+    private fun dispatchMediaKey(keyCode: Int): Boolean {
+        val audioManager = try {
+            appContext.getSystemService(AudioManager::class.java)
+        } catch (e: Exception) {
+            null
+        }
+        if (audioManager == null) {
+            VoicePilotLog.add(appContext.getString(R.string.log_media_no_audio))
+            return false
+        }
+        return try {
+            val now = SystemClock.uptimeMillis()
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+            true
+        } catch (e: Exception) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_media_failed_fmt, e.message ?: e.javaClass.simpleName)
+            )
+            false
+        }
+    }
+
+    /** 4.3: 재생 / 재개 (KEYCODE_MEDIA_PLAY) */
+    fun mediaPlay(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+
+    /** 4.3: 일시정지 (KEYCODE_MEDIA_PAUSE) */
+    fun mediaPause(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+
+    /** 4.3: 재생/일시정지 토글 (KEYCODE_MEDIA_PLAY_PAUSE) */
+    fun mediaToggle(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
+    /** 4.3: 다음 곡 / 다음 영상 (KEYCODE_MEDIA_NEXT) */
+    fun mediaNext(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+
+    /** 4.3: 이전 곡 / 이전 영상 (KEYCODE_MEDIA_PREVIOUS) */
+    fun mediaPrevious(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+
+    /**
+     * 4.3: 미디어 음량을 조절합니다. 화면이 꺼져 있어도 STREAM_MUSIC 을 바로 바꿉니다.
+     * [direction] 은 AudioManager.ADJUST_RAISE / ADJUST_LOWER / ADJUST_TOGGLE_MUTE.
+     */
+    private fun adjustMediaVolume(direction: Int): Boolean {
+        val audioManager = try {
+            appContext.getSystemService(AudioManager::class.java)
+        } catch (e: Exception) {
+            null
+        }
+        if (audioManager == null) {
+            VoicePilotLog.add(appContext.getString(R.string.log_media_no_audio))
+            return false
+        }
+        return try {
+            audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI)
+            true
+        } catch (e: Exception) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_media_failed_fmt, e.message ?: e.javaClass.simpleName)
+            )
+            false
+        }
+    }
+
+    /** 4.3: 미디어 소리 키우기 */
+    fun volumeUp(): Boolean = adjustMediaVolume(AudioManager.ADJUST_RAISE)
+
+    /** 4.3: 미디어 소리 줄이기 */
+    fun volumeDown(): Boolean = adjustMediaVolume(AudioManager.ADJUST_LOWER)
+
+    /** 4.3: 미디어 음소거 / 해제 (토글) */
+    fun volumeMute(): Boolean = adjustMediaVolume(AudioManager.ADJUST_TOGGLE_MUTE)
+
     // ------------------------------------------------------------ JSON 액션 실행
 
     /**
@@ -307,6 +393,8 @@ class ActionExecutor(context: Context) {
      *   {"action":"back"}
      *   {"action":"home"}
      *   {"action":"launch_app","app":"YouTube"}
+     *   4.3: {"action":"media_play"} / media_pause / media_toggle / media_next / media_previous
+     *        {"action":"volume_up"} / volume_down / volume_mute
      */
     fun executeAction(actionJson: String): Boolean {
         val actionName: String
@@ -361,6 +449,15 @@ class ActionExecutor(context: Context) {
                         launchAppByNameOrPackage(query).success
                     }
                 }
+                // 4.3: 화면 잠금 없이 OS 수준에서 바로 동작하는 미디어·음량 액션
+                "media_play", "mediaplay", "play_media", "media_resume", "resume_media" -> mediaPlay()
+                "media_pause", "mediapause", "pause_media" -> mediaPause()
+                "media_toggle", "mediatoggle", "play_pause", "toggle_media", "media_play_pause" -> mediaToggle()
+                "media_next", "medianext", "next_media", "next_track" -> mediaNext()
+                "media_previous", "mediaprevious", "media_prev", "prev_media", "previous_track" -> mediaPrevious()
+                "volume_up", "volumeup", "volume_raise", "louder" -> volumeUp()
+                "volume_down", "volumedown", "volume_lower", "quieter" -> volumeDown()
+                "volume_mute", "volumemute", "mute", "toggle_mute", "unmute" -> volumeMute()
                 else -> {
                     VoicePilotLog.add(appContext.getString(R.string.log_action_unknown, actionJson))
                     false

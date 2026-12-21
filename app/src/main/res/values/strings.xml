@@ -390,4 +390,29 @@
     <string name="voice_language_hint">If you pick a language, VoicePilot ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
     <string name="log_command_language_set_fmt">Command language: %1$s</string>
     <string name="log_hf_media_ignored_fmt">Background media / no command → ignored silently (heard: %1$s)</string>
+
+    <!-- 4.3 · Screen-off keep-alive (WAKE_LOCK · battery optimization exception) -->
+    <string name="log_hf_wake_lock_acquired">Screen-off standby started (PARTIAL_WAKE_LOCK held)</string>
+    <string name="log_hf_wake_lock_released">Screen-off standby released (PARTIAL_WAKE_LOCK returned)</string>
+    <string name="label_screen_off_keep">Keep working with the screen off (allow unrestricted battery)</string>
+    <string name="battery_opt_status_on">Unrestricted battery: allowed ✅ — stays ready even when the screen is off</string>
+    <string name="battery_opt_status_off">Unrestricted battery: not allowed yet — may stop when the screen turns off</string>
+    <string name="btn_open_battery_settings">Open battery optimization settings</string>
+    <string name="screen_off_keep_hint">While hands-free is on, the CPU and microphone stay awake even with the screen off. Tap this button, find VoicePilot in the list, and set it to Unrestricted (do not optimize battery). Samsung: Settings → Battery → Background usage limits → Never sleeping apps</string>
+    <string name="battery_settings_open_failed">Could not open the settings screen. Please open Settings → Battery → background usage limits manually.</string>
+    <string name="log_battery_settings_opened">Opening battery optimization exception settings</string>
+
+    <!-- 4.3 · Media and volume controls that also work with the screen off or locked -->
+    <string name="log_media_no_audio">Media control failed: audio service not found</string>
+    <string name="log_media_failed_fmt">Media control failed: %1$s</string>
+
+    <!-- 4.3 · Wake-word mode ("Noah") -->
+    <string name="label_wake_word_mode">Wake-word mode (react only when \'Noah\' comes first)</string>
+    <string name="wake_word_switch_label">Use \'Noah\' wake-word mode</string>
+    <string name="wake_word_on">On</string>
+    <string name="wake_word_off">Off</string>
+    <string name="wake_word_status_on">Wake-word mode: ON — reacts only to commands that include \'Noah\'</string>
+    <string name="wake_word_status_off">Wake-word mode: OFF — reacts to all speech</string>
+    <string name="wake_word_hint">Turn this on to use it completely hands-free while watching Korean YouTube. It reacts only when you put \'Noah\' (or Noah, ノア, 파일럿, Pilot) before your command, such as \'Noah pause\', and silently ignores YouTube dialogue.</string>
+    <string name="log_wake_word_set_fmt">Wake-word mode: %1$s</string>
 </resources>

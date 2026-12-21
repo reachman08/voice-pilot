@@ -85,6 +85,26 @@ object GeminiClient {
             "- {\"type\":\"back\"}  or  {\"type\":\"home\"}\n" +
             "- {\"type\":\"launch_app\",\"app\":\"<app name or package name>\"}\n" +
             "- {\"type\":\"swipe\",\"x1\":..,\"y1\":..,\"x2\":..,\"y2\":..,\"duration_ms\":300}\n" +
+            // 4.3: 화면이 꺼져 있거나 잠금 상태에서도 OS 수준(미디어 키·음량 API)으로 바로 동작하는 액션들
+            "- Media playback controls (these use OS-level media keys, so they work even while the screen is off or " +
+            "locked — never try to tap a play button for these):\n" +
+            "  {\"type\":\"media_play\"}  = start or resume playback of the current video/music (e.g. \"재생해\", \"다시 틀어\", " +
+            "\"이어서 재생\", \"틀어줘\", \"play\", \"resume\", \"再生して\", \"続きを再生\").\n" +
+            "  {\"type\":\"media_pause\"}  = pause playback (e.g. \"일시정지\", \"일시 정지\", \"멈춰\", \"pause\", \"一時停止\"). " +
+            "\"일시정지\" / \"멈춰\" / \"pause\" mean media_pause, NOT stopping hands-free mode.\n" +
+            "  {\"type\":\"media_toggle\"}  = toggle play/pause when the user says \"재생\", \"재생 멈춰\" ambiguously or " +
+            "\"play or pause\", \"再生／一時停止\".\n" +
+            "  {\"type\":\"media_next\"}  = next track / next video (e.g. \"다음 곡\", \"다음 영상\", \"다음 거\", \"넥스트\", " +
+            "\"next\", \"skip\", \"次の曲\", \"次の動画\").\n" +
+            "  {\"type\":\"media_previous\"}  = previous track / previous video (e.g. \"이전 곡\", \"이전 영상\", \"previous\", " +
+            "\"前の曲\", \"前の動画\").\n" +
+            "- Media volume controls (STREAM_MUSIC, also work while the screen is off or locked):\n" +
+            "  {\"type\":\"volume_up\"}  = raise media volume (e.g. \"소리 키워\", \"소리 올려\", \"볼륨 올려\", \"더 크게\", " +
+            "\"louder\", \"volume up\", \"音量を上げて\").\n" +
+            "  {\"type\":\"volume_down\"}  = lower media volume (e.g. \"소리 줄여\", \"소리 내려\", \"볼륨 내려\", \"더 작게\", " +
+            "\"quieter\", \"volume down\", \"音量を下げて\").\n" +
+            "  {\"type\":\"volume_mute\"}  = mute or unmute media sound (e.g. \"음소거\", \"무음\", \"소리 꺼\", \"mute\", " +
+            "\"ミュート\").\n" +
             "Scroll direction always means the part of the CONTENT the user wants to see, NOT the direction the finger " +
             "moves. In Korean and Japanese, \"화면 위로 올려줘\" / \"위로 올려줘\" / \"위쪽으로 올라가\" / \"이전 내용\" and " +
             "\"上にスクロール\" / \"上を見せて\" mean show the content FURTHER UP the page → {\"type\":\"scroll_up\"}. " +
@@ -96,8 +116,10 @@ object GeminiClient {
             "\"lang\" is the ISO language code of your answer (for example ko, ja, en).\n" +
             "\"heard\" is a verbatim transcription of what the user actually said in the audio, in its original language " +
             "(empty string if there is no audio). \"stop\" must be true ONLY when the user is telling the assistant to " +
-            "stop or quit hands-free mode (for example: 그만, 정지, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). " +
-            "Otherwise \"stop\" must be false. When \"stop\" is true, set \"action\" to null and give a very short goodbye in \"speech\"."
+            "stop or quit hands-free mode (for example: 그만, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). " +
+            "Do NOT set \"stop\" to true for media playback commands such as 일시정지, 멈춰, pause, 一時停止 — " +
+            "use media_pause or media_toggle for those. Otherwise \"stop\" must be false. When \"stop\" is true, " +
+            "set \"action\" to null and give a very short goodbye in \"speech\"."
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -235,7 +257,7 @@ object GeminiClient {
     private fun buildSystemInstruction(): String {
         val sb = StringBuilder(SYSTEM_PROMPT)
         val extra = try {
-            RemoteConfigManager.extraPromptRules().trim()
+            RemoteConfigManager.extraPromptRulesForPrompt().trim()
         } catch (e: Exception) {
             ""
         }
@@ -246,6 +268,13 @@ object GeminiClient {
             ""
         }
         if (langRule.isNotEmpty()) sb.append("\n\n").append(langRule)
+        // 4.3: 호출어 모드 ON 이면 '노아'가 들어간 말에만 반응하도록 지시를 덧붙입니다.
+        val wakeRule = try {
+            GeminiPrefs.wakeWordInstruction().trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (wakeRule.isNotEmpty()) sb.append("\n\n").append(wakeRule)
         return sb.toString()
     }
 

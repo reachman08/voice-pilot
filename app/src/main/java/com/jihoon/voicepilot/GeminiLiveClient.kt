@@ -298,7 +298,7 @@ class GeminiLiveClient(
     private fun buildSystemInstruction(): String {
         val sb = StringBuilder(SYSTEM_INSTRUCTION)
         val extra = try {
-            RemoteConfigManager.extraPromptRules(context).trim()
+            RemoteConfigManager.extraPromptRulesForPrompt(context).trim()
         } catch (e: Exception) {
             ""
         }
@@ -309,6 +309,13 @@ class GeminiLiveClient(
             ""
         }
         if (langRule.isNotEmpty()) sb.append("\n\n").append(langRule)
+        // 4.3: 호출어 모드 ON 이면 '노아'가 들어간 말에만 반응하도록 지시를 덧붙입니다.
+        val wakeRule = try {
+            GeminiPrefs.wakeWordInstruction(context).trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (wakeRule.isNotEmpty()) sb.append("\n\n").append(wakeRule)
         return sb.toString()
     }
 
@@ -400,6 +407,81 @@ class GeminiLiveClient(
                 "Open an app by its name (Korean, Japanese, English) or package name.",
                 JSONObject().put("app", prop("STRING", "App name or package name, for example YouTube or 설정")),
                 listOf("app")
+            )
+        )
+        // ---- 4.3: 화면이 꺼져 있거나 잠금 상태에서도 OS 수준에서 바로 동작하는 미디어·음량 툴
+        declarations.put(
+            declaration(
+                "media_play",
+                "Start or resume playback of the current video or music (YouTube PIP, music player, etc.) using " +
+                    "system media keys. Works with the screen off or locked. Phrases: \"재생해\", \"다시 틀어\", " +
+                    "\"이어서 재생\", \"틀어줘\", \"play\", \"resume\", \"再生して\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "media_pause",
+                "Pause the current media playback using system media keys (screen off/locked OK). " +
+                    "Phrases: \"일시정지\", \"일시 정지\", \"멈춰\", \"pause\", \"一時停止\". " +
+                    "This is NOT stop_hands_free.",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "media_toggle",
+                "Toggle play/pause of the current media using system media keys. Phrases: \"재생 멈춰\", " +
+                    "\"play or pause\", \"再生／一時停止\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "media_next",
+                "Skip to the next track or next video using system media keys. Phrases: \"다음 곡\", \"다음 영상\", " +
+                    "\"넥스트\", \"next\", \"skip\", \"次の曲\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "media_previous",
+                "Go to the previous track or previous video using system media keys. Phrases: \"이전 곡\", " +
+                    "\"이전 영상\", \"previous\", \"前の曲\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "volume_up",
+                "Raise the media volume (STREAM_MUSIC) with AudioManager. Works with the screen off or locked. " +
+                    "Phrases: \"소리 키워\", \"볼륨 올려\", \"더 크게\", \"louder\", \"volume up\", \"音量を上げて\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "volume_down",
+                "Lower the media volume (STREAM_MUSIC) with AudioManager. Works with the screen off or locked. " +
+                    "Phrases: \"소리 줄여\", \"볼륨 내려\", \"더 작게\", \"quieter\", \"volume down\", \"音量を下げて\".",
+                JSONObject(),
+                null
+            )
+        )
+        declarations.put(
+            declaration(
+                "volume_mute",
+                "Mute or unmute the media volume (STREAM_MUSIC) with AudioManager. Works with the screen off or locked. " +
+                    "Phrases: \"음소거\", \"무음\", \"소리 꺼\", \"mute\", \"ミュート\".",
+                JSONObject(),
+                null
             )
         )
         declarations.put(
@@ -554,6 +636,16 @@ class GeminiLiveClient(
             "launch_app" -> JSONObject()
                 .put("action", "launch_app")
                 .put("app", args.optString("app", args.optString("name", "")))
+
+            // 4.3: 미디어·음량 툴 → ActionExecutor 의 잠금 상태에서도 동작하는 액션으로 연결
+            "media_play" -> JSONObject().put("action", "media_play")
+            "media_pause" -> JSONObject().put("action", "media_pause")
+            "media_toggle" -> JSONObject().put("action", "media_toggle")
+            "media_next" -> JSONObject().put("action", "media_next")
+            "media_previous" -> JSONObject().put("action", "media_previous")
+            "volume_up" -> JSONObject().put("action", "volume_up")
+            "volume_down" -> JSONObject().put("action", "volume_down")
+            "volume_mute" -> JSONObject().put("action", "volume_mute")
 
             "stop_hands_free" -> return "ok: hands-free mode will stop" to true
             else -> return "unknown tool: $name" to false
@@ -1006,7 +1098,13 @@ class GeminiLiveClient(
                 "\"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"下にスクロール\" -> scroll_down. " +
                 "Use the pixel coordinates from the UI tree or screenshot for click and swipe. After the tool result arrives, " +
                 "say briefly what you did.\n" +
-                "If the user says stop, 그만, 정지, 스톱, ストップ, やめて, 止めて or otherwise wants to end hands-free mode, " +
+                "Playback and volume commands work even while the screen is off or locked, because they use OS-level media " +
+                "keys and volume APIs: \"재생해\", \"다시 틀어\" -> media_play; \"일시정지\", \"멈춰\", \"pause\" -> media_pause; " +
+                "\"재생 멈춰\" -> media_toggle; \"다음 곡\", \"다음 영상\" -> media_next; \"이전 곡\" -> media_previous; " +
+                "\"소리 키워\" -> volume_up; \"소리 줄여\" -> volume_down; \"음소거\" -> volume_mute. Call these tools " +
+                "immediately instead of tapping the screen, and never ask the user to unlock the screen for them. " +
+                "\"일시정지\" / \"멈춰\" / \"pause\" / \"一時停止\" mean media_pause, NOT stop_hands_free.\n" +
+                "If the user says stop, 그만, 스톱, ストップ, やめて, 止めて, 종료 or otherwise wants to end hands-free mode, " +
                 "immediately call the stop_hands_free tool and say a short goodbye.\n" +
                 "If the user is only chatting or asking a question, answer briefly without calling a tool. " +
                 "If you cannot read the screen, say so briefly."

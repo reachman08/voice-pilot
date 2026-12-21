@@ -1,6 +1,8 @@
-# VoicePilot · 4.2 (원격 두뇌 규칙·설정 업데이트 · 앱 내 새 버전 확인 · 음성 민감도)
+# VoicePilot · 4.3 (화면 꺼짐·잠금 상태 미디어 제어 · 호출어 모드 "노아")
 
 말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 4단계 프로젝트입니다.
+4.3에서는 **화면이 꺼진 잠금 상태에서도** 말만으로 유튜브 PIP·음악 플레이어를 조작(재생·일시정지·다음/이전 곡·소리 키우기/줄이기/음소거)할 수 있고, 4단계 카드의 **호출어 모드**를 켜면 말 앞에 **"노아"** 를 붙인 명령에만 반응합니다. 핸즈프리 중에는 CPU·마이크가 꺼지지 않도록 `PARTIAL_WAKE_LOCK` 을 유지하고, 메인 화면에서 **배터리 제한 없음 설정**으로 바로 갈 수 있습니다.
+
 4.2에서는 **앱을 다시 설치하지 않아도** GitHub의 `releases/config.json` 으로 Gemini 규칙·앱 별칭·VAD 기본값을 원격 업데이트하고, 앱 안에서 새 버전을 확인해 바로 내려받아 설치할 수 있습니다.
 한 번 핸즈프리 모드를 켜 두면 **버튼을 또 누르지 않아도 말만 하면** 알아듣고, 화면을 보고,
 폰을 조작(터치·스크롤·입력·앱 실행·뒤로·홈)하며 말로 대답합니다.
@@ -10,9 +12,23 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 6 / versionName 0.4.2**
+- 버전: **versionCode 7 / versionName 0.4.3**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 4.3 변경 사항 (화면 꺼짐·잠금 상태 미디어 제어 · 호출어 모드)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 화면 꺼짐 대기 (WAKE_LOCK) | `AndroidManifest.xml`, `HandsFreeSessionManager.kt` | `WAKE_LOCK` 권한 추가. 핸즈프리 시작 시 `PowerManager.PARTIAL_WAKE_LOCK`(태그 `VoicePilot:HandsFreeSession`)을 잡아 화면이 꺼져도 CPU·마이크가 계속 대기. 세션 종료(`stop`)·긴급 정지·서비스 종료 시 반드시 `release()` 하고, 안전상 11분 타임아웃 |
+| 배터리 제한 없음 안내·버튼 | `MainActivity.kt`, `activity_main.xml` | 4단계 카드에 **"화면 꺼짐 중에도 유지 (배터리 제한 없음 설정)"** 상태 표시(허용됨 ✅ / 아직 허용 안 됨)와 **배터리 제한 없음 설정 열기** 버튼. 클릭 시 `Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` 로 바로 이동(실패 시 앱 상세 설정으로 폴백), 돌아오면 `isIgnoringBatteryOptimizations` 로 상태 갱신 |
+| 잠금 상태 미디어·음량 액션 8종 | `ActionExecutor.kt` | `media_play` / `media_pause` / `media_toggle` / `media_next` / `media_previous` → `AudioManager.dispatchMediaKeyEvent(KEYCODE_MEDIA_PLAY/PAUSE/PLAY_PAUSE/NEXT/PREVIOUS)` (ACTION_DOWN+UP). `volume_up` / `volume_down` / `volume_mute` → `AudioManager.adjustStreamVolume(STREAM_MUSIC, ADJUST_RAISE/LOWER/TOGGLE_MUTE, FLAG_SHOW_UI)`. 화면 잠금 해제·접근성 서비스 없이 OS 수준에서 동작. 액션 별칭(`pause`, `next`, `mute` 등)도 지원 |
+| REST 프롬프트·Live 툴 추가 | `GeminiClient.kt`, `GeminiLiveClient.kt` | "재생해·다시 틀어" → `media_play`, "일시정지·멈춰·pause" → `media_pause`, "다음 곡·다음 영상" → `media_next`, "이전 곡" → `media_previous`, "소리 키워/줄여/음소거" → `volume_up`/`volume_down`/`volume_mute` 로 즉시 매핑. Live `functionDeclarations` 와 `executeTool` 에 8개 툴 추가. **"일시정지·멈춰·pause" 는 핸즈프리 종료(stop_hands_free)가 아니라 미디어 일시정지**라고 명시하고, VAD `containsStopWord` 도 `일시정지·一時停止·재생 정지` 를 종료 단어로 오인하지 않도록 수정 |
+| 호출어 모드 ("노아") | `GeminiPrefs.kt`, `MainActivity.kt`, `activity_main.xml`, `GeminiClient.kt`, `GeminiLiveClient.kt` | 4단계 카드에 **호출어 모드 (말 앞에 '노아' 붙일 때만 반응)** ON/OFF 스위치(기본 OFF). 켜면 시스템 프롬프트에 `Wake-word mode is ON: ONLY execute commands or answer when the user addresses '노아' (or 'Noah', 'ノア', '파일럿', 'Pilot'). If the speech does not contain the wake word (such as background YouTube dialogue), ignore it silently ...` 지시를 추가해 한국어 유튜브 대사에는 반응하지 않음 |
+| 원격 규칙 정리 | `RemoteConfigManager.kt`, `releases/config.json` | 0.4.2 캐시에 남아 있던 "volume(음량)은 할 수 없다" 규칙 줄을 프롬프트에서 자동 제거. `config.json` 도 `latestVersionCode: 7`, `latestVersionName: "0.4.3"`, 새 `releaseNotes`·미디어 규칙으로 갱신 |
+| 버전·다국어 | `app/build.gradle.kts`, `values*/strings.xml` | `versionCode 7`, `versionName "0.4.3"`. 새 문자열까지 세 언어 **361개 키 100% 동기화** |
 
 ---
 
@@ -116,7 +132,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 6 / versionName 0.4.2)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 7 / versionName 0.4.3)
 > 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
@@ -205,7 +221,9 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 화면을 못 보고 UI 글자로만 답함 | 화면 캡처 세션이 꺼져 있으면 스크린샷 없이 UI 트리로만 동작합니다. 메인 화면 3단계 카드의 **화면 캡처 세션 시작** 또는 핸즈프리 시작 시 뜨는 **전체 화면 공유 → 지금 시작**을 눌러 주세요. |
 | 스크린샷·화면 전송이 멈춤 (`민감 앱 ... 일시정지 중`) | 은행·결제·비밀번호 앱이 화면에 있으면 자동으로 멈춘 것입니다. 다른 앱으로 돌아가면 자동 재개됩니다. |
 | 내 말이 잘 안 들림 | 폰을 입에서 20~30cm 정도 두고 또박또박 말하세요. VAD 모드는 말을 마친 뒤 1.2초 조용해야 전송됩니다. 주변 소음이 크면 첫 0.8초 정도 조용히 기다린 뒤 말하세요. 자막 맨 위의 `🗣️ "..."` 로 실제로 어떻게 들렸는지 확인할 수 있습니다. |
-| 유튜브를 보다가 내 말을 못 알아듣거나 영상 소리에 반응함 | 4.2부터 발화가 감지되면 유튜브 소리가 자동으로 줄어듭니다. 그래도 안 되면 **VP 버블 더블탭**으로 유튜브를 잠깐 멈추고 바로 말하세요. 4단계 카드의 **내 명령 언어**를 **한국어 (ko)** 로 고르면 일본어·영어 유튜브 대사는 무시합니다. 필요하면 **음성 민감도**를 높음/낮음으로 바꿔 보세요. |
+| 유튜브를 보다가 내 말을 못 알아듣거나 영상 소리에 반응함 | 4.2부터 발화가 감지되면 유튜브 소리가 자동으로 줄어듭니다. 그래도 안 되면 **VP 버블 더블탭**으로 유튜브를 잠깐 멈추고 바로 말하세요. 4단계 카드의 **내 명령 언어**를 **한국어 (ko)** 로 고르면 일본어·영어 유튜브 대사는 무시합니다. 4.3의 **호출어 모드**를 켜면 "노아 재생해"처럼 '노아'를 붙인 명령에만 반응합니다. 필요하면 **음성 민감도**를 높음/낮음으로 바꿔 보세요. |
+| 화면이 꺼지면 핸즈프리가 멈춤 | 4단계 카드의 **배터리 제한 없음 설정 열기** 버튼 → 목록에서 VoicePilot을 찾아 **제한 없음(배터리 최적화 제외)** 으로 바꿔 주세요. 4.3은 핸즈프리 중 `PARTIAL_WAKE_LOCK` 을 잡아 화면이 꺼져도 계속 대기합니다. |
+| 잠금 상태에서 "다음 곡·일시정지"가 안 됨 | 4.3은 OS 미디어 키(`dispatchMediaKeyEvent`)를 사용합니다. 유튜브·음악 앱이 알림/잠금 화면에 미디어 컨트롤을 표시해야 반응하며, 일부 앱은 잠금 상태에서 미디어 키를 무시할 수 있습니다. |
 | 대답이 질문과 다른 언어로 옴 | 질문 언어를 자동으로 판단합니다. 같은 언어로 다시 말해 보세요. VAD 모드는 3단계 모델을 쓰므로 모델을 `gemini-2.5-flash` 등으로 바꿔 볼 수 있습니다. |
 | 대답 소리가 안 남 (VAD 모드) | 폰의 미디어 음량과 TTS 엔진(설정 → 언어 및 입력 → 텍스트 음성 변환)을 확인하세요. Live 모드 소리가 안 나면 미디어 음량을 확인하세요. |
 | 스크롤·입력·앱 열기·터치가 안 됨 | 2번 **접근성 서비스**가 켜짐 ✅인지 확인하세요. 로그에 "접근성 서비스가 꺼져 있어…" 가 남습니다. |
@@ -233,7 +251,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.2, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/

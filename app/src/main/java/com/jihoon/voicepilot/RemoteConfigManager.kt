@@ -111,6 +111,24 @@ object RemoteConfigManager {
 
     fun extraPromptRules(): String = get().extraPromptRules
 
+    /**
+     * 4.3: 시스템 프롬프트에 덧붙일 추가 규칙.
+     * 0.4.2 시절 캐시에 남아 있을 수 있는 "volume(음량)은 할 수 없다"는 모순된 규칙 줄을 걸러 냅니다.
+     * (이제 volume_up / volume_down / volume_mute 액션이 있으므로 그 규칙은 더 이상 맞지 않습니다)
+     */
+    fun extraPromptRulesForPrompt(context: Context): String = filterLegacyRules(extraPromptRules(context))
+
+    fun extraPromptRulesForPrompt(): String = filterLegacyRules(extraPromptRules())
+
+    private fun filterLegacyRules(raw: String): String {
+        if (raw.isEmpty()) return ""
+        return raw.lineSequence().filterNot { line ->
+            val lower = line.lowercase()
+            lower.contains("volume") &&
+                (lower.contains("cannot") || lower.contains("no action") || lower.contains("action null"))
+        }.joinToString("\n").trim()
+    }
+
     fun extraAppAliases(context: Context): Map<String, String> = get(context).extraAppAliases
 
     /**

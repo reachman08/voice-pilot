@@ -386,4 +386,29 @@
     <string name="voice_language_hint">言語を選ぶと、YouTube などの他の言語の音声を無視し、選んだ言語の命令だけに反応します。</string>
     <string name="log_command_language_set_fmt">命令言語：%1$s</string>
     <string name="log_hf_media_ignored_fmt">背景メディア／命令なし → 静かに無視（聞こえた言葉：%1$s）</string>
+
+    <!-- 4.3 · 画面オフ中の維持（WAKE_LOCK・バッテリー制限なし） -->
+    <string name="log_hf_wake_lock_acquired">画面オフ待機を開始（PARTIAL_WAKE_LOCK を保持）</string>
+    <string name="log_hf_wake_lock_released">画面オフ待機を解除（PARTIAL_WAKE_LOCK を解放）</string>
+    <string name="label_screen_off_keep">画面オフ中も動作を維持（バッテリー制限なしの設定）</string>
+    <string name="battery_opt_status_on">バッテリー制限なし：許可済み ✅ — 画面が消えても待機を続けます</string>
+    <string name="battery_opt_status_off">バッテリー制限なし：まだ未許可 — 画面が消えると停止することがあります</string>
+    <string name="btn_open_battery_settings">バッテリー制限なしの設定を開く</string>
+    <string name="screen_off_keep_hint">ハンズフリー中は画面が消えても CPU とマイクを起きて待機させます。このボタンを押し、一覧から VoicePilot を探して \'制限なし（バッテリー最適化の対象外）\' に変えてください。Galaxy：設定 → バッテリー → バックグラウンド使用制限 → スリープしないアプリ</string>
+    <string name="battery_settings_open_failed">設定画面を開けませんでした。設定アプリからバッテリー → バックグラウンド使用制限を直接お探しください。</string>
+    <string name="log_battery_settings_opened">バッテリー最適化の除外設定画面を開きます</string>
+
+    <!-- 4.3 · 画面オフ・ロック中でも動くメディアと音量の操作 -->
+    <string name="log_media_no_audio">メディア操作に失敗：オーディオサービスが見つかりません</string>
+    <string name="log_media_failed_fmt">メディア操作に失敗：%1$s</string>
+
+    <!-- 4.3 · 呼び出しワードモード（「ノア」） -->
+    <string name="label_wake_word_mode">呼び出しワードモード（文の前に「ノア」を付けたときだけ反応）</string>
+    <string name="wake_word_switch_label">「ノア」呼び出しワードモードを使う</string>
+    <string name="wake_word_on">オン</string>
+    <string name="wake_word_off">オフ</string>
+    <string name="wake_word_status_on">呼び出しワードモード：オン — 「ノア」を含む命令にだけ反応します</string>
+    <string name="wake_word_status_off">呼び出しワードモード：オフ — すべての言葉に反応します</string>
+    <string name="wake_word_hint">韓国語の YouTube を見ながら完全に手を触れずに使いたいときにオンにします。「ノア 再生して」のように命令の前に「ノア」（Noah・ノア・ファイルパイロット・Pilot）を付けた言葉にだけ反応し、YouTube のセリフは静かに無視します。</string>
+    <string name="log_wake_word_set_fmt">呼び出しワードモード：%1$s</string>
 </resources>

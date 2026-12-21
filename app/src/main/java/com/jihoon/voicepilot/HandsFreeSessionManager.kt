@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -83,6 +84,10 @@ class HandsFreeSessionManager(
 
     private var activePackage: String? = null
 
+    // ---- 4.3: 화면 꺼짐 대기 (PARTIAL_WAKE_LOCK) ----
+    // 핸즈프리 활성 중에만 유지하고, 세션이 끝나면(stop) 반드시 반환합니다.
+    private var wakeLock: PowerManager.WakeLock? = null
+
     // ---- 4.2: 미디어(유튜브 등) 오디오 포커스 ----
     private val mediaFocus by lazy { MediaAudioFocus(context) }
     private var mediaFocusMode = MediaAudioFocus.MODE_NONE
@@ -129,6 +134,8 @@ class HandsFreeSessionManager(
 
         listener.onLog(context.getString(R.string.log_hf_started))
         listener.onStatus(context.getString(R.string.hf_status_connecting_live))
+        // 4.3: 화면이 꺼져도 CPU·마이크가 멈추지 않고 계속 대기하도록 PARTIAL_WAKE_LOCK 을 잡습니다.
+        acquireWakeLock()
         startLive()
         return true
     }
@@ -144,6 +151,8 @@ class HandsFreeSessionManager(
         if (!running && !HandsFreeSessionManager.isActive) return
         running = false
         mainHandler.removeCallbacksAndMessages(null)
+        // 4.3: 세션이 끝나면 화면 꺼짐 대기용 WAKE_LOCK 을 즉시 반환합니다.
+        releaseWakeLock()
 
         try {
             liveClient?.stop()
@@ -182,6 +191,34 @@ class HandsFreeSessionManager(
         releaseMediaFocus()
         if (!announceAfter.isNullOrBlank()) {
             TtsSpeaker.speak(announceAfter, Locale.getDefault().language)
+        }
+    }
+
+    /** 4.3: 화면이 꺼져도 CPU·마이크가 계속 동작하도록 PARTIAL_WAKE_LOCK 을 획득합니다. */
+    private fun acquireWakeLock() {
+        try {
+            releaseWakeLock()
+            val pm = context.getSystemService(PowerManager::class.java) ?: return
+            val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            lock.setReferenceCounted(false)
+            // 10분 자동 종료 타이머보다 1분 더 길게 잡아 두고, 종료 시 release 합니다.
+            lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            wakeLock = lock
+            listener.onLog(context.getString(R.string.log_hf_wake_lock_acquired))
+        } catch (e: Exception) {
+            // WAKE_LOCK 권한이 없거나 실패해도 핸즈프리 세션은 계속 진행합니다.
+        }
+    }
+
+    /** 4.3: 화면 꺼짐 대기용 PARTIAL_WAKE_LOCK 을 반환합니다. 여러 번 불러도 안전합니다. */
+    private fun releaseWakeLock() {
+        val lock = wakeLock ?: return
+        wakeLock = null
+        try {
+            if (lock.isHeld) lock.release()
+            listener.onLog(context.getString(R.string.log_hf_wake_lock_released))
+        } catch (e: Exception) {
+            // 이미 반환되었거나 화면이 사라진 경우 등은 무시합니다.
         }
     }
 
@@ -1133,6 +1170,9 @@ class HandsFreeSessionManager(
         private const val SESSION_LIMIT_MS = 10 * 60 * 1000L
         private const val WARN_BEFORE_MS = 9 * 60 * 1000L
         private const val GUARD_TICK_MS = 500L
+        // 4.3: 화면 꺼짐 대기용 PARTIAL_WAKE_LOCK (세션 자동 종료 10분보다 여유 있게 11분)
+        private const val WAKE_LOCK_TAG = "VoicePilot:HandsFreeSession"
+        private const val WAKE_LOCK_TIMEOUT_MS = 11 * 60 * 1000L
 
         private const val VAD_SAMPLE_RATE = 16000
         private const val VAD_FRAME_SAMPLES = 480 // 16kHz 에서 30ms
@@ -1186,8 +1226,21 @@ class HandsFreeSessionManager(
         fun containsStopWord(text: String): Boolean {
             val clean = text.trim()
             if (clean.isEmpty()) return false
-            if (STOP_KEYWORDS.any { clean.contains(it, ignoreCase = true) }) return true
-            return STOP_WORD_REGEX.containsMatchIn(clean)
+            // 4.3: "일시정지", "一時停止", "재생 정지" 같은 미디어 일시정지 명령은 핸즈프리 종료가 아닙니다.
+            //       특히 "일시정지" 안의 "정지" 가 STOP_KEYWORDS 에 걸려 세션이 끊기는 것을 막습니다.
+            var normalized = clean
+            for (phrase in MEDIA_PAUSE_PHRASES) {
+                normalized = normalized.replace(phrase, "", ignoreCase = true)
+            }
+            normalized = normalized.replace(Regex("일시\\s*정지"), "")
+            if (normalized.isBlank()) return false
+            if (STOP_KEYWORDS.any { normalized.contains(it, ignoreCase = true) }) return true
+            return STOP_WORD_REGEX.containsMatchIn(normalized)
         }
+
+        /** 4.3: 핸즈프리 종료가 아니라 미디어 일시정지를 뜻하는 표현들 */
+        private val MEDIA_PAUSE_PHRASES = listOf(
+            "일시정지", "일시 정지", "재생 정지", "영상 정지", "음악 정지", "노래 정지", "一時停止"
+        )
     }
 }

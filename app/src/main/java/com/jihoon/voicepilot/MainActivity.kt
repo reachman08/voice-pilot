@@ -10,11 +10,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -81,6 +84,14 @@ class MainActivity : Activity() {
     private lateinit var btnLangJa: Button
     private lateinit var btnLangEn: Button
     private lateinit var tvCommandLanguageStatus: TextView
+
+    // 4.3: 호출어 모드 ("노아") · 화면 꺼짐 유지 (배터리 제한 없음)
+    private lateinit var swWakeWordMode: Switch
+    private lateinit var tvWakeWordStatus: TextView
+    private lateinit var tvBatteryOptimizationStatus: TextView
+    private val wakeWordListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        onWakeWordModeChanged(isChecked)
+    }
 
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
@@ -234,11 +245,23 @@ class MainActivity : Activity() {
         btnLangJa.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_JA) }
         btnLangEn.setOnClickListener { onCommandLanguageClicked(GeminiPrefs.LANG_EN) }
 
+        // 4.3: 호출어 모드 스위치 · 배터리 제한 없음 설정 버튼
+        swWakeWordMode = findViewById(R.id.swWakeWordMode)
+        tvWakeWordStatus = findViewById(R.id.tvWakeWordStatus)
+        tvBatteryOptimizationStatus = findViewById(R.id.tvBatteryOptimizationStatus)
+        swWakeWordMode.isChecked = GeminiPrefs.isWakeWordMode(this)
+        swWakeWordMode.setOnCheckedChangeListener(wakeWordListener)
+        findViewById<Button>(R.id.btnBatteryOptimization).setOnClickListener {
+            openBatteryOptimizationSettings()
+        }
+
         // 저장된 캐시로 먼저 표시한 뒤, 앱 시작 시 원격 설정을 조용히 다시 받아옵니다.
         refreshUpdateCard()
         refreshRuleStatus()
         refreshSensitivityUi()
         refreshCommandLanguageUi()
+        refreshWakeWordUi()
+        refreshBatteryOptimizationUi()
         checkRemoteAndUpdate(manual = false)
     }
 
@@ -249,6 +272,8 @@ class MainActivity : Activity() {
         refreshRuleStatus()
         refreshSensitivityUi()
         refreshCommandLanguageUi()
+        refreshWakeWordUi()
+        refreshBatteryOptimizationUi()
         continuePendingInstall()
         mainHandler.removeCallbacks(audioStatusTicker)
         mainHandler.post(audioStatusTicker)
@@ -1225,6 +1250,69 @@ class MainActivity : Activity() {
             R.string.log_command_language_set_fmt,
             commandLanguageLabel(current)
         )
+    }
+
+    // ---------------------------------------------------------------- 4.3: 호출어 모드 ("노아")
+
+    private fun onWakeWordModeChanged(enabled: Boolean) {
+        GeminiPrefs.setWakeWordMode(this, enabled)
+        refreshWakeWordUi()
+        val message = getString(
+            R.string.log_wake_word_set_fmt,
+            getString(if (enabled) R.string.wake_word_on else R.string.wake_word_off)
+        )
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun refreshWakeWordUi() {
+        val on = GeminiPrefs.isWakeWordMode(this)
+        if (swWakeWordMode.isChecked != on) {
+            // 리스너가 다시 호출되지 않게 잠시 떼어 놓고 상태만 맞춥니다.
+            swWakeWordMode.setOnCheckedChangeListener(null)
+            swWakeWordMode.isChecked = on
+            swWakeWordMode.setOnCheckedChangeListener(wakeWordListener)
+        }
+        tvWakeWordStatus.text =
+            getString(if (on) R.string.wake_word_status_on else R.string.wake_word_status_off)
+        tvWakeWordStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+    }
+
+    // ---------------------------------------------------------------- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음)
+
+    private fun isIgnoringBatteryOptimizations(): Boolean = try {
+        val pm = getSystemService(PowerManager::class.java)
+        pm?.isIgnoringBatteryOptimizations(packageName) ?: false
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun refreshBatteryOptimizationUi() {
+        val ignoring = isIgnoringBatteryOptimizations()
+        tvBatteryOptimizationStatus.text =
+            getString(if (ignoring) R.string.battery_opt_status_on else R.string.battery_opt_status_off)
+        tvBatteryOptimizationStatus.setTextColor(getColor(if (ignoring) R.color.ok else R.color.bad))
+    }
+
+    /** 시스템의 "배터리 최적화 제외" 목록 설정 화면을 바로 엽니다. */
+    private fun openBatteryOptimizationSettings() {
+        VoicePilotLog.add(getString(R.string.log_battery_settings_opened))
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: Exception) {
+            try {
+                @Suppress("DEPRECATION")
+                val fallback = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(fallback)
+            } catch (e2: Exception) {
+                Toast.makeText(this, R.string.battery_settings_open_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+        refreshStatus()
     }
 
     companion object {

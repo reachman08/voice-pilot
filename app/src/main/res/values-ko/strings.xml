@@ -386,4 +386,29 @@
     <string name="voice_language_hint">언어를 고르면 유튜브 등에서 다른 언어로 나오는 배경 소리를 무시하고, 고른 언어의 명령에만 반응합니다.</string>
     <string name="log_command_language_set_fmt">명령 언어: %1$s</string>
     <string name="log_hf_media_ignored_fmt">배경 미디어/명령 없음 → 조용히 무시 (들린 말: %1$s)</string>
+
+    <!-- 4.3 · 화면 꺼짐 유지 (WAKE_LOCK · 배터리 제한 없음) -->
+    <string name="log_hf_wake_lock_acquired">화면 꺼짐 대기 시작 (PARTIAL_WAKE_LOCK 유지)</string>
+    <string name="log_hf_wake_lock_released">화면 꺼짐 대기 해제 (PARTIAL_WAKE_LOCK 반환)</string>
+    <string name="label_screen_off_keep">화면 꺼짐 중에도 유지 (배터리 제한 없음 설정)</string>
+    <string name="battery_opt_status_on">배터리 제한 없음: 허용됨 ✅ — 화면이 꺼져도 계속 대기합니다</string>
+    <string name="battery_opt_status_off">배터리 제한 없음: 아직 허용 안 됨 — 화면이 꺼지면 멈출 수 있습니다</string>
+    <string name="btn_open_battery_settings">배터리 제한 없음 설정 열기</string>
+    <string name="screen_off_keep_hint">핸즈프리 중에는 화면이 꺼져도 CPU와 마이크가 계속 깨어 있도록 유지합니다. 이 버튼을 눌러 목록에서 VoicePilot을 찾아 \'제한 없음(배터리 최적화 제외)\'으로 바꿔 주세요. 삼성: 설정 → 배터리 → 백그라운드 사용 제한 → 절대 절전 앱에서 제외</string>
+    <string name="battery_settings_open_failed">설정 화면을 열지 못했습니다. 설정 앱에서 배터리 → 백그라운드 사용 제한을 직접 찾아 주세요.</string>
+    <string name="log_battery_settings_opened">배터리 최적화 제외 설정 화면 열기</string>
+
+    <!-- 4.3 · 화면 꺼짐·잠금 상태에서도 동작하는 미디어·음량 제어 -->
+    <string name="log_media_no_audio">미디어 제어 실패: 오디오 서비스를 찾을 수 없습니다</string>
+    <string name="log_media_failed_fmt">미디어 제어 실패: %1$s</string>
+
+    <!-- 4.3 · 호출어 모드 ("노아") -->
+    <string name="label_wake_word_mode">호출어 모드 (말 앞에 \'노아\' 붙일 때만 반응)</string>
+    <string name="wake_word_switch_label">\'노아\' 호출어 모드 사용</string>
+    <string name="wake_word_on">켜짐 (ON)</string>
+    <string name="wake_word_off">꺼짐 (OFF)</string>
+    <string name="wake_word_status_on">호출어 모드: 켜짐 (ON) — \'노아\'라고 말한 명령에만 반응합니다</string>
+    <string name="wake_word_status_off">호출어 모드: 꺼짐 (OFF) — 모든 말에 반응합니다</string>
+    <string name="wake_word_hint">한국어 유튜브를 보면서 완전히 손대지 않고 쓰고 싶을 때 켜세요. \'노아 재생해\', \'노아 멈춰\'처럼 말 앞에 \'노아\'(또는 Noah·ノア·파일럿·Pilot)를 붙인 말에만 반응하고, 유튜브 대사에는 조용히 무시합니다.</string>
+    <string name="log_wake_word_set_fmt">호출어 모드: %1$s</string>
 </resources>
