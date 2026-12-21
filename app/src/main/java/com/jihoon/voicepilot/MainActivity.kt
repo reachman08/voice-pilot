@@ -51,6 +51,12 @@ class MainActivity : Activity() {
     private lateinit var btnGeminiAskText: Button
     private lateinit var tvGeminiAnswer: TextView
 
+    // 4단계: 버튼 없는 핸즈프리 모드
+    private lateinit var etGeminiLiveModel: EditText
+    private lateinit var tvHandsFreeStatus: TextView
+    private lateinit var btnHandsFreeStart: Button
+    private var pendingHandsFreeAfterGrant = false
+
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
     private var geminiStatusOk: Boolean? = null
@@ -62,6 +68,7 @@ class MainActivity : Activity() {
     private val audioStatusTicker = object : Runnable {
         override fun run() {
             refreshAudioStatus()
+            refreshHandsFreeStatus()
             mainHandler.postDelayed(this, AUDIO_STATUS_INTERVAL_MS)
         }
     }
@@ -98,6 +105,15 @@ class MainActivity : Activity() {
         // 저장된 API 키(마스킹된 입력칸)와 모델을 채워 둡니다.
         etGeminiKey.setText(GeminiPrefs.getApiKey(this))
         etGeminiModel.setText(GeminiPrefs.getModel(this))
+
+        // 4단계: Live 모델 선택칸 + 핸즈프리 바로 시작 버튼
+        etGeminiLiveModel = findViewById(R.id.etGeminiLiveModel)
+        tvHandsFreeStatus = findViewById(R.id.tvHandsFreeStatus)
+        btnHandsFreeStart = findViewById(R.id.btnHandsFreeStart)
+        etGeminiLiveModel.setText(GeminiPrefs.getLiveModel(this))
+        btnHandsFreeStart.setOnClickListener {
+            onHandsFreeButtonClicked()
+        }
 
         findViewById<Button>(R.id.btnGeminiSave).setOnClickListener {
             saveGeminiFromFields()
@@ -207,6 +223,8 @@ class MainActivity : Activity() {
         // 3단계: Gemini 설정 상태 · 화면 캡처 세션 상태
         updateGeminiStatus()
         updateCaptureSessionStatus()
+        // 4단계: 핸즈프리 현재 엔진 상태
+        refreshHandsFreeStatus()
 
         // UI 트리 테스트 결과 · 로그
         tvScanResult.text = lastUiScan ?: getString(R.string.placeholder_no_scan)
@@ -282,6 +300,9 @@ class MainActivity : Activity() {
         val model = etGeminiModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_MODEL }
         GeminiPrefs.save(this, key, model)
         etGeminiModel.setText(model)
+        // 4단계: Live 모델도 함께 저장합니다.
+        GeminiPrefs.saveLiveModel(this, etGeminiLiveModel.text.toString())
+        etGeminiLiveModel.setText(GeminiPrefs.getLiveModel(this))
         geminiStatusOverride = null
         geminiStatusOk = null
         VoicePilotLog.add(getString(R.string.log_gemini_key_saved, model))
@@ -520,6 +541,14 @@ class MainActivity : Activity() {
                     Toast.makeText(this, R.string.toast_mic_required_for_clap, Toast.LENGTH_LONG).show()
                 }
             }
+            if (pendingHandsFreeAfterGrant) {
+                pendingHandsFreeAfterGrant = false
+                if (micOk) {
+                    startHandsFreeFromMain()
+                } else {
+                    Toast.makeText(this, R.string.toast_mic_required_for_handsfree, Toast.LENGTH_LONG).show()
+                }
+            }
             refreshStatus()
         }
     }
@@ -538,23 +567,125 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CODE_CAPTURE && requestCode != REQUEST_CODE_CAPTURE_SESSION) return
+        if (requestCode != REQUEST_CODE_CAPTURE &&
+            requestCode != REQUEST_CODE_CAPTURE_SESSION &&
+            requestCode != REQUEST_CODE_HANDSFREE_CAPTURE
+        ) return
 
         if (resultCode == RESULT_OK && data != null) {
             VoicePilotLog.add(getString(R.string.log_capture_approved))
-            if (requestCode == REQUEST_CODE_CAPTURE_SESSION) {
-                ScreenCaptureService.startSession(this, resultCode, data)
-            } else {
-                ScreenCaptureService.start(this, resultCode, data)
+            when (requestCode) {
+                REQUEST_CODE_CAPTURE_SESSION -> ScreenCaptureService.startSession(this, resultCode, data)
+                REQUEST_CODE_HANDSFREE_CAPTURE -> {
+                    ScreenCaptureService.startSession(this, resultCode, data)
+                    VoicePilotLog.add(getString(R.string.log_hf_capture_started))
+                }
+                else -> ScreenCaptureService.start(this, resultCode, data)
             }
         } else {
             VoicePilotLog.add(getString(R.string.log_capture_cancelled))
+            if (requestCode == REQUEST_CODE_HANDSFREE_CAPTURE) {
+                // 화면 없이(UI 글자만으로) 핸즈프리를 바로 시작합니다.
+                VoicePilotLog.add(getString(R.string.log_hf_start_without_screen))
+            }
         }
         refreshStatus()
         // 서비스가 실제로 세션을 연 뒤 상태를 다시 읽습니다.
-        if (requestCode == REQUEST_CODE_CAPTURE_SESSION && resultCode == RESULT_OK) {
+        if (resultCode == RESULT_OK &&
+            (requestCode == REQUEST_CODE_CAPTURE_SESSION || requestCode == REQUEST_CODE_HANDSFREE_CAPTURE)
+        ) {
             mainHandler.postDelayed({ refreshStatus() }, 800L)
         }
+        if (requestCode == REQUEST_CODE_HANDSFREE_CAPTURE) {
+            val delay = if (resultCode == RESULT_OK && data != null) 900L else 100L
+            mainHandler.postDelayed({ launchHandsFreeService() }, delay)
+        }
+    }
+
+    // ---------------------------------------------------------------- 4단계: 버튼 없는 핸즈프리
+
+    private fun refreshHandsFreeStatus() {
+        val active = HandsFreeSessionManager.isActive
+        btnHandsFreeStart.text = getString(if (active) R.string.btn_handsfree_stop else R.string.btn_handsfree_start)
+        btnHandsFreeStart.backgroundTintList =
+            ColorStateList.valueOf(getColor(if (active) R.color.bad else R.color.handsfree_teal))
+        val engineLabel = when {
+            !active -> null
+            HandsFreeSessionManager.currentEngine == HandsFreeSessionManager.Engine.LIVE ->
+                getString(R.string.hf_engine_live)
+            HandsFreeSessionManager.currentEngine == HandsFreeSessionManager.Engine.VAD ->
+                getString(R.string.hf_engine_vad)
+            else -> getString(R.string.hf_engine_connecting)
+        }
+        tvHandsFreeStatus.text = when {
+            !active -> getString(R.string.hf_main_status_idle)
+            HandsFreeSessionManager.sensitivePaused ->
+                getString(R.string.hf_main_status_paused_fmt, engineLabel ?: "")
+            else -> getString(R.string.hf_main_status_fmt, engineLabel ?: "")
+        }
+        tvHandsFreeStatus.setTextColor(getColor(if (active) R.color.ok else R.color.text_secondary))
+    }
+
+    private fun onHandsFreeButtonClicked() {
+        if (HandsFreeSessionManager.isActive) {
+            stopHandsFreeFromMain()
+        } else {
+            startHandsFreeFromMain()
+        }
+    }
+
+    private fun startHandsFreeFromMain() {
+        // Live 모델 칸의 내용을 먼저 저장합니다.
+        GeminiPrefs.saveLiveModel(this, etGeminiLiveModel.text.toString())
+        etGeminiLiveModel.setText(GeminiPrefs.getLiveModel(this))
+        if (!GeminiPrefs.hasApiKey(this)) {
+            Toast.makeText(this, R.string.toast_gemini_no_key, Toast.LENGTH_LONG).show()
+            VoicePilotLog.add(getString(R.string.log_gemini_no_key))
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingHandsFreeAfterGrant = true
+            Toast.makeText(this, R.string.toast_mic_required_for_handsfree, Toast.LENGTH_LONG).show()
+            requestMicAndNotification()
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, R.string.toast_overlay_first, Toast.LENGTH_LONG).show()
+            VoicePilotLog.add(getString(R.string.log_floating_start_failed_no_overlay))
+            return
+        }
+        if (ScreenCaptureService.isSessionActive()) {
+            launchHandsFreeService()
+        } else {
+            // 화면도 함께 보려면 캡처 세션 동의를 먼저 받습니다. (취소해도 UI 글자만으로 시작합니다)
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE_HANDSFREE_CAPTURE)
+            VoicePilotLog.add(getString(R.string.log_hf_capture_consent_opened))
+        }
+    }
+
+    private fun launchHandsFreeService() {
+        val intent = Intent(this, FloatingOverlayService::class.java)
+            .setAction(FloatingOverlayService.ACTION_START_HANDSFREE)
+        if (FloatingOverlayService.isRunning) {
+            startService(intent)
+        } else {
+            startForegroundService(intent)
+        }
+        VoicePilotLog.add(getString(R.string.log_hf_start_requested))
+        tvHandsFreeStatus.text = getString(R.string.hf_main_status_starting)
+        mainHandler.postDelayed({ refreshStatus() }, 800L)
+    }
+
+    private fun stopHandsFreeFromMain() {
+        if (FloatingOverlayService.isRunning) {
+            startService(
+                Intent(this, FloatingOverlayService::class.java)
+                    .setAction(FloatingOverlayService.ACTION_STOP_HANDSFREE)
+            )
+        }
+        VoicePilotLog.add(getString(R.string.log_hf_stop_requested))
+        mainHandler.postDelayed({ refreshStatus() }, 400L)
     }
 
     // ---------------------------------------------------------------- 플로팅 컨트롤러
@@ -711,6 +842,7 @@ class MainActivity : Activity() {
         private const val REQUEST_CODE_CAPTURE = 2001
         private const val REQUEST_CODE_PERMISSIONS = 2002
         private const val REQUEST_CODE_CAPTURE_SESSION = 2003
+        private const val REQUEST_CODE_HANDSFREE_CAPTURE = 2004
         private const val SCROLL_TEST_DELAY_MS = 3000L
         private const val AUDIO_STATUS_INTERVAL_MS = 300L
     }

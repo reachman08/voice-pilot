@@ -22,4 +22,10 @@
     <color name="dot_thinking">#FDD835</color>
     <!-- 3단계: Ask AI 버튼 색 -->
     <color name="ai_purple">#7B1FA2</color>
+    <!-- 4단계: 핸즈프리 버튼·버블 색 / 상태 점 -->
+    <color name="handsfree_teal">#00897B</color>
+    <color name="handsfree_active">#00695C</color>
+    <color name="dot_handsfree_live">#00E676</color>
+    <color name="dot_handsfree_vad">#FFA000</color>
+    <color name="dot_sensitive">#F44336</color>
 </resources>

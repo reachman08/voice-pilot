@@ -1,68 +1,70 @@
-# VoicePilot · 3단계 (Gemini API 연결 + 화면을 보고 말로 묻고 답하기 + 1회 액션 실행)
+# VoicePilot · 4단계 (버튼 없는 핸즈프리 · Gemini Live WebSocket + VAD 연속 모드)
 
-말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 3단계 프로젝트입니다.
+말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**의 4단계 프로젝트입니다.
+한 번 핸즈프리 모드를 켜 두면 **버튼을 또 누르지 않아도 말만 하면** 알아듣고, 화면을 보고,
+폰을 조작(터치·스크롤·입력·앱 실행·뒤로·홈)하며 말로 대답합니다.
+
 PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Actions가 자동으로 APK를 만들어 줍니다.**
 
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
+- 버전: **versionCode 4 / versionName 0.4.0**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 
 ---
 
-## 3단계에서 새로 들어간 기능
+## 4단계에서 새로 들어간 기능
 
 | 기능 | 파일 | 설명 |
 |---|---|---|
-| Gemini 설정 저장 | `GeminiPrefs.kt` | API 키(비밀번호 마스킹 입력칸)와 모델(기본 `gemini-3.5-flash-lite`)을 이 폰의 `SharedPreferences` 에만 저장. 키는 코드에 절대 하드코딩하지 않음 |
-| Gemini 멀티모달 클라이언트 | `GeminiClient.kt` | 외부 라이브러리 없이 `HttpURLConnection` 으로 `generateContent` 호출. ① 음성 오디오(`audio/wav`, 언어 고정 없음 — 한국어·일본어·영어·혼용을 Gemini 가 직접 알아들음) 또는 텍스트 질문, ② 화면 스크린샷(`image/jpeg`), ③ UI 트리 텍스트를 함께 전송. `responseMimeType: application/json` + 백틱/누락 필드에도 안 죽는 방어적 파싱 |
-| 화면 캡처 세션 유지 | `ScreenCaptureService.kt` | 기존 1회성 테스트 외에 **Keep-alive 세션** 추가. `MediaProjection`·`VirtualDisplay`·`ImageReader` 를 서비스에 유지하고 `captureJpeg()` 요청 때마다 최신 프레임 1장을 JPEG(품질 70, 긴 변 1024px 이하)로 반환. 토큰 만료·권한 취소 시 크래시 없이 `null` 반환 |
-| 음성 질문 녹음 | `VoiceQueryRecorder.kt` | 16kHz 16-bit 모노 `AudioRecord` → 버튼을 다시 누르면(또는 8초 자동 종료) 메모리에 WAV(RIFF) 바이트로 인코딩. 파일 저장 없음 |
-| 음성 읽기(TTS) | `TtsSpeaker.kt` | 싱글톤. 앱 시작 시 `TextToSpeech` 미리 준비(`ready`). 응답 `lang`(ko/ja/en…)에 맞춰 `Locale.forLanguageTag` 동적 적용, 미지원 시 `Locale.US` 폴백 |
-| 플로팅 패널 Ask AI | `FloatingOverlayService.kt`, `overlay_floating.xml` | 펼친 패널에 **🎤 Ask AI** 버튼 + 답변 자막 영역. 녹음 중(보라 점) → 생각 중(노랑 점) → 자막 표시 + TTS + `action` 이 있으면 `ActionExecutor.executeAction()` 으로 **1회 자동 실행**. 녹음 중에는 박수 감지를 잠시 멈췄다가 끝나면 복귀 |
-| 3단계 테스트 카드 | `MainActivity.kt`, `activity_main.xml` | 맨 위 **Gemini API 설정** 카드(키 입력·모델·저장·API 연결 테스트·상태) + **3단계 Gemini 테스트** 카드(화면 캡처 세션 시작·텍스트로 질문·답변) |
-| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 100% 동기화 (누락·미사용 0개) |
-| 자동 APK 빌드 | `.github/workflows/build-apk.yml` | main 브랜치에 올리면 자동 실행 |
+| Live WebSocket 클라이언트 (엔진 A) | `GeminiLiveClient.kt` (신규) | OkHttp WebSocket(`pingInterval` 10초)으로 Gemini Multimodal Live API(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`)에 연결. `setup` 메시지에 Live 모델·`responseModalities:["AUDIO"]`·다국어 자동 인식 systemInstruction·`tools.functionDeclarations`(click / scroll_down / scroll_up / swipe / type / back / home / launch_app / stop_hands_free) 등록 |
+| 실시간 음성·화면 스트리밍 | `GeminiLiveClient.kt` | 마이크 16kHz 16-bit PCM(`VOICE_COMMUNICATION` + 가능 시 `AcousticEchoCanceler`)을 100ms 단위 base64 로 `realtimeInput.mediaChunks`(`audio/pcm;rate=16000`) 전송. 화면 캡처 세션(`ScreenCaptureService.captureJpeg`)을 약 1초(1 FPS) 간격으로 `image/jpeg` 전송. 발화/액션 직후·주기적으로 `dumpCurrentUi()` 요약 텍스트를 `realtimeInput.text` 로 보완 전송 |
+| 즉시 재생 + Barge-in + 툴 실행 | `GeminiLiveClient.kt` | 서버의 24kHz PCM(`serverContent.modelTurn.parts[].inlineData`)을 `AudioTrack`으로 즉시 스트리밍 재생. 서버 `interrupted:true` 또는 로컬 VAD 가 사용자 음성을 크게 감지하면 `AudioTrack.pause()/flush()` 로 즉시 끊음. `toolCall.functionCalls` 수신 시 `ActionExecutor.executeAction(...)` 실행 후 `toolResponse` 회신 |
+| 자동 VAD 핸즈프리 폴백 (엔진 B) + 통합 세션 제어 | `HandsFreeSessionManager.kt` (신규) | Live 연결이 **4초 안에 `setupComplete` 를 못 받거나** `onFailure`/`onClosed`(권한·모델 미지원·네트워크 오류)가 나면 **즉시 자동으로 VAD 연속 모드로 전환**. 어떤 Gemini API 키로도 버튼 없이 동작 |
+| VAD 연속 루프 | `HandsFreeSessionManager.kt` | 주변 소음 바닥(noise floor) 자동 보정 → 말소리 시작 감지 → 녹음 → **0.9초 무음**이면 WAV 로 묶어 스크린샷(`captureJpeg`) + UI 트리(`dumpCurrentUi`)와 함께 기존 3단계 `GeminiClient`(REST 모델)로 전송 → 자막 + `TtsSpeaker` 음성 + `action` 실행 → **TTS 발화가 끝날 때까지 마이크 입력을 게이트(에코 방지)** 한 뒤 자동으로 다시 대기 상태 복귀. "그만 / 정지 / 스톱 / stop / ストップ / やめて" 등을 말하면 세션 자동 종료 |
+| 10분 자동 종료 타이머 | `HandsFreeSessionManager.kt` | 시작 후 9분에 "1분 후 자동 종료" 안내(화면 자막 + TTS), 10분에 안전 종료 |
+| 민감 앱 보호 | `HandsFreeSessionManager.kt`, `VoicePilotAccessibilityService.kt` | 포그라운드 패키지에 은행·결제·비밀번호 관리자 키워드(`bank`, `pay`, `pass`, `wallet`, `kakaopay`, `toss`, `paypay`, `rakutenpay`, `smbc`, `mufg`, `mizuho`, `sbi` 등)가 감지되면 **화면/마이크 전송과 조작을 멈추고 일시정지 안내**. 앱을 벗어나면 자동 재개 |
+| 플로팅 컨트롤러 4단계 UI | `FloatingOverlayService.kt`, `overlay_floating.xml` | 펼친 패널에 **🎙️ 핸즈프리 시작 / ⏹ 핸즈프리 중지** 버튼 추가. 접힌 **VP 버블**은 핸즈프리 활성 중 색(청록)과 깜빡임, 상태 점 색(Live 초록 / VAD 주황 / 민감 앱 빨강)으로 표시. **버블을 길게 누르면 언제든 즉시 긴급 정지**, 패널 **정지**는 전체 종료 |
+| 메인 화면 4단계 카드 | `MainActivity.kt`, `activity_main.xml` | **"4단계 · 버튼 없는 핸즈프리 모드"** 카드: Live 모델 선택칸(기본 `gemini-2.5-flash-native-audio-preview-09-2025`) + **🎙️ 핸즈프리 바로 시작** 버튼 + 현재 엔진 상태(`Live WebSocket` / `VAD 연속 모드` / `연결 중…`) 표시. 화면 캡처 세션이 꺼져 있으면 시작 시 화면 공유 동의 창을 먼저 띄움(취소해도 UI 글자만으로 시작) |
+| Live 모델 저장 | `GeminiPrefs.kt` | `gemini_live_model` 을 SharedPreferences 에 저장. API 키 저장 버튼을 누르거나 핸즈프리를 시작할 때 Live 모델 칸의 내용도 함께 저장 |
+| TTS 완료 감지 | `TtsSpeaker.kt` | `UtteranceProgressListener` 로 `isSpeaking` 추적 + `waitUntilDone()` 추가 (핸즈프리 에코 방지 게이트용) |
+| 발화 받아쓰기·정지 감지 | `GeminiClient.kt` | 3단계 REST 응답 JSON 에 `heard`(사용자 발화 받아쓰기)와 `stop`(핸즈프리 종료 의사) 필드 추가. 기존 3단계 동작은 그대로 |
+| 의존성 | `app/build.gradle.kts` | `implementation("com.squareup.okhttp3:okhttp:4.12.0")` 추가, `versionCode 4`, `versionName "0.4.0"` |
+| 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 **286개 100% 동기화** (누락 0, 미사용 0, 포맷 인자 불일치 0) |
+| 자동 APK 빌드 | `.github/workflows/main.yml` | main 브랜치에 올리면 자동 실행 (변경 없음) |
 
-### 3단계 동작 요약
+### 4단계 동작 요약
 
-- **Gemini API 키 관리 (`GeminiPrefs` / `MainActivity`)**:
-  - 화면 맨 위 카드에서 API 키(비밀번호 마스킹)와 모델(기본 `gemini-3.5-flash-lite`, 바꾸고 싶으면 `gemini-2.5-flash` 등)을 입력하고 **API 키 저장**을 누릅니다.
-  - **API 연결 테스트** 버튼은 아주 짧은 질문을 Gemini 로 보내 키·모델·인터넷 연결·JSON 응답 파싱까지 한 번에 확인합니다.
-- **Gemini 요청 (`GeminiClient`)**:
-  - `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={apiKey}`
-  - 시스템 프롬프트: 질문과 같은 언어로 짧고 친절하게 답하고, **JSON 한 개로만** 답하라:
-    ```json
-    {"lang":"ko|ja|en|...","speech":"음성으로 읽을 짧은 답","action":null}
-    ```
-    액션이 필요할 때만 `"action"` 에 아래 중 하나를 넣습니다.
-    ```json
-    {"type":"click","x":540,"y":1200}
-    {"type":"scroll_down"}
-    {"type":"scroll_up"}
-    {"type":"type","text":"안녕하세요"}
-    {"type":"back"}
-    {"type":"home"}
-    {"type":"launch_app","app":"YouTube"}
-    {"type":"swipe","x1":540,"y1":1600,"x2":540,"y2":600,"duration_ms":300}
-    ```
-  - 응답은 ```` ```json ... ``` ```` 백틱이나 앞뒤 설명 글, 빠진 필드가 있어도 정규식 정제 + `optString` / `optJSONObject` 로 안전하게 읽습니다.
-- **상시 화면 캡처 (`ScreenCaptureService`)**:
-  - `화면 캡처 세션 시작` → 전체 화면 공유 동의 → 세션 유지 캡처 시작. `captureJpeg()` 는 최신 프레임을 긴 변 1024px 이하로 줄여 JPEG 품질 70으로 돌려줍니다.
-  - Android 14+ 에서 공유 토큰이 만료되거나 권한이 취소되면 `onStop` 콜백으로 조용히 세션을 정리하고, 그 뒤로는 **스크린샷 없이 UI 트리 글자만으로** Gemini 가 답합니다. (로그에 안내가 남습니다)
-- **음성 질문 + TTS (`VoiceQueryRecorder` / `TtsSpeaker`)**:
-  - 플로팅 패널의 **🎤 Ask AI** 를 누르면 녹음 시작(상태 점 보라색), 다시 누르면 전송(또는 8초가 되면 자동 종료 후 전송).
-  - 16kHz 16-bit 모노로 메모리에만 녹음해 WAV 바이트로 Gemini 에 보냅니다. 언어를 고정하지 않으므로 한국어·일본어·영어·섞어 말하기 모두 Gemini 가 직접 알아듣습니다.
-  - 답변은 패널의 자막 영역에 표시되고, 응답의 `lang` 에 맞는 목소리(TTS)로 읽어 줍니다. 지원하지 않는 언어면 영어(`Locale.US`)로 읽습니다.
-  - 의미상 실행할 동작이 분명할 때만 Gemini 가 `action` 을 하나 보내며, 앱은 이를 **딱 한 번** `ActionExecutor.executeAction()` 으로 실행합니다.
-  - 녹음 중에는 박수 스크롤(`AudioTriggerEngine`)이 잠시 멈추고, 질문이 끝나면 원래대로 다시 켜집니다.
-- **1·2단계 기능 유지**: 스크롤·입력·앱 열기·박수 스크롤·UI 스캔·1회성 화면 캡처 테스트는 그대로 들어 있습니다.
+- **핸즈프리 시작**:
+  - 메인 화면 **"4단계 · 버튼 없는 핸즈프리 모드"** 카드의 **🎙️ 핸즈프리 바로 시작** 버튼, 또는 플로팅 패널의 **🎙️ 핸즈프리 시작** 버튼을 누릅니다.
+  - 먼저 **엔진 A (Live WebSocket)** 로 연결을 시도합니다. 4초 안에 `setupComplete` 를 받으면 엔진 상태가 **`Live WebSocket`** 으로 표시됩니다.
+  - 연결 실패·모델 미지원·네트워크 오류·4초 시간 초과 시 **즉시 자동으로 엔진 B (VAD 연속 모드)** 로 전환합니다. 상태가 **`VAD 연속 모드`** 로 바뀌고, 버튼을 누르지 않아도 말소리를 감지해 동작합니다.
+- **엔진 A · Live WebSocket (`GeminiLiveClient.kt`)**:
+  - 엔드포인트: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={apiKey}` (OkHttp WebSocket, `pingInterval` 10초)
+  - `setup`: `model`(Live 모델, 기본 `gemini-2.5-flash-native-audio-preview-09-2025`), `generationConfig.responseModalities: ["AUDIO"]`, `speechConfig`(voice `Zephyr`), 다국어 자동 인식 systemInstruction(한국어·일본어·영어를 알아듣고 **같은 언어로 짧게** 답하고, 폰 조작 요청이 있으면 **즉시 툴 실행**), `tools.functionDeclarations`:
+    `click(x, y)`, `scroll_down()`, `scroll_up()`, `swipe(x1, y1, x2, y2, duration_ms?)`, `type(text)`, `back()`, `home()`, `launch_app(app)`, `stop_hands_free()`
+  - 입력: 마이크 16kHz 16-bit PCM(`AudioRecord.AudioSource.VOICE_COMMUNICATION` + 가능 시 `AcousticEchoCanceler`)을 **100ms 단위** base64 `realtimeInput.mediaChunks` (`audio/pcm;rate=16000`)로 계속 전송. 화면 캡처 세션의 최신 프레임을 **약 1초(1 FPS)** 간격으로 `image/jpeg` 로 전송. 발화/액션 직후와 주기적으로 접근성 UI 트리 요약(`dumpCurrentUi()`)을 `realtimeInput.text` 로 보완 전송.
+  - 출력: `serverContent.modelTurn.parts[].inlineData`(24kHz PCM)를 `AudioTrack`(USAGE_ASSISTANT, MODE_STREAM)으로 즉시 스트리밍 재생.
+  - Barge-in: 서버가 `interrupted: true` 를 보내거나, 로컬 VAD 가 모델 목소리 재생 중 사용자 음성을 크게 감지하면 `AudioTrack.pause()/flush()` 로 즉시 끊고 새 발화를 기다립니다. (이후 그 턴의 남은 오디오는 버리고 다음 턴부터 재생)
+  - 툴 실행: `toolCall.functionCalls` 수신 → `ActionExecutor.executeAction(...)` 실행 → `toolResponse.functionResponses` 로 결과 회신 → 잠시 뒤 최신 UI 트리 재전송.
+- **엔진 B · VAD 연속 모드 (`HandsFreeSessionManager.VadLoop`)**:
+  - 16kHz 모노 `AudioRecord`(VOICE_COMMUNICATION + 가능 시 AEC)로 주변 소음 바닥(noise floor)을 **자동 보정**(시작·재개 시 약 1.2초 캘리브레이션).
+  - 말소리 시작(60ms 이상) 감지 → 300ms 프리롤과 함께 녹음 → **0.9초 무음**(발화 종료) 또는 최대 12초에서 WAV(16kHz 16-bit 모노, 메모리에만) 생성.
+  - `ScreenCaptureService.captureJpeg`(세션 활성 시) + `dumpCurrentUi()` 와 함께 기존 **3단계 `GeminiClient`(REST 모델, 기본 `gemini-3.5-flash-lite`)** 로 전송.
+  - 응답이 오면 자막 표시 + `TtsSpeaker` 로 읽어 주기 + `action` 이 있으면 `ActionExecutor.executeAction` 실행. **TTS 발화가 완전히 끝날 때까지 마이크 입력을 게이트**(추가 350ms 여유)해서 에코/하울링을 막고, 끝나면 자동으로 다시 듣기 상태로 돌아갑니다.
+  - **정지 명령**: 사용자 말에 `그만`, `정지`, `스톱`, `중지`, `종료`, `stop`, `ストップ`, `やめて`, `止めて`, `終了` 등이 포함되면 세션이 자동 종료됩니다. (VAD 모드는 Gemini 응답의 `heard`/`stop` 필드로, Live 모드는 `stop_hands_free` 툴과 입력 받아쓰기로 감지)
+- **안전장치**:
+  - **10분 자동 종료**: 시작 후 9분에 “1분 후 자동으로 종료됩니다” 안내(자막 + TTS), 10분에 안전 종료.
+  - **민감 앱 보호**: 포그라운드 앱 패키지에 아래 키워드 중 하나라도 포함되면 화면 캡처·마이크 전송·툴 실행을 멈추고 패널에 `⚠️ 민감 앱(...)이 앞에 있어 … 일시정지 중입니다` 를 표시합니다. 다른 앱으로 돌아가면 자동 재개.
+    `bank`, `pay`, `pass`, `wallet`, `kakaopay`, `kakaobank`, `toss`, `paypay`, `linepay`, `rakutenpay`, `merpay`, `dbarai`, `smbc`, `mufg`, `mizuho`, `sbi`, `shinhan`, `kbcard`, `woori`, `hana`, `bitwarden`, `1password`, `lastpass`, `keepass`, `password`
+  - **긴급 정지**: 접힌 **VP 버블을 길게 누르기**(진동 피드백) → 핸즈프리 즉시 종료. 패널의 **⏹ 핸즈프리 중지** 버튼 → 핸즈프리만 종료. 패널의 빨간 **정지** 버튼 → 플로팅 컨트롤러·화면 캡처·핸즈프리 모두 종료.
+- **기존 1~3단계 기능 유지**: 스크롤·입력·앱 열기·박수 스크롤·UI 스캔·1회성 화면 캡처·Gemini API 설정·텍스트 질문·🎤 Ask AI·화면 캡처 세션 유지가 그대로 들어 있습니다. (핸즈프리 중에는 마이크를 쓰므로 박수 감지와 🎤 Ask AI 는 잠시 멈춥니다)
 
 ### 다국어 지원 (모든 언어)
 
-- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 100% 같고, 미사용 문자열이 없습니다.
-- 앞으로 다른 언어를 추가하고 싶으면 `res/values-{언어코드}/strings.xml` 파일 하나만 추가하면 됩니다. (예: 중국어 `values-zh`, 스페인어 `values-es`)
-- 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **어떤 언어의 앱 화면도** 읽을 수 있고, Gemini 도 별도 언어 설정 없이 질문 언어를 알아듣고 같은 언어로 답합니다.
+- 앱 UI는 기기 언어에 맞춰 자동으로 바뀝니다. 영어(`res/values/strings.xml`)가 기본값(전 세계 공용 폴백)이고, 한국어(`res/values-ko/strings.xml`)와 일본어(`res/values-ja/strings.xml`)가 들어 있습니다. 세 파일의 문자열 이름이 **100% 같고**(각 286개), 미사용 문자열이 없으며, 포맷 인자도 모두 일치합니다.
+- 화면 읽기(`dumpUiTree()`)는 글자와 설명을 유니코드 원문 그대로 보존하므로 **어떤 언어의 앱 화면도** 읽을 수 있고, Gemini 도 별도 언어 설정 없이 질문 언어를 알아듣고 같은 언어로 답합니다. Live 모드의 systemInstruction 도 한국어·일본어·영어(및 혼용)를 자동 인식해 같은 언어로 짧게 답하도록 지시합니다.
 
 ---
 
@@ -74,11 +76,11 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 3 / versionName 0.3.0)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 4 / versionName 0.4.0)
 
 ---
 
-## 2. 권한 4가지 켜기 (1단계와 동일)
+## 2. 권한 4가지 켜기 (이전 단계와 동일)
 
 폰에서 **VoicePilot** 앱을 엽니다. 4가지 권한 카드마다 초록색 ✅가 나올 때까지 차례로 켜 주세요.
 
@@ -87,44 +89,64 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 1 | **다른 앱 위에 표시** | 카드의 "다른 앱 위에 표시 설정 열기" 버튼 → 목록에서 **VoicePilot**을 찾아 켜기 → 뒤로 가기 | 상태: 켜짐 ✅ |
 | 2 | **접근성 서비스** | "접근성 설정 열기" 버튼 → **설치된 앱** → **VoicePilot 화면 읽기·터치** → 켜기 → 경고창에서 **허용** | 상태: 켜짐 ✅ |
 | 3 | **마이크 · 알림** | "마이크 · 알림 권한 요청" 버튼 → 창에서 **허용** | 마이크: 허용 ✅  알림: 허용 ✅ |
-| 4 | **화면 캡처** (3단계에서 사용) | 3단계 테스트 카드의 **화면 캡처 세션 시작** → **전체 화면 공유** → **지금 시작** | 화면 캡처 세션: 켜짐 ✅ |
+| 4 | **화면 캡처** | 핸즈프리를 시작할 때 화면 공유 동의 창이 뜨면 **전체 화면 공유** → **지금 시작** | 화면 캡처 세션: 켜짐 ✅ |
 
-> 3단계의 음성 질문·화면 보고 답하기에는 **1·2·3** 권한이 필요하고, 스크린샷까지 보내려면 **4(화면 캡처 세션)** 를 켜 두면 됩니다. 세션이 꺼져 있어도 UI 트리 글자만으로 Gemini 가 답합니다.
+> 4단계 핸즈프리에는 **1·2·3** 권한이 필요하고, 스크린샷까지 보며 화면을 이해하게 하려면 **4(화면 캡처 세션)** 를 켜 두면 됩니다. 시작할 때 화면 공유를 취소해도 UI 트리 글자만으로 핸즈프리가 동작합니다.
 
 ---
 
-## 3. 3단계 Gemini 테스트 해 보기
+## 3. 4단계 핸즈프리 사용해 보기
 
-### 3-1. API 키 저장과 연결 테스트
+### 3-1. 준비 (한 번만)
 
-1. Gemini API 키를 준비합니다 (Google AI Studio 에서 발급받은 `AIza…` 로 시작하는 키).
-2. 메인 화면 맨 위 **"3단계 · Gemini API 설정"** 카드의 API 키 칸에 붙여넣습니다. (입력칸은 비밀번호처럼 •••• 로 가려집니다)
-3. 모델 칸은 기본 `gemini-3.5-flash-lite` 그대로 두거나, 원하면 `gemini-2.5-flash` 등으로 바꿉니다.
-4. **API 키 저장** → 상태 줄에 `API 키 저장됨: ••••abcd   모델: gemini-3.5-flash-lite` 이 표시됩니다.
-5. **API 연결 테스트** → 상태 줄에 `연결 성공 ✅ (모델: …, 답: …)` 이 나오면 준비 완료입니다. 실패하면 상태 줄과 아래 로그에 이유(`HTTP 400 · API_KEY_INVALID: …` 등)가 남습니다.
+1. 맨 위 **"3단계 · Gemini API 설정"** 카드에서 Gemini API 키(`AIza…`)를 붙여넣고 **API 키 저장**을 누릅니다. (키는 코드에 없고 이 폰의 비공개 저장소에만 저장됩니다)
+2. 바로 아래 **"4단계 · 버튼 없는 핸즈프리 모드"** 카드의 **Live 모델** 칸은 기본 `gemini-2.5-flash-native-audio-preview-09-2025` 그대로 두거나, 원하면 다른 Live 모델 이름으로 바꿉니다. (`API 키 저장` 또는 핸즈프리 시작 시 함께 저장됩니다)
+3. Live 연결이 안 되는 키/모델/네트워크라면 자동으로 VAD 연속 모드로 전환되며, 이때는 **3단계 모델**(기본 `gemini-3.5-flash-lite`)을 사용합니다.
 
-> 키는 앱 코드에 들어 있지 않고 이 폰의 비공개 저장소(`SharedPreferences`)에만 저장됩니다. 질문할 때만 음성·화면·UI 트리 텍스트가 Google Gemini API 로 전송됩니다.
+### 3-2. 핸즈프리 시작하기
 
-### 3-2. 텍스트로 질문하기 (조용한 환경용)
+**방법 A — 메인 화면에서 바로 시작**
+1. 4단계 카드의 **🎙️ 핸즈프리 바로 시작** 을 누릅니다.
+2. 화면 캡처 세션이 꺼져 있으면 화면 공유 동의 창이 뜹니다 → **전체 화면 공유 → 지금 시작** (취소해도 UI 글자만으로 시작됩니다).
+3. VP 버블이 화면에 나타나고 카드의 상태 줄이 **`현재 엔진: Live WebSocket`** 또는 **`현재 엔진: VAD 연속 모드`** 로 바뀝니다.
+4. 이제부터는 **버튼을 누르지 않고 말만 하면** 됩니다.
 
-1. 3단계 테스트 카드의 **화면 캡처 세션 시작** 을 눌러 전체 화면 공유를 허용합니다. (선택: 스크린샷 없이도 됩니다)
-2. 질문 칸에 예: `이 화면에서 뭘 누르면 돼?`, `What is on this screen?` 을 적고 **텍스트로 질문**을 누릅니다.
-3. 답변이 아래에 표시되고 TTS 로 읽어 줍니다. 화면 조작이 필요하면 앱이 그 동작을 **1회** 실행하고 `[동작] 실행 성공 ✅` 같은 줄을 덧붙입니다. (로그에도 `Gemini 답변 [ko]: …`, `Gemini 액션 → …` 이 남습니다)
+**방법 B — 플로팅 패널에서 시작**
+1. 메인 화면 5번 카드의 **플로팅 컨트롤러 시작** 을 눌러 **VP** 버블을 띄웁니다.
+2. **VP** 버블을 눌러 패널을 펼치고 **🎙️ 핸즈프리 시작** 을 누릅니다.
+3. 패널을 접기(—)거나 다른 앱으로 이동해도 핸즈프리는 계속됩니다. 핸즈프리 중에는 VP 버블이 청록색으로 깜빡입니다.
 
-### 3-3. 플로팅 패널에서 말로 묻기 (🎤 Ask AI)
+### 3-3. 말로 사용해 보기
 
-1. 2단계 카드의 **박수 스크롤** 을 켜거나 5번 카드의 **플로팅 컨트롤러 시작** 을 눌러 **VP** 버블을 띄웁니다.
-2. **VP** 버블을 눌러 패널을 펼치면 자막 영역 아래에 **🎤 Ask AI** 버튼이 있습니다.
-3. **🎤 Ask AI** 를 한 번 누르고 → 질문을 말합니다 (예: "지금 화면에 뭐 있어?", "下のボタンを押して", "Open YouTube"). 녹음 중에는 상태 점이 **보라색**이고 `녹음 중… n.n초 (다시 누르면 전송)` 이 표시됩니다.
-4. 다시 누르면 전송됩니다. 8초가 지나면 자동으로 끝나고 전송됩니다. 상태 점이 **노란색(생각 중)** 으로 바뀝니다.
-5. 답변이 도착하면 자막 영역에 보이고 TTS 로 읽어 줍니다. `action` 이 있으면 그 동작을 한 번 실행합니다.
-   - 예: "아래로 스크롤해 줘" → `scroll_down` 1회 실행
-   - 예: "유튜브 열어줘" → `launch_app` 1회 실행
-6. 질문이 끝나면 녹음 중 잠시 멈췄던 박수 감지(마이크 소리 감지)가 자동으로 다시 켜집니다. **정지**를 누르면 버블·마이크 감지·화면 캡처 세션이 모두 꺼집니다.
+- 그냥 평소 말하듯 말하면 됩니다. (예: "지금 화면에 뭐 있어?", "아래로 스크롤해 줘", "유튜브 열어줘", "저기 눌러줘", "설정 열어서 와이파이 켜 줘", "무슨 뜻이야?")
+- **Live WebSocket** 모드에서는 실시간으로 듣고 바로 음성으로 답하며, 필요하면 즉시 툴(click / scroll_down / scroll_up / swipe / type / back / home / launch_app)을 실행합니다.
+- **VAD 연속 모드** 에서는 말을 마치고 약 0.9초 조용하면 자동으로 전송됩니다. 답하는 동안에는 마이크가 잠시 꺼져(에코 방지) 있어서, 대답이 끝나면 다시 말하면 됩니다.
+- 한국어·일본어·영어를 섞어 말해도 같은 언어로 짧게 답합니다.
+- **말로 종료**: "그만", "정지", "스톱", "stop", "ストップ", "やめて" 등이라고 말하면 핸즈프리 세션이 자동 종료됩니다.
 
-### 3-4. 2단계 로컬 테스트 (그대로 사용 가능)
+### 3-4. 핸즈프리 끄기 / 긴급 정지
 
-메인 화면 아래쪽의 **"2단계 로컬 동작 테스트"** 카드도 그대로 있습니다: 즉시/3초 후 스크롤 ↓, 스크롤 ↑, 박수 스크롤 ON/OFF, 앱 열기 테스트, 입력 테스트, 실시간 마이크 상태, UI 트리 읽기, 실행 로그.
+| 방법 | 결과 |
+|---|---|
+| **VP 버블을 길게 누르기** | 핸즈프리 **즉시 긴급 정지** (진동과 함께 멈춤) |
+| 패널의 **⏹ 핸즈프리 중지** | 핸즈프리만 종료 (플로팅 버블은 유지) |
+| 패널의 빨간 **정지** | 플로팅 컨트롤러·화면 캡처·핸즈프리 **모두 종료** |
+| 말로 "그만 / 정지 / 스톱 / stop / ストップ" | 핸즈프리 자동 종료 |
+| 9분 경과 | "1분 후 자동 종료" 안내 (자막 + TTS) |
+| 10분 경과 | 핸즈프리 **자동 안전 종료** |
+
+### 3-5. 안전장치
+
+- **10분 자동 종료**: 켜 둔 채 잊어버려도 10분이 지나면 스스로 꺼집니다.
+- **민감 앱 보호**: 은행·결제·비밀번호 관리자 앱(패키지에 `bank`, `pay`, `pass`, `wallet`, `kakaopay`, `toss`, `paypay`, `rakutenpay`, `smbc`, `mufg`, `mizuho`, `sbi` 등이 포함)이 화면에 나타나면 화면 캡처·마이크 전송·조작을 **즉시 멈추고** 패널에 `⚠️ 민감 앱(...)이 앞에 있어 … 일시정지 중입니다` 를 표시합니다. 다른 앱으로 돌아가면 자동으로 다시 시작됩니다.
+- **에코 방지**: VAD 모드에서는 TTS 가 말을 마칠 때까지 마이크 입력을 게이트하고, 두 엔진 모두 가능한 기기에서는 `AcousticEchoCanceler` 를 켭니다. Live 모드에서는 모델 목소리 재생 중 사용자 음성이 크게 들리면 즉시 모델 목소리를 끊습니다(Barge-in).
+
+### 3-6. 기존 1~3단계 테스트 (그대로 사용 가능)
+
+- **3단계 Gemini 테스트 카드**: 화면 캡처 세션 시작, 텍스트로 질문, 답변 자막 + TTS + 1회 액션 실행.
+- **플로팅 패널 🎤 Ask AI**: 버튼을 누르고 말해 묻는 기존 방식(핸즈프리 중에는 잠시 비활성).
+- **2단계 로컬 동작 테스트 카드**: 즉시/3초 후 스크롤 ↓, 스크롤 ↑, 박수 스크롤 ON/OFF, 앱 열기 테스트, 입력 테스트, 실시간 마이크 상태, UI 트리 읽기, 실행 로그.
+- **1단계 권한 카드**: 다른 앱 위에 표시, 접근성, 마이크·알림, 화면 캡처 1회 테스트.
 
 로그는 폰에서 `adb logcat -s VoicePilot` 로도 볼 수 있습니다.
 
@@ -134,20 +156,20 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 | 증상 | 해결 방법 |
 |---|---|
-| API 연결 테스트가 실패함 | 상태 줄과 로그의 `HTTP …` 메시지를 확인하세요. `API_KEY_INVALID` 면 키를 다시 붙여넣고, `NOT_FOUND` 면 모델 이름을 `gemini-2.5-flash` 등으로 바꿔 보세요. 폰 인터넷 연결도 확인하세요. |
-| `API 키가 없습니다` 안내 | 맨 위 Gemini API 설정 카드에서 키를 입력하고 **API 키 저장**을 누르세요. |
-| Ask AI 를 눌러도 반응이 없음 | 마이크 권한(3번)이 허용됐는지, API 키가 저장됐는지 확인하세요. 패널 상태 줄에 이유가 표시됩니다. |
-| 답변 소리가 안 남 | 폰의 미디어 음량과 TTS 엔진(설정 → 언어 및 입력 → 텍스트 음성 변환)을 확인하세요. 엔진이 없으면 답변은 자막으로만 보입니다. |
-| 스크린샷이 안 보내짐 (`화면 캡처 세션이 꺼져 있어…`) | 3단계 테스트 카드의 **화면 캡처 세션 시작** → 전체 화면 공유 → 지금 시작을 누르세요. Android 14+ 에서는 공유 권한이 만료되면(로그: `화면 공유 권한이 끝났습니다…`) 세션을 다시 시작해야 합니다. 세션이 없어도 UI 트리 글자만으로 Gemini 가 답합니다. |
-| 화면 캡처가 검게 나옴 | 은행 앱 등 화면 캡처를 막는(FLAG_SECURE) 앱에서는 스크린샷이 비어 있을 수 있습니다. UI 트리로 답하게 됩니다. |
-| 답변이 질문과 다른 언어로 옴 | Gemini 가 질문 언어를 판단합니다. 같은 언어로 다시 말하거나 텍스트 질문으로 시도해 보세요. |
-| 말이 잘 안 알아들어짐 | 폰을 입에서 20~30cm 정도 두고, 8초 안에 짧게 말하세요. 녹음이 너무 짧으면(0.3초 미만) 보내지 않습니다. |
-| 스크롤·입력·앱 열기·액션 실행이 안 됨 | 2번 **접근성 서비스**가 켜짐 ✅인지 확인하세요. 로그에 "접근성 서비스가 꺼져 있어…"가 남습니다. |
-| 박수 스크롤을 눌렀는데 "마이크 권한" 안내가 나옴 | 3번 **마이크** 권한을 허용한 뒤 다시 눌러 주세요. |
-| 박수가 잘 안 잡힘 | 휴대폰에서 30~50cm 정도 거리에서 손바닥을 세워 또렷하게 한 번 치세요. 너무 멀거나 지속되는 소리(말소리·음악)는 박수로 인정하지 않습니다. |
+| 핸즈프리 상태가 `VAD 연속 모드` 로 바뀜 | Live 모델을 이 API 키로 쓸 수 없거나 4초 안에 연결되지 않은 경우입니다. 자동 폴백이라 정상 동작하며, 로그에 이유(`Live 사용 불가(...) → VAD 연속 모드로 자동 전환`)가 남습니다. Live 를 쓰고 싶으면 Live 모델 이름을 키에서 허용하는 모델(예: `gemini-2.0-flash-exp`)로 바꿔 보세요. |
+| `API 키가 없습니다` / `Gemini API 키가 없습니다` | 맨 위 Gemini API 설정 카드에서 키를 입력하고 **API 키 저장**을 누르세요. |
+| 핸즈프리 시작 버튼을 눌러도 반응이 없음 | 마이크 권한(3번)·다른 앱 위에 표시(1번)·접근성 서비스(2번)가 켜짐 ✅인지 확인하세요. 패널 상태 줄과 로그에 이유가 남습니다. |
+| 화면을 못 보고 UI 글자로만 답함 | 화면 캡처 세션이 꺼져 있으면 스크린샷 없이 UI 트리로만 동작합니다. 메인 화면 3단계 카드의 **화면 캡처 세션 시작** 또는 핸즈프리 시작 시 뜨는 **전체 화면 공유 → 지금 시작**을 눌러 주세요. |
+| 스크린샷·화면 전송이 멈춤 (`민감 앱 ... 일시정지 중`) | 은행·결제·비밀번호 앱이 화면에 있으면 자동으로 멈춘 것입니다. 다른 앱으로 돌아가면 자동 재개됩니다. |
+| 내 말이 잘 안 들림 | 폰을 입에서 20~30cm 정도 두고 또박또박 말하세요. VAD 모드는 말을 마친 뒤 0.9초 조용해야 전송됩니다. 주변 소음이 크면 첫 1초 정도 조용히 기다린 뒤 말하세요. |
+| 대답이 질문과 다른 언어로 옴 | 질문 언어를 자동으로 판단합니다. 같은 언어로 다시 말해 보세요. VAD 모드는 3단계 모델을 쓰므로 모델을 `gemini-2.5-flash` 등으로 바꿔 볼 수 있습니다. |
+| 대답 소리가 안 남 (VAD 모드) | 폰의 미디어 음량과 TTS 엔진(설정 → 언어 및 입력 → 텍스트 음성 변환)을 확인하세요. Live 모드 소리가 안 나면 미디어 음량을 확인하세요. |
+| 스크롤·입력·앱 열기·터치가 안 됨 | 2번 **접근성 서비스**가 켜짐 ✅인지 확인하세요. 로그에 "접근성 서비스가 꺼져 있어…" 가 남습니다. |
+| Live 연결이 자꾸 끊기거나 느림 | Wi-Fi/모바일 데이터 연결을 확인하세요. 1초마다 화면 JPEG 를 보내므로 데이터를 조금 씁니다. pingInterval 10초로 연결 끊김을 감지하며, 끊기면 VAD 연속 모드로 자동 전환됩니다. |
+| 에코(내 목소리가 다시 들리며 멈춤)가 심함 | VAD 모드는 TTS 가 끝날 때까지 마이크를 자동으로 게이트합니다. 블루투스 스피커 대신 폰 스피커로 가까이에서 사용해 보세요. |
+| 화면 캡처가 검게 나옴 | 은행 앱 등 화면 캡처를 막는(FLAG_SECURE) 앱에서는 스크린샷이 비어 있을 수 있고, 민감 앱 보호로 일시정지됩니다. |
+| API 연결 테스트가 실패함 | 상태 줄과 로그의 `HTTP …` 메시지를 확인하세요. `API_KEY_INVALID` 면 키를 다시 붙여넣고, `NOT_FOUND` 면 모델 이름을 바꿔 보세요. |
 | 플로팅 버블이 안 뜸 | 1번 "다른 앱 위에 표시"가 켜짐 ✅인지 확인하세요. |
-| 앱 열기에서 "찾지 못했습니다" | 패키지명 일부(예: `settings`, `chrome`)로 시도해 보세요. |
-| 입력이 안 됨 | 결과 칸을 먼저 눌러 커서를 둔 뒤 버튼을 누르세요. |
 | Actions가 빨간 X로 실패 | 실패한 빌드 → **build-apk** → **디버그 APK 빌드** 단계를 펼쳐 빨간 글씨를 확인하세요. |
 | 앱 설치가 안 됨 | "출처를 알 수 없는 앱 설치"를 허용했는지 확인하세요. 이미 같은 앱을 설치했다면 그대로 덮어설치하거나 삭제 후 다시 설치합니다. |
 | 접근성 목록에 VoicePilot이 안 보임 | 앱을 한 번 실행했다가 다시 설정 → 접근성 → 설치된 앱에 들어가 보세요. 그래도 없으면 폰을 재부팅해 보세요. |
@@ -158,25 +180,27 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 ```
 android-voice-pilot/
-├─ .github/workflows/build-apk.yml      ← GitHub Actions 자동 APK 빌드
+├─ .github/workflows/build-apk.yml      ← GitHub Actions 자동 APK 빌드 (참고용)
 ├─ build.gradle.kts                     ← 플러그인 버전 (AGP 8.7.3, Kotlin 2.0.21)
 ├─ settings.gradle.kts
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.3.0
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.4.0, okhttp 4.12.0
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + MainActivity
       ├─ java/com/jihoon/voicepilot/
-      │  ├─ MainActivity.kt                     ← 권한 상태 + Gemini API 설정·3단계 테스트 + 2단계 로컬 테스트
-      │  ├─ GeminiPrefs.kt                      ← API 키·모델 SharedPreferences 저장
-      │  ├─ GeminiClient.kt                     ← generateContent(멀티모달: 오디오/텍스트+스크린샷+UI 트리), 방어적 JSON 파싱
+      │  ├─ MainActivity.kt                     ← 권한 상태 + Gemini API 설정·3단계 테스트 + 4단계 핸즈프리 카드 + 2단계 로컬 테스트
+      │  ├─ GeminiPrefs.kt                      ← API 키·모델·Live 모델 SharedPreferences 저장
+      │  ├─ GeminiClient.kt                     ← 3단계 REST generateContent(멀티모달), heard/stop 필드 추가, 방어적 JSON 파싱
+      │  ├─ GeminiLiveClient.kt                 ← 4단계 엔진 A: Live WebSocket (setup, 16kHz PCM, 1 FPS 화면, 24kHz 재생, Barge-in, 툴 실행)
+      │  ├─ HandsFreeSessionManager.kt          ← 4단계 엔진 B: 자동 VAD 폴백 + 통합 세션 제어 + 10분 타이머 + 민감 앱 보호
       │  ├─ VoiceQueryRecorder.kt               ← 16kHz WAV 녹음(메모리, 8초 자동 종료)
-      │  ├─ TtsSpeaker.kt                       ← TextToSpeech 싱글톤, lang 별 언어 적용
+      │  ├─ TtsSpeaker.kt                       ← TextToSpeech 싱글톤, lang 별 언어 적용, isSpeaking/waitUntilDone
       │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행
-      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기
+      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
-      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + Ask AI(녹음→Gemini→TTS→1회 액션)
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + Ask AI + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/
@@ -190,6 +214,8 @@ android-voice-pilot/
          └─ values/colors.xml, themes.xml
 ```
 
-### 다음 단계 예고
+### 참고
 
-- 4단계: Gemini Live API(WebSocket)로 실시간 음성·화면 전송 + `ActionExecutor.executeAction(json)` 자동 조작 루프 완성. `AudioTriggerEngine`의 소리 감지(VAD) 콜백이 Barge-in에 바로 쓰입니다.
+- 4단계 핸즈프리는 10분 자동 종료와 민감 앱 보호가 들어 있어, 켜 둔 채 잊어버려도 안전하게 멈춥니다.
+- API 키는 앱 코드에 들어 있지 않고 이 폰의 비공개 `SharedPreferences` 에만 저장됩니다. 핸즈프리 중 음성·화면·UI 트리 텍스트는 Google Gemini API 로만 전송되며, 기기에 파일로 저장되지 않습니다.
+- Live WebSocket 모델 이름은 메인 화면 4단계 카드에서 바꿀 수 있고, 4초 안에 연결되지 않거나 오류가 나면 자동으로 VAD 연속 모드(3단계 REST 모델)로 전환됩니다.

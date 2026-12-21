@@ -82,6 +82,57 @@
                 android:text="@string/gemini_status_empty" />
         </LinearLayout>
 
+        <!-- 4단계: 버튼 없는 핸즈프리 모드 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/step4_section_title" />
+
+            <TextView
+                style="@style/StatusText"
+                android:text="@string/step4_section_hint" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_live_model" />
+
+            <EditText
+                android:id="@+id/etGeminiLiveModel"
+                style="@style/InputField"
+                android:hint="@string/hint_live_model"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/step4_live_model_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnHandsFreeStart"
+                style="@style/ActionButton"
+                android:backgroundTint="@color/handsfree_teal"
+                android:text="@string/btn_handsfree_start"
+                android:textColor="#FFFFFF" />
+
+            <TextView
+                android:id="@+id/tvHandsFreeStatus"
+                style="@style/StatusText"
+                android:text="@string/hf_main_status_idle" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/step4_section_hint2"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <!-- 1. 다른 앱 위에 표시 -->
         <LinearLayout style="@style/Card">
             <TextView

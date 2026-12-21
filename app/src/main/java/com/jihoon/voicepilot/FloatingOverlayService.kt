@@ -18,6 +18,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -41,6 +42,11 @@ import kotlin.math.abs
  *     누르면 녹음 시작(보라 점) → 다시 누르면 전송(또는 8초 자동 종료) → 생각 중(노랑 점)
  *     → Gemini 응답 수신 → 자막 표시 + TTS 로 읽어 주기 → action 이 있으면 1회 자동 실행.
  *     녹음 중에는 박수 스크롤(마이크 감지)을 잠시 멈췄다가, 질문이 끝나면 다시 켭니다.
+ * - 🎙️ 핸즈프리 흐름 (4단계):
+ *     패널의 🎙️ 핸즈프리 시작 버튼 → HandsFreeSessionManager 가 Live WebSocket(엔진 A)을 시도하고,
+ *     실패/시간 초과 시 VAD 연속 모드(엔진 B)로 자동 전환합니다. 버튼을 다시 누르지 않아도
+ *     말만 하면 알아듣고 화면을 보고 폰을 조작합니다. 버블을 길게 누르거나 패널 Stop 으로 언제든 긴급 정지.
+ *     10분 자동 종료, 민감 앱(은행·결제) 보호 기능이 들어 있습니다.
  */
 class FloatingOverlayService : Service() {
 
@@ -56,6 +62,68 @@ class FloatingOverlayService : Service() {
     private var btnClapToggle: Button? = null
     private var btnOverlayAskAi: Button? = null
     private var tvOverlayAiAnswer: TextView? = null
+    private var btnOverlayHandsFree: Button? = null
+
+    // ---- 4단계 핸즈프리 상태 ----
+    private var handsFreeManager: HandsFreeSessionManager? = null
+    private var handsFreeEngine: HandsFreeSessionManager.Engine = HandsFreeSessionManager.Engine.NONE
+    private var handsFreeState: HandsFreeSessionManager.State = HandsFreeSessionManager.State.IDLE
+    private var audioEnginePausedForHandsFree = false
+    private var handsFreeBlinkOn = false
+    private val handsFreeBlinkRunnable = object : Runnable {
+        override fun run() {
+            if (destroyed || handsFreeManager == null) return
+            handsFreeBlinkOn = !handsFreeBlinkOn
+            bubbleView?.alpha = if (handsFreeBlinkOn) 1f else 0.55f
+            val dotAlpha = if (handsFreeBlinkOn) 1f else 0.35f
+            bubbleDot?.alpha = dotAlpha
+            panelDot?.alpha = dotAlpha
+            mainHandler.postDelayed(this, 550L)
+        }
+    }
+
+    private val handsFreeListener = object : HandsFreeSessionManager.Listener {
+        override fun onEngineChanged(engine: HandsFreeSessionManager.Engine) {
+            if (destroyed) return
+            handsFreeEngine = engine
+            updateHandsFreeUi()
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+            updateNotification()
+        }
+
+        override fun onStateChanged(state: HandsFreeSessionManager.State) {
+            if (destroyed) return
+            handsFreeState = state
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+        }
+
+        override fun onStatus(text: String) {
+            if (destroyed) return
+            setPanelStatus(text)
+        }
+
+        override fun onSubtitle(text: String) {
+            if (destroyed) return
+            showAiAnswer(text)
+        }
+
+        override fun onLog(text: String) {
+            VoicePilotLog.add(text)
+        }
+
+        override fun onSessionEnded(reason: String) {
+            if (destroyed) return
+            handsFreeManager = null
+            handsFreeEngine = HandsFreeSessionManager.Engine.NONE
+            handsFreeState = HandsFreeSessionManager.State.IDLE
+            stopHandsFreeBlink()
+            updateHandsFreeUi()
+            setPanelStatus(reason)
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+            updateNotification()
+            resumeAudioAfterHandsFree()
+        }
+    }
 
     private var expanded = false
     private var scanPreview: String? = null
@@ -189,13 +257,24 @@ class FloatingOverlayService : Service() {
 
         if (overlayView != null) {
             applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
-            startAudioIfPossible()
+            val wantHandsFree = action == ACTION_START_HANDSFREE ||
+                intent?.getBooleanExtra(EXTRA_START_HANDSFREE, false) == true
+            if (!wantHandsFree) {
+                startAudioIfPossible()
+            }
             if (action == ACTION_SET_CLAP) {
                 val enabled = AudioTriggerEngine.isClapScrollEnabled(this)
                 VoicePilotLog.add(getString(if (enabled) R.string.log_clap_scroll_on else R.string.log_clap_scroll_off))
             }
             updateStatusDots(AudioTriggerEngine.soundActive, false)
             if (expanded) refreshIdleStatus()
+
+            // 4단계: 다른 화면(메인 화면 버튼 등)에서 요청한 핸즈프리 시작/중지
+            if (action == ACTION_STOP_HANDSFREE) {
+                stopHandsFree(getString(R.string.hf_stopped_by_button))
+            } else if (wantHandsFree) {
+                mainHandler.post { startHandsFree() }
+            }
         }
         return START_NOT_STICKY
     }
@@ -224,14 +303,24 @@ class FloatingOverlayService : Service() {
         btnClapToggle = view.findViewById(R.id.btnOverlayClapToggle)
         btnOverlayAskAi = view.findViewById(R.id.btnOverlayAskAi)
         tvOverlayAiAnswer = view.findViewById(R.id.tvOverlayAiAnswer)
+        btnOverlayHandsFree = view.findViewById(R.id.btnOverlayHandsFree)
 
         val bubble = bubbleView
         if (bubble != null) {
-            // 버블은 끌면 이동, 짧게 누르면 패널 펼치기
-            attachDragHandler(bubble) { expandPanel() }
+            // 버블은 끌면 이동, 짧게 누르면 패널 펼치기, 길게 누르면 핸즈프리 긴급 정지
+            attachDragHandler(bubble, onTap = { expandPanel() }, onLongPress = { onBubbleLongPress() })
         }
         val dragHandle = view.findViewById<TextView>(R.id.overlayDragHandle)
         attachDragHandler(dragHandle, null)
+
+        // 4단계: 🎙️ 핸즈프리 시작 / 중지
+        btnOverlayHandsFree?.setOnClickListener {
+            if (handsFreeManager != null) {
+                stopHandsFree(getString(R.string.hf_stopped_by_button))
+            } else {
+                startHandsFree()
+            }
+        }
 
         view.findViewById<Button>(R.id.btnOverlayCollapse).setOnClickListener {
             collapsePanel()
@@ -273,6 +362,10 @@ class FloatingOverlayService : Service() {
 
         view.findViewById<Button>(R.id.btnOverlayStop).setOnClickListener {
             VoicePilotLog.add(getString(R.string.log_floating_stop_pressed))
+            // 핸즈프리 중이면 먼저 즉시 멈춥니다.
+            if (handsFreeManager != null) {
+                stopHandsFree(getString(R.string.hf_stopped_emergency))
+            }
             stopService(Intent(this, ScreenCaptureService::class.java))
             stopSelf()
         }
@@ -292,6 +385,7 @@ class FloatingOverlayService : Service() {
             btnClapToggle = null
             btnOverlayAskAi = null
             tvOverlayAiAnswer = null
+            btnOverlayHandsFree = null
             isRunning = false
             stopSelf()
             return
@@ -299,14 +393,144 @@ class FloatingOverlayService : Service() {
 
         applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
         updateAiUi()
+        updateHandsFreeUi()
         refreshIdleStatus()
         view.post { clampAndUpdate() }
+    }
+
+    // ------------------------------------------------------------------ 4단계: 핸즈프리
+
+    /** 패널의 핸즈프리 버튼 / 메인 화면의 '핸즈프리 바로 시작' 에서 부릅니다. */
+    private fun startHandsFree() {
+        if (destroyed) return
+        if (handsFreeManager?.isRunning == true) return
+        if (!GeminiPrefs.hasApiKey(this)) {
+            VoicePilotLog.add(getString(R.string.log_gemini_no_key))
+            setPanelStatus(getString(R.string.overlay_ai_no_key))
+            showAiAnswer(getString(R.string.overlay_ai_no_key))
+            return
+        }
+        if (!hasMicPermission()) {
+            VoicePilotLog.add(getString(R.string.log_audio_no_permission))
+            setPanelStatus(getString(R.string.overlay_ai_mic_needed))
+            return
+        }
+        if (aiState != AI_IDLE) {
+            setPanelStatus(getString(R.string.hf_status_busy_ask_ai))
+            return
+        }
+
+        // 핸즈프리 엔진이 마이크를 쓰므로 박수 감지 엔진은 잠시 멈춥니다.
+        pauseAudioForHandsFree()
+
+        val manager = HandsFreeSessionManager(this, handsFreeListener)
+        handsFreeManager = manager
+        handsFreeEngine = HandsFreeSessionManager.Engine.NONE
+        handsFreeState = HandsFreeSessionManager.State.CONNECTING
+        updateHandsFreeUi()
+        startHandsFreeBlink()
+        updateStatusDots(AudioTriggerEngine.soundActive, false)
+
+        val ok = try {
+            manager.start()
+        } catch (e: Exception) {
+            VoicePilotLog.add(getString(R.string.log_hf_start_failed_fmt, e.message ?: e.javaClass.simpleName))
+            false
+        }
+        if (!ok) {
+            handsFreeManager = null
+            handsFreeEngine = HandsFreeSessionManager.Engine.NONE
+            handsFreeState = HandsFreeSessionManager.State.IDLE
+            stopHandsFreeBlink()
+            updateHandsFreeUi()
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
+            resumeAudioAfterHandsFree()
+        }
+    }
+
+    /** 패널의 핸즈프리 중지 버튼 / 버블 길게 누르기 / 정지 버튼 / 메인 화면에서 부릅니다. */
+    private fun stopHandsFree(reason: String) {
+        val manager = handsFreeManager ?: return
+        try {
+            manager.stop(reason.ifEmpty { getString(R.string.hf_stopped_by_button) })
+        } catch (e: Exception) {
+            handsFreeManager = null
+            handsFreeEngine = HandsFreeSessionManager.Engine.NONE
+            handsFreeState = HandsFreeSessionManager.State.IDLE
+            stopHandsFreeBlink()
+            updateHandsFreeUi()
+            resumeAudioAfterHandsFree()
+        }
+    }
+
+    /** 접힌 VP 버블을 길게 누르면 핸즈프리를 즉시 긴급 정지합니다. */
+    private fun onBubbleLongPress() {
+        if (handsFreeManager != null) {
+            VoicePilotLog.add(getString(R.string.log_hf_emergency_stop))
+            stopHandsFree(getString(R.string.hf_stopped_emergency))
+        }
+    }
+
+    private fun pauseAudioForHandsFree() {
+        val engine = audioEngine
+        if (engine != null && engine.isRunning) {
+            audioEnginePausedForHandsFree = true
+            try {
+                engine.stop()
+            } catch (e: Exception) {
+                // 이미 멈춘 경우는 무시합니다.
+            }
+        }
+    }
+
+    private fun resumeAudioAfterHandsFree() {
+        if (!audioEnginePausedForHandsFree) return
+        audioEnginePausedForHandsFree = false
+        startAudioIfPossible()
+        VoicePilotLog.add(getString(R.string.log_audio_resumed_after_handsfree))
+    }
+
+    private fun startHandsFreeBlink() {
+        mainHandler.removeCallbacks(handsFreeBlinkRunnable)
+        handsFreeBlinkOn = true
+        mainHandler.post(handsFreeBlinkRunnable)
+    }
+
+    private fun stopHandsFreeBlink() {
+        mainHandler.removeCallbacks(handsFreeBlinkRunnable)
+        handsFreeBlinkOn = false
+        bubbleView?.alpha = 1f
+        bubbleDot?.alpha = 1f
+        panelDot?.alpha = 1f
+    }
+
+    private fun updateHandsFreeUi() {
+        val active = handsFreeManager != null
+        val button = btnOverlayHandsFree
+        if (button != null) {
+            button.text = getString(if (active) R.string.overlay_handsfree_stop else R.string.overlay_handsfree_start)
+            button.backgroundTintList = ColorStateList.valueOf(getColor(if (active) R.color.bad else R.color.handsfree_teal))
+        }
+        val bubble = bubbleView
+        if (bubble != null) {
+            if (active) {
+                bubble.backgroundTintList = ColorStateList.valueOf(getColor(R.color.handsfree_active))
+            } else {
+                bubble.backgroundTintList = null
+                bubble.alpha = 1f
+            }
+        }
+        updateAiUi()
     }
 
     // ------------------------------------------------------------------ 3단계: Ask AI
 
     private fun onAskAiClicked() {
         if (destroyed) return
+        if (handsFreeManager != null) {
+            setPanelStatus(getString(R.string.hf_status_busy_handsfree))
+            return
+        }
         when (aiState) {
             AI_RECORDING -> finishRecordingAndSend()
             AI_THINKING -> setPanelStatus(getString(R.string.overlay_thinking_status))
@@ -494,21 +718,37 @@ class FloatingOverlayService : Service() {
                 else -> R.string.overlay_ask_ai_idle
             }
         )
-        button.isEnabled = aiState != AI_THINKING
+        button.isEnabled = aiState != AI_THINKING && handsFreeManager == null
         updateStatusDots(AudioTriggerEngine.soundActive, false)
     }
 
     // ------------------------------------------------------------------ 터치·창 관리
 
-    /** 버블(또는 패널 제목)을 끌면 이동하고, onTap 이 있으면 짧게 눌렀을 때 실행합니다. */
-    private fun attachDragHandler(target: View, onTap: (() -> Unit)?) {
+    /**
+     * 버블(또는 패널 제목)을 끌면 이동하고, onTap 이 있으면 짧게 눌렀을 때,
+     * onLongPress 가 있으면 길게 눌렀을 때 실행합니다. (4단계: 길게 누르면 핸즈프리 긴급 정지)
+     */
+    private fun attachDragHandler(target: View, onTap: (() -> Unit)?, onLongPress: (() -> Unit)? = null) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
         target.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
             private var downRawX = 0f
             private var downRawY = 0f
             private var dragging = false
+            private var longPressFired = false
+            private val longPressRunnable = Runnable {
+                if (!dragging && onLongPress != null) {
+                    longPressFired = true
+                    try {
+                        target.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    } catch (e: Exception) {
+                        // 진동 피드백을 못 줘도 계속합니다.
+                    }
+                    onLongPress.invoke()
+                }
+            }
 
             override fun onTouch(v: View, event: MotionEvent): Boolean {
                 when (event.actionMasked) {
@@ -518,6 +758,10 @@ class FloatingOverlayService : Service() {
                         downRawX = event.rawX
                         downRawY = event.rawY
                         dragging = false
+                        longPressFired = false
+                        if (onLongPress != null) {
+                            mainHandler.postDelayed(longPressRunnable, longPressTimeout)
+                        }
                         return true
                     }
                     MotionEvent.ACTION_MOVE -> {
@@ -525,6 +769,7 @@ class FloatingOverlayService : Service() {
                         val dy = event.rawY - downRawY
                         if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                             dragging = true
+                            mainHandler.removeCallbacks(longPressRunnable)
                         }
                         if (dragging) {
                             layoutParams.x = startX + dx.toInt()
@@ -534,12 +779,16 @@ class FloatingOverlayService : Service() {
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
-                        if (!dragging) {
+                        mainHandler.removeCallbacks(longPressRunnable)
+                        if (!dragging && !longPressFired) {
                             onTap?.invoke()
                         }
                         return true
                     }
-                    MotionEvent.ACTION_CANCEL -> return true
+                    MotionEvent.ACTION_CANCEL -> {
+                        mainHandler.removeCallbacks(longPressRunnable)
+                        return true
+                    }
                 }
                 return false
             }
@@ -598,6 +847,8 @@ class FloatingOverlayService : Service() {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun startAudioIfPossible() {
+        // 핸즈프리 엔진이 마이크를 쓰는 동안에는 박수 감지 엔진을 켜지 않습니다.
+        if (handsFreeManager != null) return
         val current = audioEngine
         if (current != null && current.isRunning) {
             current.clapEnabled = AudioTriggerEngine.isClapScrollEnabled(this)
@@ -644,6 +895,11 @@ class FloatingOverlayService : Service() {
 
     private fun updateStatusDots(soundActive: Boolean, clapFlash: Boolean) {
         val colorRes = when {
+            handsFreeManager != null -> when {
+                handsFreeState == HandsFreeSessionManager.State.PAUSED_SENSITIVE -> R.color.dot_sensitive
+                handsFreeEngine == HandsFreeSessionManager.Engine.VAD -> R.color.dot_handsfree_vad
+                else -> R.color.dot_handsfree_live
+            }
             aiState == AI_RECORDING -> R.color.dot_recording
             aiState == AI_THINKING -> R.color.dot_thinking
             clapFlash -> R.color.dot_clap
@@ -666,6 +922,16 @@ class FloatingOverlayService : Service() {
         destroyed = true
         mainHandler.removeCallbacksAndMessages(null)
         clapFlashActive = false
+
+        // 4단계: 핸즈프리 세션이 남아 있으면 안전하게 멈춥니다.
+        try {
+            handsFreeManager?.stop(getString(R.string.hf_stopped_service))
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        handsFreeManager = null
+        handsFreeEngine = HandsFreeSessionManager.Engine.NONE
+        handsFreeState = HandsFreeSessionManager.State.IDLE
 
         try {
             queryRecorder.cancel()
@@ -694,6 +960,7 @@ class FloatingOverlayService : Service() {
         btnClapToggle = null
         btnOverlayAskAi = null
         tvOverlayAiAnswer = null
+        btnOverlayHandsFree = null
         if (view != null) {
             try {
                 windowManager.removeViewImmediate(view)
@@ -729,10 +996,15 @@ class FloatingOverlayService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val textRes = if (AudioTriggerEngine.engineRunning) {
-            R.string.overlay_notification_text_mic
-        } else {
-            R.string.overlay_notification_text
+        val textRes = when {
+            handsFreeManager != null && handsFreeEngine == HandsFreeSessionManager.Engine.VAD ->
+                R.string.overlay_notification_text_handsfree_vad
+            handsFreeManager != null ->
+                R.string.overlay_notification_text_handsfree_live
+            AudioTriggerEngine.engineRunning ->
+                R.string.overlay_notification_text_mic
+            else ->
+                R.string.overlay_notification_text
         }
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.overlay_notification_title))
@@ -756,6 +1028,9 @@ class FloatingOverlayService : Service() {
         const val ACTION_STOP = "com.jihoon.voicepilot.action.STOP_OVERLAY"
         const val ACTION_SET_CLAP = "com.jihoon.voicepilot.action.SET_CLAP"
         const val EXTRA_CLAP_ENABLED = "clap_enabled"
+        const val ACTION_START_HANDSFREE = "com.jihoon.voicepilot.action.START_HANDSFREE"
+        const val ACTION_STOP_HANDSFREE = "com.jihoon.voicepilot.action.STOP_HANDSFREE"
+        const val EXTRA_START_HANDSFREE = "start_handsfree"
         private const val CHANNEL_ID = "voicepilot_overlay"
         private const val NOTIFICATION_ID = 1001
 

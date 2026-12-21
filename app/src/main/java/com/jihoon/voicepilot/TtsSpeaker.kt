@@ -1,7 +1,9 @@
 package com.jihoon.voicepilot
 
 import android.content.Context
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /**
@@ -15,6 +17,11 @@ object TtsSpeaker {
 
     @Volatile
     var ready: Boolean = false
+        private set
+
+    /** 4단계: 지금 소리로 읽고 있는 중인지 (핸즈프리 마이크 에코 방지 게이트에 사용) */
+    @Volatile
+    var isSpeaking: Boolean = false
         private set
 
     private var tts: TextToSpeech? = null
@@ -31,6 +38,32 @@ object TtsSpeaker {
                     tts?.setLanguage(Locale.US)
                 } catch (e: Exception) {
                     // 기본 언어 설정 실패는 speak() 에서 다시 시도합니다.
+                }
+                try {
+                    tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            isSpeaking = true
+                        }
+
+                        override fun onDone(utteranceId: String?) {
+                            isSpeaking = false
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            isSpeaking = false
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            isSpeaking = false
+                        }
+
+                        override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                            isSpeaking = false
+                        }
+                    })
+                } catch (e: Exception) {
+                    // 진행 리스너를 붙이지 못해도 말하기 자체는 동작합니다.
                 }
                 VoicePilotLog.add(app.getString(R.string.log_tts_ready))
             } else {
@@ -62,14 +95,37 @@ object TtsSpeaker {
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                 engine.setLanguage(Locale.US)
             }
-            engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "vp-" + System.nanoTime())
+            isSpeaking = true
+            val status = engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "vp-" + System.nanoTime())
+            if (status != TextToSpeech.SUCCESS) {
+                isSpeaking = false
+            }
         } catch (e: Exception) {
+            isSpeaking = false
             // 말하기 실패는 앱 동작에 영향을 주지 않습니다.
+        }
+    }
+
+    /**
+     * 4단계: 지금 읽고 있는 말이 완전히 끝날 때까지(최대 [maxMs]) 기다립니다.
+     * 반드시 백그라운드 스레드에서 부르세요. (TTS 엔진이 없으면 바로 돌아옵니다)
+     */
+    fun waitUntilDone(maxMs: Long = 20_000L) {
+        val deadline = SystemClock.elapsedRealtime() + maxMs
+        // onStart 가 아주 늦게 오는 경우까지 대비해 짧게 한 번 더 확인합니다.
+        while (isSpeaking && SystemClock.elapsedRealtime() < deadline) {
+            try {
+                Thread.sleep(50L)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
         }
     }
 
     /** 읽고 있던 소리를 바로 멈춥니다. */
     fun stop() {
+        isSpeaking = false
         try {
             tts?.stop()
         } catch (e: Exception) {
@@ -95,6 +151,7 @@ object TtsSpeaker {
     /** 앱이 완전히 끝날 때만 부릅니다. (보통은 부를 필요 없음) */
     fun shutdown() {
         ready = false
+        isSpeaking = false
         try {
             tts?.stop()
             tts?.shutdown()

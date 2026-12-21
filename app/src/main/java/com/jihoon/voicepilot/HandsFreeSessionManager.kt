@@ -1,0 +1,948 @@
+package com.jihoon.voicepilot
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.util.ArrayDeque
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.sqrt
+
+/**
+ * VoicePilot 4단계 · 엔진 B: 자동 VAD 핸즈프리 폴백 + 통합 세션 제어.
+ *
+ * - [start] 하면 먼저 엔진 A( GeminiLiveClient · Live WebSocket )로 연결을 시도합니다.
+ *   · 3~4초 안에 setupComplete 를 못 받거나 onFailure/onClosed(권한·모델 미지원·네트워크 오류)가 오면
+ *     즉시 자동으로 **VAD 연속 핸즈프리 모드**로 전환합니다. (어떤 Gemini API 키로도 버튼 없이 동작)
+ * - VAD 연속 루프:
+ *     · AudioRecord(16kHz, VOICE_COMMUNICATION + AcousticEchoCanceler)로 주변 소음 바닥을 자동 보정하며
+ *       말소리 시작을 감지 → 녹음 → 0.9초 무음(발화 종료) 감지 시 WAV 로 묶어
+ *       ScreenCaptureService.captureJpeg + dumpCurrentUi() 와 함께 기존 3단계 GeminiClient(REST)로 전송
+ *     · 자막 표시 + TtsSpeaker 음성 출력 + action 실행 → TtsSpeaker 발화가 완전히 끝날 때까지
+ *       마이크 입력을 게이트(에코 방지)한 뒤 자동으로 다시 대기 상태로 복귀
+ *     · 사용자 말에 "그만 / 정지 / 스톱 / stop / ストップ / やめて" 등이 포함되면 세션 자동 종료
+ * - 안전장치:
+ *     · 10분 자동 종료 타이머 (9분에 1분 남음 안내, 10분에 안전 종료)
+ *     · 민감 앱(은행·결제·비밀번호 관리자) 포그라운드 감지 시 화면/마이크 전송과 조작을 멈추고 일시정지 안내
+ */
+class HandsFreeSessionManager(
+    private val context: Context,
+    private val listener: Listener
+) {
+
+    interface Listener {
+        /** 엔진이 바뀌었을 때 (NONE → LIVE/VAD → NONE) */
+        fun onEngineChanged(engine: Engine)
+
+        /** 현재 상태 (대기/생각/말하는 중/일시정지) */
+        fun onStateChanged(state: State)
+
+        /** 패널 상태 줄에 보여 줄 짧은 안내 */
+        fun onStatus(text: String)
+
+        /** 자막 영역에 보여 줄 답변/안내 */
+        fun onSubtitle(text: String)
+
+        /** 실행 로그에 남길 메시지 */
+        fun onLog(text: String)
+
+        /** 핸즈프리 세션이 완전히 끝났을 때 (이유 문구와 함께) */
+        fun onSessionEnded(reason: String)
+    }
+
+    enum class Engine { NONE, LIVE, VAD }
+
+    enum class State { IDLE, CONNECTING, LISTENING, THINKING, SPEAKING, PAUSED_SENSITIVE }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var running = false
+
+    private var engine: Engine = Engine.NONE
+    private var state: State = State.IDLE
+
+    private var liveClient: GeminiLiveClient? = null
+    private var vadLoop: VadLoop? = null
+    private var switchedToVad = false
+
+    @Volatile
+    private var pausedForSensitive = false
+
+    private var activePackage: String? = null
+
+    // ------------------------------------------------------------------ 시작 / 종료
+
+    fun start(): Boolean {
+        if (running) return true
+        if (GeminiPrefs.getApiKey(context).isEmpty()) {
+            val msg = context.getString(R.string.overlay_ai_no_key)
+            listener.onLog(context.getString(R.string.log_gemini_no_key))
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            return false
+        }
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            val msg = context.getString(R.string.overlay_ai_mic_needed)
+            listener.onLog(context.getString(R.string.log_audio_no_permission))
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            return false
+        }
+
+        running = true
+        switchedToVad = false
+        pausedForSensitive = false
+        activePackage = null
+        engine = Engine.NONE
+        HandsFreeSessionManager.isActive = true
+        HandsFreeSessionManager.currentEngine = Engine.NONE
+        HandsFreeSessionManager.sensitivePaused = false
+        HandsFreeSessionManager.currentState = State.CONNECTING
+
+        listener.onEngineChanged(Engine.NONE)
+        setState(State.CONNECTING, force = true)
+
+        // 10분 자동 종료 타이머 (9분 안내 + 10분 종료) 와 민감 앱 보호 감시
+        mainHandler.postDelayed(warnRunnable, WARN_BEFORE_MS)
+        mainHandler.postDelayed(stopTimeoutRunnable, SESSION_LIMIT_MS)
+        mainHandler.postDelayed(guardRunnable, GUARD_TICK_MS)
+
+        listener.onLog(context.getString(R.string.log_hf_started))
+        listener.onStatus(context.getString(R.string.hf_status_connecting_live))
+        startLive()
+        return true
+    }
+
+    val isRunning: Boolean
+        get() = running
+
+    /**
+     * 핸즈프리 세션을 멈춥니다. 여러 번 불러도 안전합니다.
+     * [announceAfter] 가 있으면 세션이 끝난 뒤 그 문구를 TTS 로 읽어 줍니다.
+     */
+    fun stop(reason: String, announceAfter: String? = null) {
+        if (!running && !HandsFreeSessionManager.isActive) return
+        running = false
+        mainHandler.removeCallbacksAndMessages(null)
+
+        try {
+            liveClient?.stop()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        liveClient = null
+
+        try {
+            vadLoop?.stop()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        vadLoop = null
+
+        engine = Engine.NONE
+        state = State.IDLE
+        pausedForSensitive = false
+        activePackage = null
+        HandsFreeSessionManager.isActive = false
+        HandsFreeSessionManager.currentEngine = Engine.NONE
+        HandsFreeSessionManager.currentState = State.IDLE
+        HandsFreeSessionManager.sensitivePaused = false
+
+        try {
+            listener.onEngineChanged(Engine.NONE)
+            listener.onStateChanged(State.IDLE)
+            listener.onSessionEnded(reason)
+        } catch (e: Exception) {
+            // 화면이 이미 사라진 경우 등은 무시합니다.
+        }
+
+        TtsSpeaker.stop()
+        if (!announceAfter.isNullOrBlank()) {
+            TtsSpeaker.speak(announceAfter, Locale.getDefault().language)
+        }
+    }
+
+    private fun setState(newState: State, force: Boolean = false) {
+        if (!running && newState != State.IDLE) return
+        if (!force && pausedForSensitive && newState != State.PAUSED_SENSITIVE) return
+        if (!force && state == newState) return
+        state = newState
+        HandsFreeSessionManager.currentState = newState
+        try {
+            listener.onStateChanged(newState)
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+    }
+
+    // ------------------------------------------------------------------ 10분 타이머
+
+    private val warnRunnable = Runnable {
+        if (!running) return@Runnable
+        val msg = context.getString(R.string.hf_one_minute_left)
+        listener.onStatus(msg)
+        listener.onSubtitle(msg)
+        listener.onLog(msg)
+        TtsSpeaker.speak(msg, Locale.getDefault().language)
+    }
+
+    private val stopTimeoutRunnable = Runnable {
+        if (!running) return@Runnable
+        val msg = context.getString(R.string.hf_stopped_timeout)
+        stop(msg, announceAfter = msg)
+    }
+
+    // ------------------------------------------------------------------ 민감 앱 보호
+
+    private val guardRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            try {
+                checkSensitiveGuard()
+            } catch (e: Exception) {
+                // 상태 확인 실패는 세션에 영향을 주지 않습니다.
+            }
+            mainHandler.postDelayed(this, GUARD_TICK_MS)
+        }
+    }
+
+    private fun checkSensitiveGuard() {
+        val pkg = VoicePilotAccessibilityService.currentForegroundPackage()
+        val sensitive = isSensitivePackage(pkg)
+        if (sensitive == pausedForSensitive) {
+            activePackage = pkg
+            return
+        }
+        pausedForSensitive = sensitive
+        HandsFreeSessionManager.sensitivePaused = sensitive
+        activePackage = pkg
+
+        if (sensitive) {
+            val msg = context.getString(R.string.hf_sensitive_paused_fmt, pkg ?: "?")
+            listener.onStatus(msg)
+            listener.onSubtitle("⚠️ " + msg)
+            listener.onLog(msg)
+            liveClient?.onSensitivePause(true)
+            vadLoop?.pauseForSensitive(true)
+            state = State.PAUSED_SENSITIVE
+            HandsFreeSessionManager.currentState = State.PAUSED_SENSITIVE
+            try {
+                listener.onStateChanged(State.PAUSED_SENSITIVE)
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+        } else {
+            val msg = context.getString(R.string.hf_sensitive_resumed)
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            listener.onLog(msg)
+            liveClient?.onSensitivePause(false)
+            vadLoop?.pauseForSensitive(false)
+            val resumed = if (engine == Engine.NONE) State.CONNECTING else State.LISTENING
+            setState(resumed, force = true)
+        }
+    }
+
+    // ------------------------------------------------------------------ 엔진 A: Live WebSocket
+
+    private val liveSetupTimeout = Runnable {
+        if (!running || engine == Engine.LIVE) return@Runnable
+        switchToVad(context.getString(R.string.hf_reason_live_timeout))
+    }
+
+    private fun startLive() {
+        val apiKey = GeminiPrefs.getApiKey(context)
+        val liveModel = GeminiPrefs.getLiveModel(context)
+        val client = GeminiLiveClient(
+            context = context,
+            apiKey = apiKey,
+            model = liveModel,
+            listener = liveListener,
+            isPausedForSensitive = { pausedForSensitive }
+        )
+        liveClient = client
+        mainHandler.postDelayed(liveSetupTimeout, SETUP_TIMEOUT_MS)
+        listener.onLog(context.getString(R.string.log_hf_live_connecting_fmt, liveModel))
+        val started = try {
+            client.start()
+        } catch (e: Exception) {
+            false
+        }
+        if (!started) {
+            switchToVad(context.getString(R.string.hf_reason_live_start_failed))
+        }
+    }
+
+    private val liveListener = object : GeminiLiveClient.Listener {
+        override fun onSetupComplete() {
+            if (!running || engine == Engine.LIVE || switchedToVad) return
+            mainHandler.removeCallbacks(liveSetupTimeout)
+            engine = Engine.LIVE
+            HandsFreeSessionManager.currentEngine = Engine.LIVE
+            listener.onEngineChanged(Engine.LIVE)
+            listener.onLog(context.getString(R.string.log_hf_live_ready_fmt, GeminiPrefs.getLiveModel(context)))
+            listener.onStatus(context.getString(R.string.hf_status_live_ready))
+            if (pausedForSensitive) {
+                liveClient?.onSensitivePause(true)
+                setState(State.PAUSED_SENSITIVE, force = true)
+            } else {
+                setState(State.LISTENING, force = true)
+            }
+            liveClient?.sendUiTreeNow()
+        }
+
+        override fun onSpeakingChanged(speaking: Boolean) {
+            if (!running || engine != Engine.LIVE) return
+            if (pausedForSensitive) return
+            if (speaking) {
+                setState(State.SPEAKING)
+            } else if (state == State.SPEAKING) {
+                setState(State.LISTENING)
+            }
+        }
+
+        override fun onOutputText(text: String) {
+            if (!running) return
+            if (text.isNotBlank()) listener.onSubtitle(text.trim())
+        }
+
+        override fun onInputTranscription(text: String) {
+            if (!running) return
+            if (containsStopWord(text)) {
+                stop(context.getString(R.string.hf_stopped_by_voice))
+            }
+        }
+
+        override fun onToolExecuted(name: String, ok: Boolean) {
+            if (!running) return
+            val msg = if (ok) {
+                context.getString(R.string.hf_tool_ok_fmt, name)
+            } else {
+                context.getString(R.string.hf_tool_fail_fmt, name)
+            }
+            listener.onLog(msg)
+            if (name != "stop_hands_free") listener.onStatus(msg)
+        }
+
+        override fun onStopRequested() {
+            if (!running) return
+            stop(context.getString(R.string.hf_stopped_by_voice))
+        }
+
+        override fun onFailure(reason: String) {
+            if (!running || switchedToVad) return
+            switchToVad(reason)
+        }
+
+        override fun onStatusMessage(message: String) {
+            if (running) listener.onLog(message)
+        }
+    }
+
+    private fun switchToVad(reason: String) {
+        if (!running || switchedToVad || engine == Engine.VAD) return
+        switchedToVad = true
+        mainHandler.removeCallbacks(liveSetupTimeout)
+        try {
+            liveClient?.stop()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        liveClient = null
+
+        listener.onLog(context.getString(R.string.log_hf_fallback_fmt, reason))
+        engine = Engine.VAD
+        HandsFreeSessionManager.currentEngine = Engine.VAD
+        listener.onEngineChanged(Engine.VAD)
+        listener.onLog(context.getString(R.string.log_hf_vad_started))
+
+        val vad = VadLoop()
+        vadLoop = vad
+        if (!vad.start()) {
+            val msg = context.getString(R.string.hf_error_no_mic)
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            stop(msg)
+            return
+        }
+        if (pausedForSensitive) {
+            vad.pauseForSensitive(true)
+            setState(State.PAUSED_SENSITIVE, force = true)
+        } else {
+            listener.onStatus(context.getString(R.string.hf_status_vad_ready))
+            setState(State.LISTENING, force = true)
+        }
+    }
+
+    // ------------------------------------------------------------------ 엔진 B: VAD 연속 루프
+
+    private inner class VadLoop {
+
+        @Volatile
+        private var alive = false
+
+        @Volatile
+        private var paused = false
+
+        @Volatile
+        private var processing = false
+
+        @Volatile
+        private var recalibrate = true
+
+        private var worker: Thread? = null
+        private var record: AudioRecord? = null
+        private var echoCanceler: AcousticEchoCanceler? = null
+
+        fun start(): Boolean {
+            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                listener.onLog(context.getString(R.string.log_audio_no_permission))
+                return false
+            }
+            val minBuffer = try {
+                AudioRecord.getMinBufferSize(
+                    VAD_SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT
+                )
+            } catch (e: Exception) {
+                AudioRecord.ERROR
+            }
+            if (minBuffer <= 0) return false
+            val rec = try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    VAD_SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    max(minBuffer, VAD_FRAME_SAMPLES * 2 * 8)
+                )
+            } catch (e: Exception) {
+                null
+            } ?: return false
+            if (rec.state != AudioRecord.STATE_INITIALIZED) {
+                try {
+                    rec.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+                return false
+            }
+            try {
+                if (AcousticEchoCanceler.isAvailable()) {
+                    val canceler = AcousticEchoCanceler.create(rec.audioSessionId)
+                    if (canceler != null) {
+                        canceler.enabled = true
+                        echoCanceler = canceler
+                    }
+                }
+            } catch (e: Exception) {
+                echoCanceler = null
+            }
+            record = rec
+            alive = true
+            processing = false
+            val thread = Thread({ loop(rec) }, "VoicePilotVadLoop")
+            thread.isDaemon = true
+            worker = thread
+            thread.start()
+            return true
+        }
+
+        fun stop() {
+            alive = false
+            processing = false
+            val rec = record
+            try {
+                rec?.stop()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            val thread = worker
+            if (thread != null && thread !== Thread.currentThread()) {
+                try {
+                    thread.join(800L)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+            worker = null
+            try {
+                echoCanceler?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            echoCanceler = null
+            if (record === rec) {
+                record = null
+                try {
+                    rec?.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+            }
+        }
+
+        fun pauseForSensitive(value: Boolean) {
+            paused = value
+            if (!value) recalibrate = true
+        }
+
+        fun finishProcessing() {
+            processing = false
+            recalibrate = true
+        }
+
+        private fun loop(rec: AudioRecord) {
+            val frame = ShortArray(VAD_FRAME_SAMPLES)
+            val preRoll = ArrayDeque<ShortArray>()
+            val pcm = ByteArrayOutputStream()
+            var noiseFloor = 120.0
+            var calibrateStart = SystemClock.elapsedRealtime()
+            var calibrated = false
+            var consecutiveLoud = 0
+            var recording = false
+            var totalMs = 0
+            var silenceMs = 0
+            var activeMs = 0
+
+            try {
+                rec.startRecording()
+                if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                    postToMain { onVadError(context.getString(R.string.log_audio_start_failed)) }
+                    return
+                }
+                while (alive && running) {
+                    val read = rec.read(frame, 0, VAD_FRAME_SAMPLES)
+                    if (read < 0) {
+                        if (alive) postToMain { onVadError(context.getString(R.string.log_audio_read_failed)) }
+                        break
+                    }
+                    if (read != VAD_FRAME_SAMPLES) continue
+
+                    val now = SystemClock.elapsedRealtime()
+                    val gated = paused || processing || TtsSpeaker.isSpeaking || !alive || !running
+                    if (gated) {
+                        if (recording) {
+                            recording = false
+                            pcm.reset()
+                        }
+                        preRoll.clear()
+                        consecutiveLoud = 0
+                        recalibrate = true
+                        continue
+                    }
+                    if (recalibrate) {
+                        recalibrate = false
+                        calibrated = false
+                        calibrateStart = now
+                    }
+
+                    var sum = 0.0
+                    for (i in 0 until read) {
+                        val s = frame[i].toInt()
+                        sum += s.toDouble() * s.toDouble()
+                    }
+                    val rms = sqrt(sum / read)
+
+                    // 말소리가 나기 전에는 주변 소음 바닥(noise floor)을 자동 보정합니다.
+                    if (!recording) {
+                        if (now - calibrateStart < CALIBRATE_MS) {
+                            noiseFloor = if (!calibrated) rms else noiseFloor * 0.85 + rms * 0.15
+                            noiseFloor = noiseFloor.coerceIn(MIN_NOISE_FLOOR, MAX_NOISE_FLOOR)
+                            calibrated = true
+                            continue
+                        }
+                        noiseFloor = if (rms < noiseFloor) {
+                            (noiseFloor * 0.95 + rms * 0.05).coerceAtLeast(MIN_NOISE_FLOOR)
+                        } else {
+                            (noiseFloor * 0.995 + rms * 0.005).coerceAtMost(MAX_NOISE_FLOOR)
+                        }
+                    }
+
+                    val threshold = max(MIN_SPEECH_RMS, noiseFloor * SPEECH_NOISE_FACTOR)
+                    val loud = rms >= threshold
+
+                    if (!recording) {
+                        preRoll.addLast(frame.copyOf(read))
+                        while (preRoll.size > PRE_ROLL_FRAMES) preRoll.removeFirst()
+                        if (loud) {
+                            consecutiveLoud++
+                            if (consecutiveLoud >= ONSET_FRAMES) {
+                                recording = true
+                                pcm.reset()
+                                for (f in preRoll) writeShorts(pcm, f)
+                                totalMs = preRoll.size * VAD_FRAME_MS
+                                activeMs = (preRoll.size - 1) * VAD_FRAME_MS
+                                silenceMs = 0
+                                consecutiveLoud = 0
+                                preRoll.clear()
+                                postToMain {
+                                    if (running && engine == Engine.VAD && !pausedForSensitive) {
+                                        listener.onStatus(context.getString(R.string.hf_status_hearing))
+                                        setState(State.LISTENING)
+                                    }
+                                }
+                            }
+                        } else {
+                            consecutiveLoud = 0
+                        }
+                    } else {
+                        writeShorts(pcm, frame)
+                        totalMs += VAD_FRAME_MS
+                        if (loud) {
+                            silenceMs = 0
+                            activeMs += VAD_FRAME_MS
+                        } else {
+                            silenceMs += VAD_FRAME_MS
+                        }
+                        if (silenceMs >= END_SILENCE_MS || totalMs >= MAX_UTTERANCE_MS) {
+                            val pcmBytes = pcm.toByteArray()
+                            pcm.reset()
+                            recording = false
+                            preRoll.clear()
+                            consecutiveLoud = 0
+                            if (activeMs >= MIN_ACTIVE_MS && totalMs >= MIN_UTTERANCE_MS) {
+                                processing = true
+                                val wav = VoiceQueryRecorder.encodeWav(pcmBytes, VAD_SAMPLE_RATE)
+                                recalibrate = true
+                                postToMain { onVadUtterance(wav) }
+                            } else {
+                                recalibrate = true
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (alive) {
+                    postToMain {
+                        onVadError(
+                            context.getString(
+                                R.string.log_audio_read_failed_detail,
+                                e.message ?: e.javaClass.simpleName
+                            )
+                        )
+                    }
+                }
+            } finally {
+                try {
+                    rec.stop()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+                try {
+                    rec.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+                if (record === rec) record = null
+                try {
+                    echoCanceler?.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+                echoCanceler = null
+            }
+        }
+
+        private fun writeShorts(out: ByteArrayOutputStream, samples: ShortArray) {
+            for (i in samples.indices) {
+                val s = samples[i].toInt()
+                out.write(s and 0xFF)
+                out.write((s shr 8) and 0xFF)
+            }
+        }
+
+        private fun postToMain(action: () -> Unit) {
+            mainHandler.post {
+                if (running) {
+                    try {
+                        action()
+                    } catch (e: Exception) {
+                        // 무시합니다.
+                    }
+                } else {
+                    processing = false
+                }
+            }
+        }
+    }
+
+    private fun onVadError(message: String) {
+        if (!running) return
+        listener.onLog(message)
+        listener.onStatus(message)
+        listener.onSubtitle(message)
+        stop(message)
+    }
+
+    /** VAD 가 발화 한 건(WAV)을 끝냈을 때 메인 스레드에서 불립니다. */
+    private fun onVadUtterance(wav: ByteArray) {
+        if (!running || engine != Engine.VAD || pausedForSensitive) {
+            vadLoop?.finishProcessing()
+            return
+        }
+        val apiKey = GeminiPrefs.getApiKey(context)
+        if (apiKey.isEmpty()) {
+            val msg = context.getString(R.string.overlay_ai_no_key)
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            listener.onLog(context.getString(R.string.log_gemini_no_key))
+            finishVadAfter(ERROR_RESUME_DELAY_MS)
+            return
+        }
+        val model = GeminiPrefs.getModel(context)
+        setState(State.THINKING, force = true)
+        listener.onStatus(context.getString(R.string.hf_status_thinking))
+        listener.onLog(context.getString(R.string.log_hf_vad_sending_fmt, wav.size / 1024, model))
+
+        val thread = Thread({
+            val shot = if (!pausedForSensitive && ScreenCaptureService.isSessionActive()) {
+                try {
+                    ScreenCaptureService.captureJpeg()
+                } catch (e: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
+            val uiTree = try {
+                VoicePilotAccessibilityService.dumpCurrentUi(context)
+            } catch (e: Exception) {
+                ""
+            }
+            listener.onLog(
+                context.getString(
+                    R.string.log_gemini_request_fmt,
+                    model,
+                    context.getString(R.string.common_on),
+                    context.getString(if (shot != null) R.string.common_on else R.string.common_off),
+                    uiTree.length
+                )
+            )
+            if (shot != null) {
+                listener.onLog(context.getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
+            }
+            GeminiClient.ask(
+                GeminiClient.Query(
+                    apiKey = apiKey,
+                    model = model,
+                    audioWav = wav,
+                    screenshotJpeg = shot,
+                    uiTree = uiTree
+                )
+            ) { reply ->
+                if (running && engine == Engine.VAD) {
+                    handleVadReply(reply)
+                } else {
+                    vadLoop?.finishProcessing()
+                }
+            }
+        }, "VoicePilotVadAsk")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    /** VAD 모드에서 Gemini REST 응답이 왔을 때 (메인 스레드) */
+    private fun handleVadReply(reply: GeminiClient.Reply) {
+        if (!running || engine != Engine.VAD) return
+        if (pausedForSensitive) {
+            finishVadAfter(0L)
+            return
+        }
+        if (!reply.ok) {
+            val err = reply.error ?: "unknown"
+            val msg = context.getString(R.string.overlay_ai_error_fmt, err)
+            listener.onLog(context.getString(R.string.log_gemini_error_fmt, err))
+            listener.onStatus(msg)
+            listener.onSubtitle(msg)
+            finishVadAfter(ERROR_RESUME_DELAY_MS)
+            return
+        }
+
+        val speech = reply.speech.trim()
+        val said = reply.heard.trim()
+        if (said.isNotEmpty()) {
+            listener.onLog(context.getString(R.string.log_hf_heard_fmt, said))
+        }
+
+        // 사용자 말에 "그만 / 정지 / 스톱 / stop / ストップ …" 이 있으면 자동 종료
+        if (reply.stop || containsStopWord(said)) {
+            val reason = context.getString(R.string.hf_stopped_by_voice)
+            listener.onStatus(reason)
+            listener.onSubtitle(if (speech.isNotEmpty()) speech else reason)
+            listener.onLog(context.getString(R.string.log_hf_stop_by_voice_fmt, said.ifEmpty { "stop" }))
+            stop(reason, announceAfter = speech.ifEmpty { null })
+            return
+        }
+
+        listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
+
+        if (speech.isNotEmpty()) {
+            listener.onSubtitle(speech)
+            TtsSpeaker.speak(speech, reply.lang)
+            setState(State.SPEAKING, force = true)
+        } else {
+            listener.onSubtitle(context.getString(R.string.overlay_ai_empty_reply))
+        }
+
+        val actionJson = reply.actionJson
+        if (actionJson != null) {
+            val actionName = actionLabel(actionJson)
+            val ok = if (pausedForSensitive) {
+                false
+            } else {
+                try {
+                    ActionExecutor(context).executeAction(actionJson)
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            listener.onLog(context.getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+            val msg = if (ok) {
+                context.getString(R.string.overlay_ai_action_ok_fmt, actionName)
+            } else {
+                context.getString(R.string.overlay_ai_action_fail_fmt, actionName)
+            }
+            listener.onStatus(msg)
+            listener.onSubtitle((if (speech.isNotEmpty()) speech + "\n" else "") + msg)
+        }
+
+        // TtsSpeaker 발화가 완전히 끝날 때까지 마이크 입력을 게이트(에코 방지)한 뒤 자동 대기 복귀
+        val thread = Thread({
+            if (speech.isNotEmpty()) {
+                TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+            } else {
+                try {
+                    Thread.sleep(450L)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+            try {
+                Thread.sleep(ECHO_GRACE_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            vadLoop?.finishProcessing()
+            mainHandler.post {
+                if (running && engine == Engine.VAD && !pausedForSensitive) {
+                    setState(State.LISTENING, force = true)
+                }
+            }
+        }, "VoicePilotTtsGate")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun finishVadAfter(delayMs: Long) {
+        val resume = Runnable {
+            if (!running || engine != Engine.VAD) return@Runnable
+            vadLoop?.finishProcessing()
+            if (!pausedForSensitive) setState(State.LISTENING, force = true)
+        }
+        if (delayMs <= 0L) {
+            mainHandler.post(resume)
+        } else {
+            mainHandler.postDelayed(resume, delayMs)
+        }
+    }
+
+    private fun actionLabel(actionJson: String): String {
+        return try {
+            val obj = JSONObject(actionJson)
+            obj.optString("type", "").ifEmpty { obj.optString("action", "") }.ifEmpty { actionJson }
+        } catch (e: Exception) {
+            actionJson
+        }
+    }
+
+    companion object {
+        /** 지금 핸즈프리 세션이 실행 중인지 (메인 화면 상태 표시용) */
+        @Volatile
+        var isActive: Boolean = false
+            private set
+
+        /** 지금 사용 중인 엔진 (NONE / LIVE / VAD) — 메인 화면에 Live WebSocket / VAD 연속 모드 로 표시 */
+        @Volatile
+        var currentEngine: Engine = Engine.NONE
+            private set
+
+        /** 현재 세션 상태 */
+        @Volatile
+        var currentState: State = State.IDLE
+            private set
+
+        /** 민감 앱 보호로 일시정지 중인지 */
+        @Volatile
+        var sensitivePaused: Boolean = false
+            private set
+
+        private const val SETUP_TIMEOUT_MS = 4000L
+        private const val SESSION_LIMIT_MS = 10 * 60 * 1000L
+        private const val WARN_BEFORE_MS = 9 * 60 * 1000L
+        private const val GUARD_TICK_MS = 500L
+
+        private const val VAD_SAMPLE_RATE = 16000
+        private const val VAD_FRAME_SAMPLES = 480 // 16kHz 에서 30ms
+        private const val VAD_FRAME_MS = 30
+        private const val PRE_ROLL_FRAMES = 10 // 300ms
+        private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
+        private const val CALIBRATE_MS = 1200L
+        private const val END_SILENCE_MS = 900 // 0.9초 무음 = 발화 종료
+        private const val MAX_UTTERANCE_MS = 12_000
+        private const val MIN_ACTIVE_MS = 240
+        private const val MIN_UTTERANCE_MS = 420
+        private const val MIN_NOISE_FLOOR = 30.0
+        private const val MAX_NOISE_FLOOR = 4000.0
+        private const val MIN_SPEECH_RMS = 550.0
+        private const val SPEECH_NOISE_FACTOR = 3.0
+        private const val ECHO_GRACE_MS = 350L
+        private const val ERROR_RESUME_DELAY_MS = 900L
+        private const val TTS_WAIT_MAX_MS = 20_000L
+
+        /**
+         * 민감 앱(은행·결제·비밀번호 관리자 등) 패키지 이름 키워드입니다.
+         * 하나라도 포함되면 핸즈프리가 화면/마이크 전송과 조작을 잠시 멈춥니다.
+         */
+        private val SENSITIVE_KEYWORDS = listOf(
+            "bank", "pay", "pass", "wallet",
+            "kakaopay", "kakaobank", "toss", "paypay", "linepay", "rakutenpay", "merpay", "dbarai",
+            "smbc", "mufg", "mizuho", "sbi", "shinhan", "kbcard", "woori", "hana",
+            "bitwarden", "1password", "lastpass", "keepass", "password"
+        )
+
+        private val STOP_KEYWORDS = listOf(
+            "그만", "정지", "스톱", "중지", "종료",
+            "ストップ", "やめて", "止めて", "終了"
+        )
+
+        private val STOP_WORD_REGEX = Regex("(?i)\\bstop\\b")
+
+        /** 패키지 이름이 민감한 앱(은행·결제·비밀번호 관리자)인지 판단합니다. 우리 앱은 제외합니다. */
+        fun isSensitivePackage(pkg: String?): Boolean {
+            if (pkg.isNullOrBlank()) return false
+            val lower = pkg.lowercase(Locale.ROOT)
+            if (lower == "com.jihoon.voicepilot" || lower.startsWith("com.jihoon.voicepilot.")) return false
+            return SENSITIVE_KEYWORDS.any { lower.contains(it) }
+        }
+
+        /** 사용자가 "그만 / 정지 / 스톱 / stop / ストップ …" 이라고 했는지 확인합니다. */
+        fun containsStopWord(text: String): Boolean {
+            val clean = text.trim()
+            if (clean.isEmpty()) return false
+            if (STOP_KEYWORDS.any { clean.contains(it, ignoreCase = true) }) return true
+            return STOP_WORD_REGEX.containsMatchIn(clean)
+        }
+    }
+}

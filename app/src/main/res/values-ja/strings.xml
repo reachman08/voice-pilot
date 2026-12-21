@@ -3,11 +3,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot 画面読み取り・タップ</string>
-    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ3：画面読み取り・ローカル操作・Gemini AI 質問）</string>
+    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ4：画面読み取り・ローカル操作・Gemini AI 質問・ハンズフリー音声操作）</string>
 
     <!-- メイン画面 -->
-    <string name="main_title">VoicePilot · ステップ3</string>
-    <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の権限をオンにして Gemini API キーを保存し、フローティングバブルの 🎤 Ask AI で声で聞くか、ステップ3テストカードで文字で聞いてみましょう。</string>
+    <string name="main_title">VoicePilot · ステップ4</string>
+    <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の権限をオンにして Gemini API キーを保存し、ステップ4のボタン不要ハンズフリーモードを開始するか、ステップ3カードで声や文字で聞いてみましょう。</string>
 
     <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
     <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
@@ -260,4 +260,66 @@
     <string name="log_audio_resumed_after_voice">音声の質問が終わったのでマイクの音検知を再開しました</string>
     <string name="log_tts_ready">読み上げ（TTS）の準備ができました</string>
     <string name="log_tts_init_failed">この端末では読み上げ（TTS）を使えません（回答は文字だけで表示します）。</string>
+
+    <!-- Step 4 · Button-free hands-free mode -->
+    <string name="step4_section_title">ステップ4 · ボタン不要のハンズフリーモード</string>
+    <string name="step4_section_hint">ハンズフリーモードを一度オンにすれば、ボタンを押さずに話すだけ。VoicePilot が聞いて、画面を見て、スマホを操作（タップ・スクロール・入力・アプリ起動・戻る・ホーム）し、声で答えます。10分たつと自動で終了します。</string>
+    <string name="step4_section_hint2">安全装置：10分後に自動終了・銀行・決済・パスワードアプリが前面にあると画面送信と操作を自動で停止・VP バブルを長押しするか停止を押すといつでも即終了。</string>
+    <string name="label_live_model">Live モデル（WebSocket、既定：gemini-2.5-flash-native-audio-preview-09-2025）</string>
+    <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
+    <string name="step4_live_model_hint">Live 接続に失敗した場合や4秒以内に応答がない場合は、自動的に VAD 連続モード（上のステップ3モデルを使用）に切り替わります。</string>
+    <string name="btn_handsfree_start">🎙️ ハンズフリーを今すぐ開始</string>
+    <string name="btn_handsfree_stop">⏹ ハンズフリーを停止</string>
+    <string name="overlay_handsfree_start">🎙️ ハンズフリー開始</string>
+    <string name="overlay_handsfree_stop">⏹ ハンズフリー停止</string>
+    <string name="hf_engine_connecting">接続中…</string>
+    <string name="hf_engine_live">Live WebSocket</string>
+    <string name="hf_engine_vad">VAD 連続モード</string>
+    <string name="hf_main_status_idle">現在の状態：停止中</string>
+    <string name="hf_main_status_fmt">現在のエンジン：%1$s</string>
+    <string name="hf_main_status_paused_fmt">現在のエンジン：%1$s · 機密アプリ保護のため一時停止中 ⚠️</string>
+    <string name="hf_main_status_starting">ハンズフリーを開始中…</string>
+    <string name="hf_status_connecting_live">Live WebSocket に接続中…</string>
+    <string name="hf_status_live_ready">ハンズフリー実行中（Live）— そのまま話してください</string>
+    <string name="hf_status_vad_ready">ハンズフリー実行中（VAD）— そのまま話してください</string>
+    <string name="hf_status_hearing">聞き取り中…</string>
+    <string name="hf_status_thinking">考え中…（話を理解しています）</string>
+    <string name="hf_status_busy_ask_ai">Ask AI の使用中はハンズフリーを開始できません</string>
+    <string name="hf_status_busy_handsfree">ハンズフリー中は Ask AI を使えません</string>
+    <string name="hf_reason_live_timeout">Live の応答がタイムアウト</string>
+    <string name="hf_reason_live_start_failed">Live の開始に失敗</string>
+    <string name="hf_one_minute_left">ハンズフリーモードは1分後に自動で終了します。</string>
+    <string name="hf_stopped_timeout">ハンズフリーモードは10分たって安全に終了しました。</string>
+    <string name="hf_stopped_by_button">ハンズフリーモードを停止しました。</string>
+    <string name="hf_stopped_by_voice">声でハンズフリーモードを終了しました。</string>
+    <string name="hf_stopped_emergency">ハンズフリー緊急停止！</string>
+    <string name="hf_stopped_service">フローティングコントローラーの終了に伴いハンズフリーを停止しました。</string>
+    <string name="hf_sensitive_paused_fmt">機密アプリ（%1$s）が前面にあるため、画面送信と操作を止めて一時停止中です</string>
+    <string name="hf_sensitive_resumed">機密アプリを離れたのでハンズフリーを再開しました</string>
+    <string name="hf_error_no_mic">マイクを開けないためハンズフリーを開始できませんでした</string>
+    <string name="hf_tool_ok_fmt">操作 %1$s を実行しました ✅</string>
+    <string name="hf_tool_fail_fmt">操作 %1$s の実行に失敗しました</string>
+    <string name="toast_mic_required_for_handsfree">ハンズフリーを使うにはマイク権限を許可してください。</string>
+    <string name="log_hf_started">ハンズフリーモードを開始</string>
+    <string name="log_hf_start_requested">ハンズフリーの開始をリクエストしました</string>
+    <string name="log_hf_stop_requested">ハンズフリーの停止をリクエストしました</string>
+    <string name="log_hf_start_failed_fmt">ハンズフリーの開始に失敗：%1$s</string>
+    <string name="log_hf_live_connecting_fmt">Live WebSocket に接続中（モデル：%1$s）…</string>
+    <string name="log_hf_live_ready_fmt">Live WebSocket 接続成功（モデル：%1$s）</string>
+    <string name="log_hf_live_parse_error_fmt">Live メッセージを解析できませんでした：%1$s</string>
+    <string name="log_hf_live_screen_fmt">Live の画面送信を開始：JPEG %1$d KB（約1秒ごと）</string>
+    <string name="log_hf_fallback_fmt">Live 利用不可（%1$s）→ VAD 連続モードへ自動切替</string>
+    <string name="log_hf_vad_started">VAD 連続モードを開始（ボタンなしで音声を待機）</string>
+    <string name="log_hf_vad_sending_fmt">VAD で発話を検知 → Gemini に送信（WAV %1$d KB、モデル：%2$s）</string>
+    <string name="log_hf_heard_fmt">聞き取った言葉：%1$s</string>
+    <string name="log_hf_stop_by_voice_fmt">停止コマンドを検知（%1$s）→ ハンズフリー終了</string>
+    <string name="log_hf_barge_in">ユーザーの声を検知 → モデルの音声を中断（バージイン）</string>
+    <string name="log_hf_audio_player_failed">音声再生機（AudioTrack）を作成できませんでした</string>
+    <string name="log_hf_emergency_stop">バブル長押し → ハンズフリー緊急停止</string>
+    <string name="log_hf_capture_consent_opened">ハンズフリー開始前に画面共有の同意ダイアログを開きました</string>
+    <string name="log_hf_capture_started">画面キャプチャセッションを開始 → ハンズフリーを開始</string>
+    <string name="log_hf_start_without_screen">画面共有なし（UI の文字のみ）でハンズフリーを開始します</string>
+    <string name="log_audio_resumed_after_handsfree">ハンズフリーが終わり、マイクの音検知を再開しました</string>
+    <string name="overlay_notification_text_handsfree_live">ハンズフリー実行中（Live WebSocket）— ボタンなしで話してください</string>
+    <string name="overlay_notification_text_handsfree_vad">ハンズフリー実行中（VAD 連続モード）— ボタンなしで話してください</string>
 </resources>

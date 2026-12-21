@@ -191,6 +191,25 @@ class VoicePilotAccessibilityService : AccessibilityService() {
         return null
     }
 
+    /**
+     * 4단계: 지금 사용자가 보고 있는(포그라운드) 앱의 패키지 이름을 돌려줍니다.
+     * 은행·결제·비밀번호 관리자 같은 민감한 앱을 감지해 화면 전송을 잠시 멈추는 데 씁니다.
+     */
+    fun foregroundPackage(): String? {
+        val rootPkg = try {
+            rootInActiveWindow?.packageName?.toString()
+        } catch (e: Exception) {
+            null
+        }
+        if (!rootPkg.isNullOrEmpty()) return rootPkg
+        return try {
+            windows.firstOrNull { it.isActive }?.root?.packageName?.toString()
+                ?: windows.firstOrNull()?.root?.packageName?.toString()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** 지정한 화면 좌표(x, y)를 한 번 탭합니다. (2단계 자동 조작에서 사용) */
     fun clickAt(x: Float, y: Float): Boolean {
         val path = Path().apply { moveTo(x, y) }
@@ -245,5 +264,8 @@ class VoicePilotAccessibilityService : AccessibilityService() {
             val service = instance ?: return context.getString(R.string.log_scan_needs_accessibility)
             return service.dumpUiTree()
         }
+
+        /** 4단계: 현재 포그라운드 앱의 패키지 이름. 서비스가 꺼져 있거나 알 수 없으면 null. */
+        fun currentForegroundPackage(): String? = instance?.foregroundPackage()
     }
 }

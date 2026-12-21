@@ -51,7 +51,11 @@ object GeminiClient {
         val lang: String = "",
         val speech: String = "",
         val actionJson: String? = null,
-        val error: String? = null
+        val error: String? = null,
+        /** 4단계: 사용자가 한 말의 받아쓰기 (핸즈프리 정지 명령 감지용) */
+        val heard: String = "",
+        /** 4단계: 사용자가 핸즈프리를 그만하라고 말했는지 */
+        val stop: Boolean = false
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -68,7 +72,8 @@ object GeminiClient {
             "The user hears your answer through text-to-speech, so write natural spoken language without markdown, " +
             "lists, emoji or URLs.\n\n" +
             "Respond with ONLY one JSON object, exactly in this shape:\n" +
-            "{\"lang\":\"ko|ja|en|...\",\"speech\":\"short answer to read aloud\",\"action\":null}\n\n" +
+            "{\"lang\":\"ko|ja|en|...\",\"speech\":\"short answer to read aloud\",\"action\":null," +
+            "\"heard\":\"the user's words transcribed verbatim\",\"stop\":false}\n\n" +
             "When the user clearly asks you to do ONE thing on the phone right now, put that action in \"action\". " +
             "Otherwise \"action\" must be null. Allowed action objects (at most one):\n" +
             "- {\"type\":\"click\",\"x\":<pixel x>,\"y\":<pixel y>}  (tap at the center of a UI element from the UI tree)\n" +
@@ -80,7 +85,11 @@ object GeminiClient {
             "Only include an action when the user explicitly wants it done (e.g. \"tap it\", \"scroll down\", " +
             "\"open YouTube\", \"type hello\", \"go back\"). Never invent an action. If you cannot tell the answer, " +
             "say so briefly in \"speech\" with \"action\": null.\n" +
-            "\"lang\" is the ISO language code of your answer (for example ko, ja, en)."
+            "\"lang\" is the ISO language code of your answer (for example ko, ja, en).\n" +
+            "\"heard\" is a verbatim transcription of what the user actually said in the audio, in its original language " +
+            "(empty string if there is no audio). \"stop\" must be true ONLY when the user is telling the assistant to " +
+            "stop or quit hands-free mode (for example: 그만, 정지, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). " +
+            "Otherwise \"stop\" must be false. When \"stop\" is true, set \"action\" to null and give a very short goodbye in \"speech\"."
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -329,11 +338,16 @@ object GeminiClient {
         if (speech == "null") speech = ""
 
         val actionJson = extractAction(obj)
+        var heard = obj.optString("heard", "").trim()
+        if (heard == "null") heard = ""
+        val stop = obj.optBoolean("stop", false) || obj.optString("stop", "").trim().equals("true", ignoreCase = true)
         return Reply(
             ok = true,
             lang = lang,
             speech = speech,
-            actionJson = actionJson
+            actionJson = actionJson,
+            heard = heard,
+            stop = stop
         )
     }
 

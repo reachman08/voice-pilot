@@ -7,11 +7,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot Screen Reader &amp; Touch</string>
-    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 3: screen reading, local actions and Gemini AI questions)</string>
+    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 4: screen reading, local actions, Gemini AI questions and hands-free voice control)</string>
 
     <!-- Main screen -->
-    <string name="main_title">VoicePilot · Step 3</string>
-    <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the permissions below, save your Gemini API key, then ask by voice (VP bubble → 🎤 Ask AI) or by text in the Step 3 test card.</string>
+    <string name="main_title">VoicePilot · Step 4</string>
+    <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the permissions below, save your Gemini API key, then start button-free hands-free mode (Step 4) or ask by voice or text in the Step 3 card.</string>
 
     <string name="section1_title">1. Display over other apps (floating button)</string>
     <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
@@ -264,4 +264,66 @@
     <string name="log_audio_resumed_after_voice">Microphone sound sensing resumed after the voice question</string>
     <string name="log_tts_ready">Text-to-speech is ready</string>
     <string name="log_tts_init_failed">Text-to-speech is not available on this phone (answers will be shown as text only).</string>
+
+    <!-- Step 4 · Button-free hands-free mode -->
+    <string name="step4_section_title">Step 4 · Button-free hands-free mode</string>
+    <string name="step4_section_hint">Once you start hands-free mode, just speak — no button presses. VoicePilot listens, sees the screen, operates the phone (tap, scroll, type, open apps, back, home) and answers aloud. It stops by itself after 10 minutes.</string>
+    <string name="step4_section_hint2">Safety: stops automatically after 10 minutes; pauses automatically (no screen sharing or actions) when a banking, payment or password app is in front; long-press the VP bubble or tap Stop to end immediately.</string>
+    <string name="label_live_model">Live model (WebSocket, default: gemini-2.5-flash-native-audio-preview-09-2025)</string>
+    <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
+    <string name="step4_live_model_hint">If the Live connection fails or does not answer within 4 seconds, it switches automatically to VAD continuous mode (using the step 3 model above).</string>
+    <string name="btn_handsfree_start">🎙️ Start hands-free now</string>
+    <string name="btn_handsfree_stop">⏹ Stop hands-free</string>
+    <string name="overlay_handsfree_start">🎙️ Start hands-free</string>
+    <string name="overlay_handsfree_stop">⏹ Stop hands-free</string>
+    <string name="hf_engine_connecting">Connecting…</string>
+    <string name="hf_engine_live">Live WebSocket</string>
+    <string name="hf_engine_vad">VAD continuous mode</string>
+    <string name="hf_main_status_idle">Current status: stopped</string>
+    <string name="hf_main_status_fmt">Current engine: %1$s</string>
+    <string name="hf_main_status_paused_fmt">Current engine: %1$s · paused for sensitive app protection ⚠️</string>
+    <string name="hf_main_status_starting">Starting hands-free…</string>
+    <string name="hf_status_connecting_live">Connecting Live WebSocket…</string>
+    <string name="hf_status_live_ready">Hands-free is on (Live) — just speak</string>
+    <string name="hf_status_vad_ready">Hands-free is on (VAD) — just speak</string>
+    <string name="hf_status_hearing">Listening…</string>
+    <string name="hf_status_thinking">Thinking… (understanding your speech)</string>
+    <string name="hf_status_busy_ask_ai">Cannot start hands-free while Ask AI is in use</string>
+    <string name="hf_status_busy_handsfree">Ask AI is unavailable while hands-free is on</string>
+    <string name="hf_reason_live_timeout">Live setup timed out</string>
+    <string name="hf_reason_live_start_failed">Live failed to start</string>
+    <string name="hf_one_minute_left">Hands-free mode will stop automatically in 1 minute.</string>
+    <string name="hf_stopped_timeout">Hands-free mode ended safely after 10 minutes.</string>
+    <string name="hf_stopped_by_button">Hands-free mode stopped.</string>
+    <string name="hf_stopped_by_voice">Hands-free mode stopped by voice.</string>
+    <string name="hf_stopped_emergency">Hands-free emergency stop!</string>
+    <string name="hf_stopped_service">Hands-free stopped because the floating controller closed.</string>
+    <string name="hf_sensitive_paused_fmt">Sensitive app (%1$s) is in front — screen sharing and actions are paused</string>
+    <string name="hf_sensitive_resumed">Left the sensitive app — hands-free resumed</string>
+    <string name="hf_error_no_mic">Could not open the microphone, so hands-free could not start</string>
+    <string name="hf_tool_ok_fmt">Action %1$s done ✅</string>
+    <string name="hf_tool_fail_fmt">Action %1$s failed</string>
+    <string name="toast_mic_required_for_handsfree">Please allow microphone permission to use hands-free.</string>
+    <string name="log_hf_started">Hands-free mode started</string>
+    <string name="log_hf_start_requested">Hands-free start requested</string>
+    <string name="log_hf_stop_requested">Hands-free stop requested</string>
+    <string name="log_hf_start_failed_fmt">Hands-free failed to start: %1$s</string>
+    <string name="log_hf_live_connecting_fmt">Connecting Live WebSocket (model: %1$s)…</string>
+    <string name="log_hf_live_ready_fmt">Live WebSocket connected (model: %1$s)</string>
+    <string name="log_hf_live_parse_error_fmt">Could not parse a Live message: %1$s</string>
+    <string name="log_hf_live_screen_fmt">Live screen frames started: JPEG %1$d KB (about 1 per second)</string>
+    <string name="log_hf_fallback_fmt">Live unavailable (%1$s) → switched automatically to VAD continuous mode</string>
+    <string name="log_hf_vad_started">VAD continuous mode started (listening without any button)</string>
+    <string name="log_hf_vad_sending_fmt">VAD speech captured → sending to Gemini (WAV %1$d KB, model: %2$s)</string>
+    <string name="log_hf_heard_fmt">Heard: %1$s</string>
+    <string name="log_hf_stop_by_voice_fmt">Stop command detected (%1$s) → hands-free ended</string>
+    <string name="log_hf_barge_in">User voice detected → interrupted the model audio (barge-in)</string>
+    <string name="log_hf_audio_player_failed">Could not create the audio player (AudioTrack)</string>
+    <string name="log_hf_emergency_stop">Bubble long-press → hands-free emergency stop</string>
+    <string name="log_hf_capture_consent_opened">Opened the screen-sharing consent dialog before starting hands-free</string>
+    <string name="log_hf_capture_started">Screen capture session started → starting hands-free</string>
+    <string name="log_hf_start_without_screen">Starting hands-free without screen sharing (UI text only)</string>
+    <string name="log_audio_resumed_after_handsfree">Hands-free ended; microphone sensing resumed</string>
+    <string name="overlay_notification_text_handsfree_live">Hands-free is on (Live WebSocket) — just speak</string>
+    <string name="overlay_notification_text_handsfree_vad">Hands-free is on (VAD continuous mode) — just speak</string>
 </resources>

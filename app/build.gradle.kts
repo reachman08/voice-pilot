@@ -11,8 +11,8 @@ android {
         applicationId = "com.jihoon.voicepilot"
         minSdk = 33
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
 
     buildTypes {
@@ -32,7 +32,8 @@ android {
 }
 
 dependencies {
-    // 1~3단계는 외부 라이브러리 없이 안드로이드 기본 API만 사용합니다.
-    // (Gemini 호출도 HttpURLConnection + org.json, JSON 해석도 org.json 사용)
+    // 4단계: Gemini Live API 실시간 WebSocket 스트리밍용 (OkHttp WebSocket, pingInterval 10초)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // 1~3단계 기능은 안드로이드 기본 API + org.json 으로 동작합니다.
     // (Kotlin 표준 라이브러리는 Kotlin 플러그인이 자동으로 넣어 줍니다.)
 }
