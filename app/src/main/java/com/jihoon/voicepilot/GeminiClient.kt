@@ -5,6 +5,7 @@ import android.os.Looper
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -35,6 +36,12 @@ object GeminiClient {
     private const val MAX_OUTPUT_TOKENS = 800
     private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
     private const val MAX_ACTIONS = 5
+
+    /** 0.5.1: 예비 모델 시도 1회당 연결·읽기 타임아웃 (12초) */
+    private const val FALLBACK_TIMEOUT_MS = 12_000
+
+    /** 0.5.1: 한 번에 시도하는 예비 모델 최대 개수 */
+    private const val MAX_FALLBACK_MODELS = 3
 
     /** Gemini 에 보낼 질문 한 건 */
     data class Query(
@@ -129,7 +136,7 @@ Scroll direction always means the part of the CONTENT the user wants to see, NOT
 
 Only include actions when the user explicitly wants something done on the phone. Never invent actions. If you cannot tell the answer, say so briefly in "speech" with "actions": []. If the user asks for something phone actions cannot do, explain briefly.
 "lang" is the ISO language code of your answer (for example ko, ja, en).
-"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). "stop" must be true ONLY when the user is telling the assistant to stop or quit hands-free mode (for example: 그만, 스톱, 중지, 종료, stop, ストップ, やめて, 止めて). Do NOT set "stop" to true for media playback commands such as 일시정지, 멈춰, pause, 一時停止 — use media_pause or click_text for those. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
+"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). "stop" must be true ONLY when the user clearly asks to end hands-free mode or VoicePilot itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -167,7 +174,7 @@ Only include actions when the user explicitly wants something done on the phone.
     private fun execute(query: Query): Reply {
         val apiKey = query.apiKey.trim()
         if (apiKey.isEmpty()) return Reply(false, error = "missing API key")
-        val model = normalizeModel(query.model)
+        val primaryModel = normalizeModel(query.model)
 
         val parts = JSONArray()
 
@@ -209,46 +216,142 @@ Only include actions when the user explicitly wants something done on the phone.
             )
         }
 
+        val payload = body.toString().toByteArray(Charsets.UTF_8)
+
+        // ① 지금 선택된 모델을 먼저 호출합니다.
+        val first = attemptModel(apiKey, primaryModel, payload, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+        if (first.reply != null) return first.reply
+        val firstError = first.error ?: "unknown error"
+        if (!first.transient) {
+            return Reply(false, error = firstError)
+        }
+
+        // ② 0.5.1: HTTP 503 · 429 · 타임아웃 · 일시적 네트워크 오류면
+        //    사용자에게 에러를 보여 주기 전에 예비 모델을 순서대로 자동 재시도합니다.
+        val candidates = fallbackCandidates(primaryModel)
+        if (candidates.isEmpty()) {
+            return Reply(false, error = firstError)
+        }
+        logWithContext(R.string.log_model_fallback_try_fmt, primaryModel, firstError, candidates.joinToString(", "))
+
+        var lastError = firstError
+        for (model in candidates) {
+            val next = attemptModel(apiKey, model, payload, FALLBACK_TIMEOUT_MS, FALLBACK_TIMEOUT_MS)
+            if (next.reply != null) {
+                // 성공하면 VoicePilotLog 에만 남기고, 사용자에게는 에러 없이 정상 답변·액션을 돌려줍니다.
+                logWithContext(R.string.log_model_fallback_success_fmt, model)
+                return next.reply
+            }
+            lastError = next.error ?: lastError
+        }
+
+        // 모든 예비 모델이 실패했을 때만 마지막 오류를 표시합니다.
+        logWithContext(R.string.log_model_fallback_failed_fmt, candidates.joinToString(", "), lastError)
+        return Reply(false, error = lastError)
+    }
+
+    /** 0.5.1: 모델 한 개 호출 결과. transient=true 면 다른 예비 모델로 재시도할 가치가 있는 일시적 오류입니다. */
+    private data class Attempt(
+        val reply: Reply? = null,
+        val error: String? = null,
+        val transient: Boolean = false
+    )
+
+    /** 0.5.1: 모델 한 개에 generateContent 요청을 한 번 보냅니다. */
+    private fun attemptModel(
+        apiKey: String,
+        model: String,
+        payload: ByteArray,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int
+    ): Attempt {
         val encodedModel = URLEncoder.encode(model, "UTF-8").replace("+", "%20")
         val encodedKey = URLEncoder.encode(apiKey, "UTF-8").replace("+", "%20")
         val url = URL("$API_BASE$encodedModel:generateContent?key=$encodedKey")
 
-        val connection = url.openConnection() as HttpURLConnection
+        var connection: HttpURLConnection? = null
         try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Accept", "application/json")
+            val conn = url.openConnection() as HttpURLConnection
+            connection = conn
+            conn.requestMethod = "POST"
+            conn.connectTimeout = connectTimeoutMs
+            conn.readTimeout = readTimeoutMs
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("Accept", "application/json")
 
-            val payload = body.toString().toByteArray(Charsets.UTF_8)
-            connection.outputStream.use { out -> out.write(payload) }
+            conn.outputStream.use { out -> out.write(payload) }
 
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
             if (code !in 200..299) {
-                return Reply(false, error = describeHttpError(code, responseText))
+                return Attempt(error = describeHttpError(code, responseText), transient = isTransientHttpCode(code))
             }
             if (responseText.isBlank()) {
-                return Reply(false, error = "empty response (HTTP $code)")
+                return Attempt(error = "empty response (HTTP $code)", transient = true)
             }
 
             val modelText = extractCandidateText(responseText)
-                ?: return Reply(false, error = describeEmptyCandidate(responseText))
+                ?: return Attempt(error = describeEmptyCandidate(responseText), transient = false)
             if (modelText.isBlank()) {
-                return Reply(false, error = "empty model reply")
+                return Attempt(error = "empty model reply", transient = true)
             }
-            return parseReply(modelText)
+            return Attempt(reply = parseReply(modelText))
+        } catch (e: IOException) {
+            // SocketTimeoutException · UnknownHostException · ConnectException 등은 일시적 오류로 보고 재시도합니다.
+            val name = e.javaClass.simpleName
+            val detail = e.message?.takeIf { it.isNotBlank() }?.let { "$name: $it" } ?: name
+            return Attempt(error = detail, transient = true)
+        } catch (e: Exception) {
+            return Attempt(error = e.message ?: e.javaClass.simpleName, transient = false)
         } finally {
             try {
-                connection.disconnect()
+                connection?.disconnect()
             } catch (e: Exception) {
                 // 연결 해제 실패는 무시합니다.
             }
         }
+    }
+
+    /** 0.5.1: HTTP 503 · 429 와 흔한 일시적 서버 오류(500 · 502 · 504 · 408)인지 판단합니다. */
+    private fun isTransientHttpCode(code: Int): Boolean =
+        code == 408 || code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+
+    /**
+     * 0.5.1: 예비 모델 목록. 원격 config.json 의 fallbackModels 를 우선 쓰고,
+     * 없으면 내장 기본 목록(gemini-2.5-flash → gemini-3.5-flash → gemini-flash-latest)을 씁니다.
+     * 지금 모델과 같은 이름과 중복은 빼고, 최대 3개까지만 시도합니다.
+     */
+    private fun fallbackCandidates(primaryModel: String): List<String> {
+        val configured = try {
+            RemoteConfigManager.fallbackModels()
+        } catch (e: Exception) {
+            RemoteConfigManager.DEFAULT_FALLBACK_MODELS
+        }
+        val out = ArrayList<String>()
+        val seen = HashSet<String>()
+        seen.add(primaryModel.lowercase(Locale.ROOT))
+        for (raw in configured) {
+            val model = normalizeModel(raw)
+            if (model.isEmpty()) continue
+            if (!seen.add(model.lowercase(Locale.ROOT))) continue
+            out.add(model)
+            if (out.size >= MAX_FALLBACK_MODELS) break
+        }
+        return out
+    }
+
+    /** 0.5.1: GeminiPrefs 가 기억해 둔 앱 Context 로 로그 문자열을 만들어 VoicePilotLog 에만 남깁니다. */
+    private fun logWithContext(resId: Int, vararg args: Any) {
+        val message = try {
+            val ctx = GeminiPrefs.appContextOrNull() ?: return
+            ctx.getString(resId, *args)
+        } catch (e: Exception) {
+            return
+        }
+        if (message.isNotBlank()) VoicePilotLog.add(message)
     }
 
     private fun inlineData(mimeType: String, bytes: ByteArray): JSONObject =

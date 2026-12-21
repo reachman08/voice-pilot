@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
 import java.io.ByteArrayOutputStream
@@ -53,6 +54,8 @@ class VoiceQueryRecorder(
 
     private var worker: Thread? = null
     private var audioRecord: AudioRecord? = null
+    /** 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)를 켜 둡니다. */
+    private var gainControl: AutomaticGainControl? = null
 
     private val pcmOut = ByteArrayOutputStream()
 
@@ -104,6 +107,19 @@ class VoiceQueryRecorder(
             return false
         }
 
+        // 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)도 함께 켭니다.
+        try {
+            if (AutomaticGainControl.isAvailable()) {
+                val agc = AutomaticGainControl.create(record.audioSessionId)
+                if (agc != null) {
+                    agc.enabled = true
+                    gainControl = agc
+                }
+            }
+        } catch (e: Exception) {
+            gainControl = null
+        }
+
         synchronized(pcmOut) { pcmOut.reset() }
         stopRequested = false
         autoStopped = false
@@ -138,7 +154,8 @@ class VoiceQueryRecorder(
         val pcm = synchronized(pcmOut) { pcmOut.toByteArray() }
         val minBytes = (SAMPLE_RATE * 2 * MIN_DURATION_MS / 1000).toInt()
         if (pcm.size < minBytes) return null
-        return encodeWav(pcm, SAMPLE_RATE)
+        // 0.5.1: 작은 목소리는 WAV 로 묶기 전에 자동으로 키워 Gemini 인식률을 높입니다.
+        return encodeWav(normalizePcm16(pcm), SAMPLE_RATE)
     }
 
     /** 녹음을 버리고 아무것도 보내지 않습니다. */
@@ -212,6 +229,12 @@ class VoiceQueryRecorder(
             } catch (e: Exception) {
                 // 무시합니다.
             }
+            try {
+                gainControl?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            gainControl = null
             if (audioRecord === record) audioRecord = null
             recording = false
             if (finishedNormally && !autoStopped) {
@@ -219,7 +242,7 @@ class VoiceQueryRecorder(
                 worker = null
                 val pcm = synchronized(pcmOut) { pcmOut.toByteArray() }
                 val minBytes = (SAMPLE_RATE * 2 * MIN_DURATION_MS / 1000).toInt()
-                val wav = if (pcm.size >= minBytes) encodeWav(pcm, SAMPLE_RATE) else null
+                val wav = if (pcm.size >= minBytes) encodeWav(normalizePcm16(pcm), SAMPLE_RATE) else null
                 post {
                     if (wav != null) {
                         listener.onAutoStopped(wav)
@@ -248,6 +271,48 @@ class VoiceQueryRecorder(
 
         private const val CHUNK_MS = 100L
         private const val CHUNK_SAMPLES = 1600 // 16kHz 에서 100ms (1600 샘플)
+
+        // 0.5.1: 작은 목소리 자동 음량 증폭 (Software Auto-Gain / Normalization)
+        const val AUTO_GAIN_TARGET_PEAK = 20_000 // 목표 피크 진폭 (약 -4dBFS)
+        const val AUTO_GAIN_MAX_MULTIPLIER = 6.0 // 최대 선형 증폭 배율
+        const val AUTO_GAIN_MIN_PEAK = 120 // 이보다 작으면 완전 무음/초저잡음으로 보고 증폭하지 않음
+
+        /**
+         * 0.5.1: 16-bit PCM(리틀엔디언) 샘플의 피크 진폭을 측정해
+         * 목표 피크(20000)까지 최대 6배로 선형 증폭합니다. [-32767, 32767] 로 클리핑해 안전합니다.
+         * 피크가 이미 목표 이상이면 그대로 두고, 피크 < 120 인 완전 무음/초저잡음도 그대로 둡니다.
+         */
+        fun normalizePcm16(pcm: ByteArray): ByteArray {
+            if (pcm.size < 2) return pcm
+            var peak = 0
+            var i = 0
+            while (i + 1 < pcm.size) {
+                val lo = pcm[i].toInt() and 0xFF
+                val hi = pcm[i + 1].toInt()
+                val v = (hi shl 8) or lo
+                val a = if (v < 0) -v else v
+                if (a > peak) peak = a
+                i += 2
+            }
+            if (peak < AUTO_GAIN_MIN_PEAK) return pcm
+            var gain = AUTO_GAIN_TARGET_PEAK.toDouble() / peak.toDouble()
+            if (gain > AUTO_GAIN_MAX_MULTIPLIER) gain = AUTO_GAIN_MAX_MULTIPLIER
+            if (gain <= 1.0) return pcm
+            val out = ByteArray(pcm.size)
+            i = 0
+            while (i + 1 < pcm.size) {
+                val lo = pcm[i].toInt() and 0xFF
+                val hi = pcm[i + 1].toInt()
+                val v = (hi shl 8) or lo
+                var scaled = (v * gain).toInt()
+                if (scaled > 32767) scaled = 32767
+                if (scaled < -32767) scaled = -32767
+                out[i] = (scaled and 0xFF).toByte()
+                out[i + 1] = ((scaled shr 8) and 0xFF).toByte()
+                i += 2
+            }
+            return out
+        }
 
         /** 16-bit 모노 PCM 데이터를 WAV(RIFF) 파일 바이트로 감쌉니다. */
         fun encodeWav(pcm: ByteArray, sampleRate: Int): ByteArray {

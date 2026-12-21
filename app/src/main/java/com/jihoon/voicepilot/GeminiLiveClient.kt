@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -70,7 +71,7 @@ class GeminiLiveClient(
         /** 툴 실행 결과 (메인 스레드) */
         fun onToolExecuted(name: String, ok: Boolean) {}
 
-        /** 사용자가 "그만/정지/스톱/stop/ストップ" 이라고 해서 stop_hands_free 툴이 호출됨 (메인 스레드) */
+        /** 0.5.1: "핸즈프리 종료/보이스파일럿 꺼/stop hands free/quit voicepilot/ハンズフリー終了" 처럼 핸즈프리 자체를 끌 때만 stop_hands_free 툴이 호출됨 (메인 스레드) */
         fun onStopRequested() {}
 
         /** 연결 실패/종료/오류 (세션당 한 번, 메인 스레드) */
@@ -103,6 +104,7 @@ class GeminiLiveClient(
     // ---- 마이크 입력 ----
     private var audioRecord: AudioRecord? = null
     private var echoCanceler: AcousticEchoCanceler? = null
+    private var gainControl: AutomaticGainControl? = null
     private var micThread: Thread? = null
 
     // ---- 화면 입력 ----
@@ -622,7 +624,7 @@ class GeminiLiveClient(
         declarations.put(
             declaration(
                 "stop_hands_free",
-                "Stop and end the hands-free voice session. Call this immediately when the user says stop, 그만, 정지, 스톱, ストップ, やめて, or asks to end hands-free mode.",
+                "Stop and end the hands-free voice session. Call this ONLY when the user clearly asks to end hands-free mode or VoicePilot itself — for example \"핸즈프리 종료\", \"핸즈프리 정지\", \"핸즈프리 꺼\", \"보이스파일럿 종료\", \"보이스파일럿 꺼\", \"stop hands free\", \"quit voicepilot\", \"ハンズフリー終了\". NEVER call this for video, music, or action stop requests such as \"영상 정지\", \"그만\", \"그만해\", \"스톱\", \"멈춰\", \"stop\", \"정지\", \"ストップ\", \"やめて\", \"일시정지\", \"pause\" — use media_pause (or the matching media/action tool) for those instead.",
                 JSONObject(),
                 null
             )
@@ -965,6 +967,18 @@ class GeminiLiveClient(
         } catch (e: Exception) {
             echoCanceler = null
         }
+        // 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)도 함께 켭니다.
+        try {
+            if (AutomaticGainControl.isAvailable()) {
+                val agc = AutomaticGainControl.create(record.audioSessionId)
+                if (agc != null) {
+                    agc.enabled = true
+                    gainControl = agc
+                }
+            }
+        } catch (e: Exception) {
+            gainControl = null
+        }
         audioRecord = record
         val thread = Thread({ micLoop(record) }, "VoicePilotLiveMic")
         thread.isDaemon = true
@@ -1073,6 +1087,12 @@ class GeminiLiveClient(
                 // 무시합니다.
             }
             echoCanceler = null
+            try {
+                gainControl?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            gainControl = null
         }
     }
 
@@ -1319,7 +1339,7 @@ Tool guidance:
 - Media pause/pause: when the screen is ON and YouTube (or another video/music app) is visible, prefer the on-screen controls — tap the video with click_pct to show the controls, then click_text "일시정지" (or "Pause" / "一時停止"); if the control is already visible, click_text right away. When the screen is off, locked, or the media app is in the background, use the OS-level media keys below.
 - Media playback and volume (OS-level media keys and volume APIs; they work even while the screen is off or locked): "재생해", "다시 틀어" -> media_play; "일시정지", "멈춰", "pause" -> media_pause; "재생 멈춰" -> media_toggle; "다음 곡", "다음 영상" -> media_next; "이전 곡" -> media_previous; "소리 키워" -> volume_up; "소리 줄여" -> volume_down; "음소거" -> volume_mute. Call these tools immediately instead of tapping the screen, and never ask the user to unlock the screen for them. "일시정지" / "멈춰" / "pause" / "一時停止" mean media_pause, NOT stop_hands_free.
 After the tool result arrives, say briefly what you did.
-If the user says stop, 그만, 스톱, ストップ, やめて, 止めて, 종료 or otherwise wants to end hands-free mode, immediately call the stop_hands_free tool and say a short goodbye.
+Call stop_hands_free ONLY when the user clearly asks to end hands-free mode or VoicePilot itself — for example "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了" — then say a short goodbye. NEVER call stop_hands_free for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause": for those use the matching media/action tool (for example media_pause, click_text) and keep the session running.
 If the user is only chatting or asking a question, answer briefly without calling a tool. If you cannot read the screen, say so briefly."""
     }
 }

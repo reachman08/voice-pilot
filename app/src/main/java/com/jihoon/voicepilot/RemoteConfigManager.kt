@@ -17,6 +17,7 @@ import java.net.URL
  *  - extraPromptRules  → GeminiClient(3단계 REST)·GeminiLiveClient(4단계 Live) 시스템 프롬프트 끝에 덧붙이는 최신 규칙
  *  - extraAppAliases   → ActionExecutor.launchAppByNameOrPackage 가 함께 보는 앱 이름 → 패키지명 별칭
  *  - vadMinRms, vadSilenceMs → 사용자가 민감도를 직접 고르지 않았을 때 적용하는 VAD 기본값
+ *  - fallbackModels (0.5.1) → 기본 모델이 503/429/타임아웃 등으로 실패할 때 순서대로 시도할 예비 모델 목록
  *
  * 오프라인·실패·JSON 오류가 나도 앱은 죽지 않고 "기존 캐시 → 내장 기본값" 순서로 안전하게 폴백합니다.
  */
@@ -40,9 +41,16 @@ object RemoteConfigManager {
     private const val MAX_CONFIG_BYTES = 64 * 1024
 
     /** 내장 VAD 기본값 (원격 값도, 사용자의 직접 선택도 없을 때) */
-    const val DEFAULT_VAD_MIN_RMS = 350.0
-    const val DEFAULT_VAD_NOISE_FACTOR = 2.4
+    const val DEFAULT_VAD_MIN_RMS = 220.0 // 0.5.1: 350 → 220 (작은 목소리도 놓치지 않게)
+    const val DEFAULT_VAD_NOISE_FACTOR = 2.0 // 0.5.1: 2.4 → 2.0
     const val DEFAULT_VAD_SILENCE_MS = 1200
+
+    /** 0.5.1: 예비 모델 기본 목록 (config.json 의 fallbackModels 가 없거나 비었을 때) */
+    val DEFAULT_FALLBACK_MODELS: List<String> = listOf(
+        "gemini-2.5-flash",
+        "gemini-3.5-flash",
+        "gemini-flash-latest"
+    )
 
     /** 사용자가 직접 고른 음성 민감도 값 (SharedPreferences 에 저장되는 문자열) */
     const val SENSITIVITY_LOW = "low"
@@ -58,7 +66,8 @@ object RemoteConfigManager {
         val extraPromptRules: String = "",
         val extraAppAliases: Map<String, String> = emptyMap(),
         val vadMinRms: Double? = null,
-        val vadSilenceMs: Int? = null
+        val vadSilenceMs: Int? = null,
+        val fallbackModels: List<String> = RemoteConfigManager.DEFAULT_FALLBACK_MODELS
     )
 
     /** 원격 설정 갱신 결과 */
@@ -135,6 +144,14 @@ object RemoteConfigManager {
     }
 
     fun extraAppAliases(context: Context): Map<String, String> = get(context).extraAppAliases
+
+    /** 0.5.1: 예비 모델 목록 (원격 설정 → 내장 기본 목록 순서) */
+    fun fallbackModels(context: Context): List<String> =
+        get(context).fallbackModels.ifEmpty { DEFAULT_FALLBACK_MODELS }
+
+    /** Context 없이 부르는 버전 (GeminiClient 전용) */
+    fun fallbackModels(): List<String> =
+        get().fallbackModels.ifEmpty { DEFAULT_FALLBACK_MODELS }
 
     /**
      * 인터넷에서 config.json 을 다시 받아와 SharedPreferences 에 저장합니다.
@@ -229,7 +246,8 @@ object RemoteConfigManager {
         return try {
             val obj = JSONObject(raw)
             obj.has("latestVersionCode") || obj.has("latestVersionName") ||
-                obj.has("extraPromptRules") || obj.has("extraAppAliases") || obj.has("apkUrl")
+                obj.has("extraPromptRules") || obj.has("extraAppAliases") || obj.has("apkUrl") ||
+                obj.has("fallbackModels")
         } catch (e: Exception) {
             false
         }
@@ -252,6 +270,17 @@ object RemoteConfigManager {
             }
             val minRms = obj.optDouble("vadMinRms", Double.NaN)
             val silence = obj.optInt("vadSilenceMs", -1)
+            // 0.5.1: 예비 모델 순서 (fallbackModels 배열). 비었으면 내장 기본 목록을 씁니다.
+            val fallback = ArrayList<String>()
+            val fallbackSet = HashSet<String>()
+            val fallbackArray = obj.optJSONArray("fallbackModels")
+            if (fallbackArray != null) {
+                for (i in 0 until fallbackArray.length()) {
+                    val name = fallbackArray.optString(i, "").trim()
+                        .removePrefix("models/").trimStart('/')
+                    if (name.isNotEmpty() && fallbackSet.add(name.lowercase())) fallback.add(name)
+                }
+            }
             Config(
                 latestVersionCode = obj.optInt("latestVersionCode", 0),
                 latestVersionName = obj.optString("latestVersionName", "").trim(),
@@ -260,7 +289,8 @@ object RemoteConfigManager {
                 extraPromptRules = obj.optString("extraPromptRules", "").trim(),
                 extraAppAliases = aliases,
                 vadMinRms = if (minRms.isFinite() && minRms > 0 && minRms < 5000) minRms else null,
-                vadSilenceMs = if (silence in 300..4000) silence else null
+                vadSilenceMs = if (silence in 300..4000) silence else null,
+                fallbackModels = if (fallback.isNotEmpty()) fallback else DEFAULT_FALLBACK_MODELS
             )
         } catch (e: Exception) {
             Config()
@@ -294,7 +324,7 @@ object RemoteConfigManager {
                 manual = true
             )
             SENSITIVITY_HIGH -> return VadParams(
-                minRms = 180.0,
+                minRms = 110.0, // 0.5.1: 180 → 110 (작은 목소리도 민감하게)
                 noiseFactor = 1.7,
                 endSilenceMs = 1000,
                 manual = true

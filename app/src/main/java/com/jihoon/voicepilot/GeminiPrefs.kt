@@ -29,10 +29,13 @@ object GeminiPrefs {
     @Volatile
     private var appContext: Context? = null
 
-    /** 4.2: Context 없이 쓰는 곳(GeminiClient)을 위해 앱 Context 를 한 번 기억해 둡니다. */
+    /** Context 없이 쓰는 곳(GeminiClient)을 위해 앱 Context 를 한 번 기억해 둡니다. */
     fun init(context: Context) {
         appContext = context.applicationContext
     }
+
+    /** 0.5.1: GeminiClient 가 로그 문자열(strings.xml)을 만들 때 쓰는 앱 Context */
+    fun appContextOrNull(): Context? = appContext
 
     /** 기본 모델 (바꾸고 싶으면 메인 화면 모델 칸에서 바꿉니다) */
     const val DEFAULT_MODEL = "gemini-3.5-flash-lite"

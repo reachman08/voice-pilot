@@ -7,6 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -30,7 +31,8 @@ import kotlin.math.sqrt
  *       ScreenCaptureService.captureJpeg + dumpCurrentUi() 와 함께 기존 3단계 GeminiClient(REST)로 전송
  *     · 자막 표시 + TtsSpeaker 음성 출력 + action 실행 → TtsSpeaker 발화가 완전히 끝날 때까지
  *       마이크 입력을 게이트(에코 방지)한 뒤 자동으로 다시 대기 상태로 복귀
- *     · 사용자 말에 "그만 / 정지 / 스톱 / stop / ストップ / やめて" 등이 포함되면 세션 자동 종료
+ *     · 0.5.1: "핸즈프리 종료 / 핸즈프리 정지 / 핸즈프리 꺼 / 보이스파일럿 종료 / stop hands free / quit voicepilot / ハンズフリー終了" 처럼
+ *       핸즈프리·VoicePilot 자체를 끄라고 명확히 말할 때만 세션 종료 ("정지·그만·스톱" 같은 짧은 단어로는 끄지 않음)
  * - 안전장치:
  *     · 10분 자동 종료 타이머 (9분에 1분 남음 안내, 10분에 안전 종료)
  *     · 민감 앱(은행·결제·비밀번호 관리자) 포그라운드 감지 시 화면/마이크 전송과 조작을 멈추고 일시정지 안내
@@ -76,6 +78,9 @@ class HandsFreeSessionManager(
     private var vadLoop: VadLoop? = null
     private var switchedToVad = false
 
+    /** 0.5.1: VAD AudioRecord 일시 오류 연속 실패 횟수 (0.8초 뒤 자동 재시작, 연속 3회 실패 시에만 종료) */
+    private var vadErrorCount = 0
+
     /** 4.1: Live 모드에서 마지막으로 표시한 내 말 받아쓰기 (같은 문장을 반복 기록하지 않기 위해) */
     private var lastLiveHeard = ""
 
@@ -116,6 +121,7 @@ class HandsFreeSessionManager(
 
         running = true
         switchedToVad = false
+        vadErrorCount = 0
         pausedForSensitive = false
         activePackage = null
         engine = Engine.NONE
@@ -167,6 +173,7 @@ class HandsFreeSessionManager(
             // 무시합니다.
         }
         vadLoop = null
+        vadErrorCount = 0
 
         engine = Engine.NONE
         state = State.IDLE
@@ -524,10 +531,8 @@ class HandsFreeSessionManager(
         val vad = VadLoop()
         vadLoop = vad
         if (!vad.start()) {
-            val msg = context.getString(R.string.hf_error_no_mic)
-            listener.onStatus(msg)
-            notifySubtitle(msg)
-            stop(msg)
+            // 0.5.1: 즉시 종료하지 않고 onVadError 의 자동 재시작(0.8초 뒤, 연속 3회 실패 시에만 종료)으로 넘깁니다.
+            onVadError(context.getString(R.string.hf_error_no_mic))
             return
         }
         if (pausedForSensitive) {
@@ -562,6 +567,8 @@ class HandsFreeSessionManager(
         private var worker: Thread? = null
         private var record: AudioRecord? = null
         private var echoCanceler: AcousticEchoCanceler? = null
+        /** 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)를 켜 둡니다. */
+        private var gainControl: AutomaticGainControl? = null
 
         fun start(): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -608,6 +615,18 @@ class HandsFreeSessionManager(
             } catch (e: Exception) {
                 echoCanceler = null
             }
+            // 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)도 함께 켭니다.
+            try {
+                if (AutomaticGainControl.isAvailable()) {
+                    val agc = AutomaticGainControl.create(rec.audioSessionId)
+                    if (agc != null) {
+                        agc.enabled = true
+                        gainControl = agc
+                    }
+                }
+            } catch (e: Exception) {
+                gainControl = null
+            }
             record = rec
             alive = true
             processing = false
@@ -643,6 +662,12 @@ class HandsFreeSessionManager(
                 // 무시합니다.
             }
             echoCanceler = null
+            try {
+                gainControl?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            gainControl = null
             if (record === rec) {
                 record = null
                 try {
@@ -706,6 +731,8 @@ class HandsFreeSessionManager(
                     postToMain { onVadError(context.getString(R.string.log_audio_start_failed)) }
                     return
                 }
+                var healthyFrames = 0
+                var reportedHealthy = false
                 while (alive && running) {
                     val read = rec.read(frame, 0, VAD_FRAME_SAMPLES)
                     if (read < 0) {
@@ -713,6 +740,14 @@ class HandsFreeSessionManager(
                         break
                     }
                     if (read != VAD_FRAME_SAMPLES) continue
+                    // 0.5.1: VAD 루프가 실제로 오디오를 읽기 시작하면 자동 복구 성공으로 보고 연속 실패 횟수를 초기화합니다.
+                    if (!reportedHealthy) {
+                        healthyFrames++
+                        if (healthyFrames >= VAD_HEALTHY_FRAMES) {
+                            reportedHealthy = true
+                            postToMain { onVadHealthy() }
+                        }
+                    }
 
                     val now = SystemClock.elapsedRealtime()
                     val gated = paused || processing || TtsSpeaker.isSpeaking || !alive || !running
@@ -857,7 +892,11 @@ class HandsFreeSessionManager(
                             relativeSilenceMs = 0
                             if (activeMs >= MIN_ACTIVE_MS && totalMs >= MIN_UTTERANCE_MS) {
                                 processing = true
-                                val wav = VoiceQueryRecorder.encodeWav(pcmBytes, VAD_SAMPLE_RATE)
+                                // 0.5.1: 작은 목소리는 WAV 로 묶기 전에 자동으로 키워 Gemini 인식률을 높입니다.
+                                val wav = VoiceQueryRecorder.encodeWav(
+                                    VoiceQueryRecorder.normalizePcm16(pcmBytes),
+                                    VAD_SAMPLE_RATE
+                                )
                                 recalibrate = true
                                 postToMain { onVadUtterance(wav) }
                             } else {
@@ -896,6 +935,12 @@ class HandsFreeSessionManager(
                     // 무시합니다.
                 }
                 echoCanceler = null
+                try {
+                    gainControl?.release()
+                } catch (e: Exception) {
+                    // 무시합니다.
+                }
+                gainControl = null
             }
         }
 
@@ -922,12 +967,65 @@ class HandsFreeSessionManager(
         }
     }
 
+    /**
+     * 0.5.1: VAD AudioRecord 일시 오류 처리.
+     * 다른 앱과의 일시적인 마이크 충돌 등으로 한 번 실패했다고 곧바로 핸즈프리를 끄지 않고,
+     * 0.8초 뒤 VAD 루프를 자동으로 다시 시작합니다. 연속 3회 실패했을 때만 종료합니다.
+     */
     private fun onVadError(message: String) {
-        if (!running) return
-        listener.onLog(message)
-        listener.onStatus(message)
-        notifySubtitle(message)
-        stop(message)
+        if (!running || engine != Engine.VAD) return
+        vadErrorCount++
+        if (vadErrorCount >= MAX_VAD_ERROR_RETRIES) {
+            listener.onLog(context.getString(R.string.log_hf_vad_gave_up_fmt, vadErrorCount, message))
+            listener.onStatus(message)
+            notifySubtitle(message)
+            stop(message)
+            return
+        }
+        listener.onLog(context.getString(R.string.log_hf_vad_retry_fmt, message, vadErrorCount, MAX_VAD_ERROR_RETRIES))
+        listener.onStatus(context.getString(R.string.hf_status_vad_reconnecting))
+        notifySubtitle(context.getString(R.string.hf_status_vad_reconnecting))
+        mainHandler.postDelayed({
+            if (!running || engine != Engine.VAD) return@postDelayed
+            restartVadLoop()
+        }, VAD_ERROR_RETRY_DELAY_MS)
+    }
+
+    /** 0.5.1: 오류로 멈춘 VAD 루프를 새로 만들어 다시 시작합니다. */
+    private fun restartVadLoop() {
+        if (!running || engine != Engine.VAD) return
+        try {
+            vadLoop?.stop()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        val vad = VadLoop()
+        vadLoop = vad
+        if (!vad.start()) {
+            onVadError(context.getString(R.string.log_audio_start_failed))
+            return
+        }
+        if (pausedForSensitive) {
+            vad.pauseForSensitive(true)
+            setState(State.PAUSED_SENSITIVE, force = true)
+            return
+        }
+        if (TtsSpeaker.isSpeaking) {
+            setState(State.SPEAKING, force = true)
+        } else {
+            setState(State.LISTENING, force = true)
+        }
+        listener.onStatus(context.getString(R.string.hf_status_vad_ready))
+    }
+
+    /** 0.5.1: VAD 가 다시 정상적으로 프레임을 읽고 있음 → 연속 실패 횟수를 초기화합니다. */
+    private fun onVadHealthy() {
+        if (vadErrorCount > 0) {
+            vadErrorCount = 0
+            if (running && engine == Engine.VAD) {
+                listener.onLog(context.getString(R.string.log_hf_vad_recovered))
+            }
+        }
     }
 
     /** 4.2: 녹음된 소리가 너무 짧거나 말소리가 없어 버릴 때 (포커스 해제·다시 대기) */
@@ -1376,11 +1474,15 @@ class HandsFreeSessionManager(
         private const val MIN_UTTERANCE_MS = 420
         private const val MIN_NOISE_FLOOR = 30.0
         private const val MAX_NOISE_FLOOR = 4000.0
-        private const val MIN_SPEECH_RMS = 350.0 // 4.1: 550 → 350 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
-        private const val SPEECH_NOISE_FACTOR = 2.4 // 4.1: 3.0 → 2.4 (소음 바닥보다 조금만 커도 발화로 인식)
+        private const val MIN_SPEECH_RMS = 220.0 // 0.5.1: 350 → 220 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
+        private const val SPEECH_NOISE_FACTOR = 2.0 // 0.5.1: 2.4 → 2.0 (소음 바닥보다 조금만 커도 발화로 인식)
         private const val ECHO_GRACE_MS = 350L
         private const val ERROR_RESUME_DELAY_MS = 900L
         private const val TTS_WAIT_MAX_MS = 20_000L
+        // 0.5.1: VAD AudioRecord 일시 오류 자동 복구
+        private const val VAD_ERROR_RETRY_DELAY_MS = 800L
+        private const val MAX_VAD_ERROR_RETRIES = 3
+        private const val VAD_HEALTHY_FRAMES = 10 // 30ms × 10 = 약 0.3초 동안 정상으로 읽히면 복구 성공으로 간주
         // 5.0: 다중 스텝 자율 루프
         private const val MAX_AUTONOMOUS_TURNS = 3
         private const val MAX_ACTIONS_PER_TURN = 5
@@ -1397,12 +1499,23 @@ class HandsFreeSessionManager(
             "bitwarden", "1password", "lastpass", "keepass", "password"
         )
 
-        private val STOP_KEYWORDS = listOf(
-            "그만", "정지", "스톱", "중지", "종료",
-            "ストップ", "やめて", "止めて", "終了"
+        /**
+         * 0.5.1: 말로 핸즈프리를 끄는 것은 '핸즈프리/보이스파일럿 자체를 끄는' 명확한 표현만 인정합니다.
+         * 예) "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼",
+         *     "stop hands free", "quit voicepilot", "ハンズフリー終了".
+         * "정지", "그만", "스톱", "stop", "영상 정지", "그만해" 같은 짧은 단어나 미디어·동작 정지 명령은
+         * 더 이상 핸즈프리를 끄지 않습니다. (유튜브 대사에 섞여도 세션이 꺼지지 않게)
+         */
+        private val STOP_PHRASE_REGEX = Regex(
+            "(?i)(" +
+                "(?:핸즈프리|핸드프리|보이스\\s*파일럿|voice\\s*pilot|hands?[\\s-]*free|ハンズフリー|ボイス\\s*パイロット)" +
+                "(?:\\s*(?:모드|mode))?" +
+                "(?:\\s*(?:를|을|を))?" +
+                "\\s*(?:종료|정지|중지|그만|꺼|끄|해제|멈춰|stop|quit|exit|end|off|disable|終了|停止|やめ|止め|オフ)" +
+                "|" +
+                "(?:stop|quit|exit|end|turn\\s+off|disable)\\s+(?:the\\s+)?(?:hands?[\\s-]*free|voice\\s*pilot)" +
+                ")"
         )
-
-        private val STOP_WORD_REGEX = Regex("(?i)\\bstop\\b")
 
         /** 패키지 이름이 민감한 앱(은행·결제·비밀번호 관리자)인지 판단합니다. 우리 앱은 제외합니다. */
         fun isSensitivePackage(pkg: String?): Boolean {
@@ -1412,25 +1525,14 @@ class HandsFreeSessionManager(
             return SENSITIVE_KEYWORDS.any { lower.contains(it) }
         }
 
-        /** 사용자가 "그만 / 정지 / 스톱 / stop / ストップ …" 이라고 했는지 확인합니다. */
+        /**
+         * 0.5.1: 사용자가 핸즈프리·VoicePilot 자체를 끄라고 명확히 말했는지 확인합니다.
+         * 짧은 단어("정지", "그만", "스톱", "stop")만으로는 false 를 돌려줍니다.
+         */
         fun containsStopWord(text: String): Boolean {
             val clean = text.trim()
             if (clean.isEmpty()) return false
-            // 4.3: "일시정지", "一時停止", "재생 정지" 같은 미디어 일시정지 명령은 핸즈프리 종료가 아닙니다.
-            //       특히 "일시정지" 안의 "정지" 가 STOP_KEYWORDS 에 걸려 세션이 끊기는 것을 막습니다.
-            var normalized = clean
-            for (phrase in MEDIA_PAUSE_PHRASES) {
-                normalized = normalized.replace(phrase, "", ignoreCase = true)
-            }
-            normalized = normalized.replace(Regex("일시\\s*정지"), "")
-            if (normalized.isBlank()) return false
-            if (STOP_KEYWORDS.any { normalized.contains(it, ignoreCase = true) }) return true
-            return STOP_WORD_REGEX.containsMatchIn(normalized)
+            return STOP_PHRASE_REGEX.containsMatchIn(clean)
         }
-
-        /** 4.3: 핸즈프리 종료가 아니라 미디어 일시정지를 뜻하는 표현들 */
-        private val MEDIA_PAUSE_PHRASES = listOf(
-            "일시정지", "일시 정지", "재생 정지", "영상 정지", "음악 정지", "노래 정지", "一時停止"
-        )
     }
 }

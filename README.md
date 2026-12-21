@@ -1,4 +1,4 @@
-# VoicePilot · 5.0 (범용 폰 제어 · 다중 스텝 자율 루프 · 풍선말)
+# VoicePilot · 5.0.1 (503/429 자동 폴백 · 핸즈프리 안정화 · 작은 목소리 인식률 개선)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**입니다.
 5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 VP 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
@@ -14,9 +14,22 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 8 / versionName 0.5.0**
+- 버전: **versionCode 9 / versionName 0.5.1**
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0.1 변경 사항 (503/429 자동 폴백 · 핸즈프리 안정화 · 작은 목소리 인식률 개선)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 503/429/타임아웃 자동 예비 모델 폴백 | `GeminiClient.kt`, `RemoteConfigManager.kt`, `releases/config.json`, `GeminiPrefs.kt` | 지금 모델 호출이 HTTP 503·429·타임아웃(`SocketTimeoutException`)·`UnknownHostException` 등 일시적 오류로 실패하면 곧바로 에러를 보여 주지 않고 예비 모델(`gemini-2.5-flash` → `gemini-3.5-flash` → `gemini-flash-latest`, 중복 제거·최대 3개, 각 12초 타임아웃)을 순서대로 자동 재시도. 성공하면 `VoicePilotLog` 에만 `원래 모델 혼잡 → 예비 모델(…)로 자동 성공` 을 남기고 사용자에게는 정상 답변·액션을 반환. 모든 예비 모델이 실패할 때만 마지막 오류 표시. 예비 모델 순서는 `config.json` 의 `fallbackModels` 배열로 원격 변경 가능 |
+| 핸즈프리 오인 종료 방지 | `HandsFreeSessionManager.kt`, `GeminiClient.kt`, `GeminiLiveClient.kt` | `containsStopWord` 를 `"핸즈프리 종료/핸즈프리 정지/핸즈프리 꺼/보이스파일럿 종료/보이스파일럿 꺼/stop hands free/quit voicepilot/ハンズフリー終了"` 처럼 **핸즈프리·VoicePilot 자체를 끄는 명확한 표현**만 인정하도록 축소. `"정지·그만·스톱·stop·영상 정지"` 같은 말이나 유튜브 대사에는 세션이 꺼지지 않음. Gemini REST·Live 프롬프트와 `stop_hands_free` 툴 설명에도 `stop` 은 명확한 핸즈프리 종료 표현에만 쓰라고 명시 |
+| VAD 오류 자동 복구 | `HandsFreeSessionManager.kt` | `onVadError` 에서 즉시 종료하지 않고 0.8초 뒤 VAD 루프를 자동 재시작(연속 3회 실패 시에만 종료). 새 루프가 약 0.3초(10프레임) 정상으로 오디오를 읽으면 연속 실패 횟수 초기화 |
+| 작은 목소리 자동 음량 증폭 | `VoiceQueryRecorder.kt`, `HandsFreeSessionManager.kt` | WAV 로 묶기 전 16-bit PCM 피크 진폭을 측정해 목표 피크 20000(-4dBFS)까지 최대 6.0배 선형 증폭, `[-32767, 32767]` 클램프. 피크 < 120(완전 무음/초저잡음)이면 증폭하지 않음 |
+| 하드웨어 AGC · VAD 감도 상향 | `HandsFreeSessionManager.kt`, `GeminiLiveClient.kt`, `VoiceQueryRecorder.kt`, `RemoteConfigManager.kt`, `config.json` | `AudioRecord` 초기화 시 `AutomaticGainControl.create(audioSessionId)` 를 함께 활성화(가능할 때). VAD 기본(보통) 최소 발화 RMS 350 → 220, 높음 180 → 110, `SPEECH_NOISE_FACTOR` 2.4 → 2.0, `config.json` `vadMinRms` 220 |
+| 버전·다국어 | `app/build.gradle.kts`, `values*/strings.xml`, `releases/config.json` | `versionCode 9`, `versionName "0.5.1"`. 새 문자열 7개까지 세 언어 **385개 키 100% 동기화**. `config.json` `latestVersionCode: 9`, `latestVersionName: "0.5.1"`, `fallbackModels` 추가, 새 `releaseNotes` |
 
 ---
 
@@ -150,7 +163,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
    - Play 프로텍트 경고가 나오면 **설치** 또는 **무시하고 설치**를 누릅니다. (내가 직접 만든 디버그용 앱입니다)
 3. GitHub Actions의 빌드 결과에서도 받을 수 있습니다: **Actions → 최신 성공 빌드 → Artifacts → VoicePilot-debug-apk**.
 
-> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 8 / versionName 0.5.0)
+> 이전 단계 앱이 이미 설치되어 있으면 그대로 덮어 설치하면 됩니다. (versionCode 9 / versionName 0.5.1)
 > 0.4.2 부터는 앱 맨 위 **"앱 버전 &amp; 업데이트"** 카드의 **업데이트 &amp; 규칙 확인** 버튼으로 새 버전을 확인하고 **새 버전 내려받아 설치** 로 바로 설치할 수 있습니다.
 
 ---
@@ -269,7 +282,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.0, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.1, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/

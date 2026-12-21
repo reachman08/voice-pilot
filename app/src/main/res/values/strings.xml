@@ -433,4 +433,12 @@
     <string name="log_autoloop_recheck_fmt">Re-checking the screen after the action — waiting %1$d ms (turn %2$d/%3$d)</string>
     <string name="log_autoloop_max_reached_fmt">Autonomous loop reached the maximum of %1$d turns — finishing</string>
     <string name="overlay_speech_bubble_placeholder">🗣️ Question and answer appear here</string>
+    <!-- 5.0.1 · Automatic fallback model on 503/429/timeout · VAD transient error auto-recovery -->
+    <string name="log_model_fallback_try_fmt">Original model (%1$s) transient error (%2$s) → trying fallback model (%3$s) automatically</string>
+    <string name="log_model_fallback_success_fmt">Original model busy → succeeded automatically with fallback model (%1$s)</string>
+    <string name="log_model_fallback_failed_fmt">All fallback models (%1$s) failed → last error: %2$s</string>
+    <string name="log_hf_vad_retry_fmt">VAD error (%1$s) → auto-restarting in 0.8 s (%2$d/%3$d)</string>
+    <string name="hf_status_vad_reconnecting">Reconnecting the microphone…</string>
+    <string name="log_hf_vad_gave_up_fmt">VAD failed %1$d times in a row — ending hands-free mode: %2$s</string>
+    <string name="log_hf_vad_recovered">VAD recovered automatically — listening again</string>
 </resources>

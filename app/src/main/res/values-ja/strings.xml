@@ -429,4 +429,12 @@
     <string name="log_autoloop_recheck_fmt">操作後に画面を再確認 — %1$d ms 待って %2$d/%3$d ターン</string>
     <string name="log_autoloop_max_reached_fmt">自律ループの上限 %1$d ターンに達しました — 終了します</string>
     <string name="overlay_speech_bubble_placeholder">🗣️ 質問と回答がここに表示されます</string>
+    <!-- 5.0.1 · 503/429/タイムアウト時の自動予備モデルフォールバック · VAD 一時エラーの自動復旧 -->
+    <string name="log_model_fallback_try_fmt">元のモデル（%1$s）の一時エラー（%2$s）→ 予備モデル（%3$s）を自動試行</string>
+    <string name="log_model_fallback_success_fmt">元のモデルが混雑 → 予備モデル（%1$s）で自動成功</string>
+    <string name="log_model_fallback_failed_fmt">予備モデル（%1$s）も全て失敗 → 最後のエラー: %2$s</string>
+    <string name="log_hf_vad_retry_fmt">VAD エラー（%1$s）→ 0.8秒後に自動再起動（%2$d/%3$d）</string>
+    <string name="hf_status_vad_reconnecting">マイクを再接続しています…</string>
+    <string name="log_hf_vad_gave_up_fmt">VAD エラーが %1$d 回連続したためハンズフリーを終了します: %2$s</string>
+    <string name="log_hf_vad_recovered">VAD の自動復旧に成功 — 再び待機しています</string>
 </resources>
