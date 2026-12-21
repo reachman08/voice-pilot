@@ -25,7 +25,7 @@ import kotlin.math.sqrt
  *     즉시 자동으로 **VAD 연속 핸즈프리 모드**로 전환합니다. (어떤 Gemini API 키로도 버튼 없이 동작)
  * - VAD 연속 루프:
  *     · AudioRecord(16kHz, VOICE_COMMUNICATION + AcousticEchoCanceler)로 주변 소음 바닥을 자동 보정하며
- *       말소리 시작을 감지 → 녹음 → 0.9초 무음(발화 종료) 감지 시 WAV 로 묶어
+ *       말소리 시작을 감지 → 녹음 → 1.2초 무음(발화 종료) 감지 시 WAV 로 묶어
  *       ScreenCaptureService.captureJpeg + dumpCurrentUi() 와 함께 기존 3단계 GeminiClient(REST)로 전송
  *     · 자막 표시 + TtsSpeaker 음성 출력 + action 실행 → TtsSpeaker 발화가 완전히 끝날 때까지
  *       마이크 입력을 게이트(에코 방지)한 뒤 자동으로 다시 대기 상태로 복귀
@@ -75,6 +75,9 @@ class HandsFreeSessionManager(
     private var vadLoop: VadLoop? = null
     private var switchedToVad = false
 
+    /** 4.1: Live 모드에서 마지막으로 표시한 내 말 받아쓰기 (같은 문장을 반복 기록하지 않기 위해) */
+    private var lastLiveHeard = ""
+
     @Volatile
     private var pausedForSensitive = false
 
@@ -88,14 +91,14 @@ class HandsFreeSessionManager(
             val msg = context.getString(R.string.overlay_ai_no_key)
             listener.onLog(context.getString(R.string.log_gemini_no_key))
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             return false
         }
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             val msg = context.getString(R.string.overlay_ai_mic_needed)
             listener.onLog(context.getString(R.string.log_audio_no_permission))
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             return false
         }
 
@@ -157,6 +160,8 @@ class HandsFreeSessionManager(
         HandsFreeSessionManager.currentEngine = Engine.NONE
         HandsFreeSessionManager.currentState = State.IDLE
         HandsFreeSessionManager.sensitivePaused = false
+        lastLiveHeard = ""
+        lastSubtitle = ""
 
         try {
             listener.onEngineChanged(Engine.NONE)
@@ -169,6 +174,16 @@ class HandsFreeSessionManager(
         TtsSpeaker.stop()
         if (!announceAfter.isNullOrBlank()) {
             TtsSpeaker.speak(announceAfter, Locale.getDefault().language)
+        }
+    }
+
+    /** 4.1: 자막을 갱신하고, 메인 화면 답변란에서도 읽을 수 있게 마지막 자막을 보관합니다. */
+    private fun notifySubtitle(text: String) {
+        lastSubtitle = text
+        try {
+            listener.onSubtitle(text)
+        } catch (e: Exception) {
+            // 화면이 이미 사라진 경우 등은 무시합니다.
         }
     }
 
@@ -191,7 +206,7 @@ class HandsFreeSessionManager(
         if (!running) return@Runnable
         val msg = context.getString(R.string.hf_one_minute_left)
         listener.onStatus(msg)
-        listener.onSubtitle(msg)
+        notifySubtitle(msg)
         listener.onLog(msg)
         TtsSpeaker.speak(msg, Locale.getDefault().language)
     }
@@ -230,7 +245,7 @@ class HandsFreeSessionManager(
         if (sensitive) {
             val msg = context.getString(R.string.hf_sensitive_paused_fmt, pkg ?: "?")
             listener.onStatus(msg)
-            listener.onSubtitle("⚠️ " + msg)
+            notifySubtitle("⚠️ " + msg)
             listener.onLog(msg)
             liveClient?.onSensitivePause(true)
             vadLoop?.pauseForSensitive(true)
@@ -244,7 +259,7 @@ class HandsFreeSessionManager(
         } else {
             val msg = context.getString(R.string.hf_sensitive_resumed)
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             listener.onLog(msg)
             liveClient?.onSensitivePause(false)
             vadLoop?.pauseForSensitive(false)
@@ -305,6 +320,7 @@ class HandsFreeSessionManager(
             if (!running || engine != Engine.LIVE) return
             if (pausedForSensitive) return
             if (speaking) {
+                lastLiveHeard = ""
                 setState(State.SPEAKING)
             } else if (state == State.SPEAKING) {
                 setState(State.LISTENING)
@@ -313,13 +329,24 @@ class HandsFreeSessionManager(
 
         override fun onOutputText(text: String) {
             if (!running) return
-            if (text.isNotBlank()) listener.onSubtitle(text.trim())
+            if (text.isNotBlank()) notifySubtitle(text.trim())
         }
 
         override fun onInputTranscription(text: String) {
-            if (!running) return
-            if (containsStopWord(text)) {
+            if (!running || engine != Engine.LIVE) return
+            val said = text.trim()
+            if (said.isEmpty()) return
+            if (containsStopWord(said)) {
                 stop(context.getString(R.string.hf_stopped_by_voice))
+                return
+            }
+            if (said != lastLiveHeard) {
+                lastLiveHeard = said
+                listener.onLog(context.getString(R.string.log_hf_heard_fmt, said))
+            }
+            // 4.1: 내가 한 말을 자막에 🗣️ "..." 로 바로 보여 줍니다. (답을 말하는 중에는 덮어쓰지 않음)
+            if (state == State.LISTENING) {
+                notifySubtitle(GeminiClient.formatWithHeard(said, ""))
             }
         }
 
@@ -371,7 +398,7 @@ class HandsFreeSessionManager(
         if (!vad.start()) {
             val msg = context.getString(R.string.hf_error_no_mic)
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             stop(msg)
             return
         }
@@ -682,7 +709,7 @@ class HandsFreeSessionManager(
         if (!running) return
         listener.onLog(message)
         listener.onStatus(message)
-        listener.onSubtitle(message)
+        notifySubtitle(message)
         stop(message)
     }
 
@@ -696,7 +723,7 @@ class HandsFreeSessionManager(
         if (apiKey.isEmpty()) {
             val msg = context.getString(R.string.overlay_ai_no_key)
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             listener.onLog(context.getString(R.string.log_gemini_no_key))
             finishVadAfter(ERROR_RESUME_DELAY_MS)
             return
@@ -765,7 +792,7 @@ class HandsFreeSessionManager(
             val msg = context.getString(R.string.overlay_ai_error_fmt, err)
             listener.onLog(context.getString(R.string.log_gemini_error_fmt, err))
             listener.onStatus(msg)
-            listener.onSubtitle(msg)
+            notifySubtitle(msg)
             finishVadAfter(ERROR_RESUME_DELAY_MS)
             return
         }
@@ -780,7 +807,7 @@ class HandsFreeSessionManager(
         if (reply.stop || containsStopWord(said)) {
             val reason = context.getString(R.string.hf_stopped_by_voice)
             listener.onStatus(reason)
-            listener.onSubtitle(if (speech.isNotEmpty()) speech else reason)
+            notifySubtitle(GeminiClient.formatWithHeard(said, if (speech.isNotEmpty()) speech else reason))
             listener.onLog(context.getString(R.string.log_hf_stop_by_voice_fmt, said.ifEmpty { "stop" }))
             stop(reason, announceAfter = speech.ifEmpty { null })
             return
@@ -789,11 +816,11 @@ class HandsFreeSessionManager(
         listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
 
         if (speech.isNotEmpty()) {
-            listener.onSubtitle(speech)
+            notifySubtitle(GeminiClient.formatWithHeard(said, speech))
             TtsSpeaker.speak(speech, reply.lang)
             setState(State.SPEAKING, force = true)
         } else {
-            listener.onSubtitle(context.getString(R.string.overlay_ai_empty_reply))
+            notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply)))
         }
 
         val actionJson = reply.actionJson
@@ -815,7 +842,7 @@ class HandsFreeSessionManager(
                 context.getString(R.string.overlay_ai_action_fail_fmt, actionName)
             }
             listener.onStatus(msg)
-            listener.onSubtitle((if (speech.isNotEmpty()) speech + "\n" else "") + msg)
+            notifySubtitle(GeminiClient.formatWithHeard(said, (if (speech.isNotEmpty()) speech + "\n" else "") + msg))
         }
 
         // TtsSpeaker 발화가 완전히 끝날 때까지 마이크 입력을 게이트(에코 방지)한 뒤 자동 대기 복귀
@@ -888,6 +915,11 @@ class HandsFreeSessionManager(
         var sensitivePaused: Boolean = false
             private set
 
+        /** 4.1: 핸즈프리 중 마지막으로 표시한 자막 (메인 화면 답변란 표시용) */
+        @Volatile
+        var lastSubtitle: String = ""
+            private set
+
         private const val SETUP_TIMEOUT_MS = 4000L
         private const val SESSION_LIMIT_MS = 10 * 60 * 1000L
         private const val WARN_BEFORE_MS = 9 * 60 * 1000L
@@ -896,17 +928,17 @@ class HandsFreeSessionManager(
         private const val VAD_SAMPLE_RATE = 16000
         private const val VAD_FRAME_SAMPLES = 480 // 16kHz 에서 30ms
         private const val VAD_FRAME_MS = 30
-        private const val PRE_ROLL_FRAMES = 10 // 300ms
+        private const val PRE_ROLL_FRAMES = 17 // 510ms (약 500ms) — 첫 글자 잘림 방지
         private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
-        private const val CALIBRATE_MS = 1200L
-        private const val END_SILENCE_MS = 900 // 0.9초 무음 = 발화 종료
+        private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
+        private const val END_SILENCE_MS = 1200 // 1.2초 무음 = 발화 종료 (숨 고르는 사이 문장이 끊기지 않게)
         private const val MAX_UTTERANCE_MS = 12_000
         private const val MIN_ACTIVE_MS = 240
         private const val MIN_UTTERANCE_MS = 420
         private const val MIN_NOISE_FLOOR = 30.0
         private const val MAX_NOISE_FLOOR = 4000.0
-        private const val MIN_SPEECH_RMS = 550.0
-        private const val SPEECH_NOISE_FACTOR = 3.0
+        private const val MIN_SPEECH_RMS = 350.0 // 4.1: 550 → 350 (작은 목소리도 잘 잡히게)
+        private const val SPEECH_NOISE_FACTOR = 2.4 // 4.1: 3.0 → 2.4 (소음 바닥보다 조금만 커도 발화로 인식)
         private const val ECHO_GRACE_MS = 350L
         private const val ERROR_RESUME_DELAY_MS = 900L
         private const val TTS_WAIT_MAX_MS = 20_000L

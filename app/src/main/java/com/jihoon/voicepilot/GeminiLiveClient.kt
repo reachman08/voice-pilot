@@ -125,6 +125,9 @@ class GeminiLiveClient(
     // 현재 턴의 모델 출력 자막을 모읍니다. (outputTranscription 또는 modelTurn text 중 하나만 사용)
     private val turnTranscript = StringBuilder()
 
+    // 4.1: 현재 턴의 사용자 발화 받아쓰기를 모읍니다. (조각으로 오는 받아쓰기를 문장으로 합침)
+    private val inputTurnTranscript = StringBuilder()
+
     val isConnected: Boolean
         get() = ready && !stopped
 
@@ -315,7 +318,9 @@ class GeminiLiveClient(
         declarations.put(
             declaration(
                 "scroll_down",
-                "Scroll the current screen down (shows lower content).",
+                "Show the content FURTHER DOWN the page (scroll towards the bottom of the page). " +
+                    "Korean/Japanese user phrases: \"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"下にスクロール\". " +
+                    "Direction means the content the user wants to see, not the finger movement.",
                 JSONObject(),
                 null
             )
@@ -323,7 +328,9 @@ class GeminiLiveClient(
         declarations.put(
             declaration(
                 "scroll_up",
-                "Scroll the current screen up (shows upper content).",
+                "Show the content FURTHER UP the page (scroll towards the top of the page). " +
+                    "Korean/Japanese user phrases: \"위로 올려줘\", \"위쪽으로 올라가\", \"이전 내용\", \"上にスクロール\". " +
+                    "\"위로 올려줘\" always means show the upper content -> scroll_up (never swipe the finger up).",
                 JSONObject(),
                 null
             )
@@ -411,7 +418,9 @@ class GeminiLiveClient(
             ?: serverContent.optJSONObject("input_transcription")
         val inputText = inputTranscription?.optString("text", "").orEmpty()
         if (inputText.isNotBlank()) {
-            post { listener.onInputTranscription(inputText) }
+            inputTurnTranscript.append(inputText)
+            val saidSoFar = inputTurnTranscript.toString().trim()
+            post { listener.onInputTranscription(saidSoFar) }
         }
 
         // 모델 출력 받아쓰기 (지원되는 모델이면 내려옴)
@@ -451,9 +460,11 @@ class GeminiLiveClient(
         if (serverContent.optBoolean("turnComplete", false)) {
             suppressAudio = false
             turnTranscript.setLength(0)
+            inputTurnTranscript.setLength(0)
         }
         if (interrupted) {
             turnTranscript.setLength(0)
+            inputTurnTranscript.setLength(0)
         }
     }
 
@@ -968,6 +979,9 @@ class GeminiLiveClient(
                 "text dumps of the screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds).\n" +
                 "When the user asks you to do something on the phone (tap or click something, scroll down or up, swipe, type " +
                 "text, go back, go home, open an app), IMMEDIATELY call the matching tool without asking for confirmation. " +
+                "Scroll direction means the part of the CONTENT the user wants to see, NOT the finger direction: " +
+                "\"위로 올려줘\", \"위쪽으로 올라가\", \"이전 내용\", \"上にスクロール\" -> scroll_up; " +
+                "\"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"下にスクロール\" -> scroll_down. " +
                 "Use the pixel coordinates from the UI tree or screenshot for click and swipe. After the tool result arrives, " +
                 "say briefly what you did.\n" +
                 "If the user says stop, 그만, 정지, 스톱, ストップ, やめて, 止めて or otherwise wants to end hands-free mode, " +

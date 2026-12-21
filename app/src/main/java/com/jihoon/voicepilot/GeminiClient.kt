@@ -77,11 +77,19 @@ object GeminiClient {
             "When the user clearly asks you to do ONE thing on the phone right now, put that action in \"action\". " +
             "Otherwise \"action\" must be null. Allowed action objects (at most one):\n" +
             "- {\"type\":\"click\",\"x\":<pixel x>,\"y\":<pixel y>}  (tap at the center of a UI element from the UI tree)\n" +
-            "- {\"type\":\"scroll_down\"}  or  {\"type\":\"scroll_up\"}\n" +
+            "- {\"type\":\"scroll_down\"}  = show the content FURTHER DOWN the page (scroll towards the bottom of the page; " +
+            "e.g. \"아래로 내려줘\", \"밑으로 내려\", \"다음 내용\", \"scroll down\", \"下にスクロール\").\n" +
+            "- {\"type\":\"scroll_up\"}  = show the content FURTHER UP the page (scroll towards the top of the page; " +
+            "e.g. \"위로 올려줘\", \"위쪽으로 올라가\", \"이전 내용\", \"scroll up\", \"上にスクロール\").\n" +
             "- {\"type\":\"type\",\"text\":\"<text to type into the focused text field>\"}\n" +
             "- {\"type\":\"back\"}  or  {\"type\":\"home\"}\n" +
             "- {\"type\":\"launch_app\",\"app\":\"<app name or package name>\"}\n" +
             "- {\"type\":\"swipe\",\"x1\":..,\"y1\":..,\"x2\":..,\"y2\":..,\"duration_ms\":300}\n" +
+            "Scroll direction always means the part of the CONTENT the user wants to see, NOT the direction the finger " +
+            "moves. In Korean and Japanese, \"화면 위로 올려줘\" / \"위로 올려줘\" / \"위쪽으로 올라가\" / \"이전 내용\" and " +
+            "\"上にスクロール\" / \"上を見せて\" mean show the content FURTHER UP the page → {\"type\":\"scroll_up\"}. " +
+            "Never interpret \"위로 올려줘\" as pushing the finger up (which would scroll down). Likewise \"아래로 내려줘\" / " +
+            "\"밑으로 내려\" / \"다음 내용\" and \"下にスクロール\" / \"下を見せて\" → {\"type\":\"scroll_down\"}.\n" +
             "Only include an action when the user explicitly wants it done (e.g. \"tap it\", \"scroll down\", " +
             "\"open YouTube\", \"type hello\", \"go back\"). Never invent an action. If you cannot tell the answer, " +
             "say so briefly in \"speech\" with \"action\": null.\n" +
@@ -409,5 +417,20 @@ object GeminiClient {
         val text = raw.trim()
         val fenced = Regex("```(?:json|JSON)?\\s*([\\s\\S]*?)```").find(text)?.groupValues?.getOrNull(1)
         return (fenced ?: text).replace("```", "").trim()
+    }
+
+    /**
+     * 4.1: 자막·답변란에 표시할 글을 만듭니다.
+     * Gemini 가 들은 내 말([heard])이 있으면 맨 위에 `🗣️ "..."` 를 붙여,
+     * 사용자가 음성 인식이 잘 됐는지 바로 확인할 수 있게 합니다.
+     */
+    fun formatWithHeard(heard: String?, answer: String?): String {
+        val said = heard?.trim().orEmpty()
+        val body = answer?.trim().orEmpty()
+        return when {
+            said.isEmpty() -> body
+            body.isEmpty() -> "🗣️ \"$said\""
+            else -> "🗣️ \"$said\"\n$body"
+        }
     }
 }

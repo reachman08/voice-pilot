@@ -63,12 +63,14 @@ class MainActivity : Activity() {
 
     private var lastUiScan: String? = null
     private var pendingEnableClapAfterGrant = false
+    private var lastShownOverlayAnswer = ""
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val audioStatusTicker = object : Runnable {
         override fun run() {
             refreshAudioStatus()
             refreshHandsFreeStatus()
+            refreshHandsFreeAnswer()
             mainHandler.postDelayed(this, AUDIO_STATUS_INTERVAL_MS)
         }
     }
@@ -433,12 +435,16 @@ class MainActivity : Activity() {
         }
 
         val speech = reply.speech.trim()
+        val heard = reply.heard.trim()
+        if (heard.isNotEmpty()) VoicePilotLog.add(getString(R.string.log_hf_heard_fmt, heard))
         VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
         if (speech.isNotEmpty()) {
             TtsSpeaker.speak(speech, reply.lang)
         }
 
-        val sb = StringBuilder(speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) })
+        val sb = StringBuilder(
+            GeminiClient.formatWithHeard(heard, speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) })
+        )
         val actionJson = reply.actionJson
         if (actionJson != null) {
             val actionName = actionLabel(actionJson)
@@ -454,6 +460,7 @@ class MainActivity : Activity() {
             )
         }
         tvGeminiAnswer.text = sb.toString()
+        lastShownOverlayAnswer = FloatingOverlayService.lastAiAnswer
         refreshStatus()
     }
 
@@ -624,6 +631,18 @@ class MainActivity : Activity() {
             else -> getString(R.string.hf_main_status_fmt, engineLabel ?: "")
         }
         tvHandsFreeStatus.setTextColor(getColor(if (active) R.color.ok else R.color.text_secondary))
+    }
+
+    /**
+     * 4.1: 핸즈프리·플로팅 AI 자막(들린 내 말 🗣️ 포함)을 메인 화면 답변란에도 함께 보여 줍니다.
+     * 플로팅 패널 자막과 같은 글을 0.3초마다 확인해 새 내용이 있을 때만 바꿉니다.
+     */
+    private fun refreshHandsFreeAnswer() {
+        val latest = FloatingOverlayService.lastAiAnswer.ifEmpty { HandsFreeSessionManager.lastSubtitle }
+        if (latest.isNotEmpty() && latest != lastShownOverlayAnswer) {
+            lastShownOverlayAnswer = latest
+            tvGeminiAnswer.text = latest
+        }
     }
 
     private fun onHandsFreeButtonClicked() {

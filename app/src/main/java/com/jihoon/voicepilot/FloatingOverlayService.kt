@@ -656,14 +656,18 @@ class FloatingOverlayService : Service() {
         }
 
         val speech = reply.speech.trim()
+        val heard = reply.heard.trim()
+        if (heard.isNotEmpty()) {
+            VoicePilotLog.add(getString(R.string.log_hf_heard_fmt, heard))
+        }
         val langLabel = reply.lang.ifEmpty { "?" }
         VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, langLabel, speech))
 
         if (speech.isNotEmpty()) {
-            showAiAnswer(speech)
+            showAiAnswer(GeminiClient.formatWithHeard(heard, speech))
             TtsSpeaker.speak(speech, reply.lang)
         } else {
-            showAiAnswer(getString(R.string.overlay_ai_empty_reply))
+            showAiAnswer(GeminiClient.formatWithHeard(heard, getString(R.string.overlay_ai_empty_reply)))
         }
 
         val actionJson = reply.actionJson
@@ -678,7 +682,9 @@ class FloatingOverlayService : Service() {
             }
             setPanelStatus(message)
             if (speech.isNotEmpty()) {
-                showAiAnswer(speech + "\n" + message)
+                showAiAnswer(GeminiClient.formatWithHeard(heard, speech + "\n" + message))
+            } else if (heard.isNotEmpty()) {
+                showAiAnswer(GeminiClient.formatWithHeard(heard, message))
             }
         } else if (speech.isNotEmpty()) {
             setPanelStatus(idleStatusText())
@@ -695,6 +701,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun showAiAnswer(text: String) {
+        lastAiAnswer = text
         val answerView = tvOverlayAiAnswer ?: return
         answerView.text = text
         answerView.visibility = View.VISIBLE
@@ -1041,6 +1048,11 @@ class FloatingOverlayService : Service() {
         /** 플로팅 창이 화면에 떠 있는지 여부 (메인 화면 상태 표시에 사용) */
         @Volatile
         var isRunning: Boolean = false
+            private set
+
+        /** 4.1: 플로팅 패널 자막에 마지막으로 표시한 글 (메인 화면 답변란에도 함께 표시) */
+        @Volatile
+        var lastAiAnswer: String = ""
             private set
     }
 }
