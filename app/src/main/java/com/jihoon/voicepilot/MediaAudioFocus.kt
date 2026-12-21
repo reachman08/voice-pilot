@@ -35,7 +35,7 @@ class MediaAudioFocus(context: Context) {
     private var mode: Int = MODE_NONE
 
     val currentMode: Int
-        @Synchronized get() = mode
+        get() = synchronized(this) { mode }
 
     /**
      * 미디어 포커스를 요청합니다. 이미 같은(또는 더 강한) 모드로 잡고 있으면 그대로 유지합니다.

@@ -900,7 +900,7 @@ class HandsFreeSessionManager(
             listener.onLog(context.getString(R.string.log_hf_force_listen_no_speech))
             listener.onStatus(context.getString(R.string.hf_status_vad_ready))
         }
-        if (!processing && !TtsSpeaker.isSpeaking) {
+        if (!TtsSpeaker.isSpeaking) {
             releaseMediaFocus()
         }
         if (!pausedForSensitive && engine == Engine.VAD) {
