@@ -7,11 +7,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot Screen Reader &amp; Touch</string>
-    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 2: screen reading and local actions)</string>
+    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 3: screen reading, local actions and Gemini AI questions)</string>
 
     <!-- Main screen -->
-    <string name="main_title">VoicePilot · Step 2</string>
-    <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the 4 permissions below in order, then try the Step 2 local tests.</string>
+    <string name="main_title">VoicePilot · Step 3</string>
+    <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the permissions below, save your Gemini API key, then ask by voice (VP bubble → 🎤 Ask AI) or by text in the Step 3 test card.</string>
 
     <string name="section1_title">1. Display over other apps (floating button)</string>
     <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
@@ -141,10 +141,8 @@
     <string name="log_capture_cancelled">Screen capture permission was cancelled.</string>
     <string name="log_capture_failed_no_result">Screen capture failed: no screen-sharing permission result.</string>
     <string name="log_capture_failed_no_projection">Screen capture failed: could not create MediaProjection.</string>
-    <string name="log_capture_already_running">Screen capture is already in progress.</string>
     <string name="log_capture_started">Screen capture started: %1$d x %2$d px, %3$d dpi</string>
     <string name="log_capture_success">Screen capture succeeded: %1$d x %2$d px, first frame %3$d KB (rowStride=%4$d, pixelStride=%5$d)</string>
-    <string name="log_capture_stopped">Screen capture stopped.</string>
     <string name="log_capture_service_ended">Screen capture service ended.</string>
     <string name="log_floating_start_requested">Floating controller start requested</string>
     <string name="log_floating_stop_requested">Floating controller stop requested</string>
@@ -184,4 +182,86 @@
     <string name="log_audio_read_failed_detail">Microphone input error: %1$s</string>
     <string name="common_on">on</string>
     <string name="common_off">off</string>
+
+    <!-- Step 3 · Gemini API settings -->
+    <string name="step3_api_title">Step 3 · Gemini API settings</string>
+    <string name="label_gemini_key">Gemini API key (stored only on this phone)</string>
+    <string name="hint_gemini_key">Paste your Gemini API key (AIza…)</string>
+    <string name="label_gemini_model">Model (default: gemini-3.5-flash-lite)</string>
+    <string name="hint_gemini_model">gemini-3.5-flash-lite</string>
+    <string name="step3_api_hint">The key is never written in the app code. It is saved only in this phone’s private storage, and a screen image or voice question is sent only to Google’s Gemini API when you ask.</string>
+    <string name="btn_gemini_save">Save API key</string>
+    <string name="btn_gemini_test">Test API connection</string>
+    <string name="gemini_status_empty">No API key saved yet.</string>
+    <string name="gemini_status_saved_fmt">API key saved: %1$s   Model: %2$s</string>
+    <string name="gemini_status_testing">Testing connection…</string>
+    <string name="gemini_status_ok_fmt">Connection OK ✅ (model: %1$s, reply: %2$s)</string>
+    <string name="gemini_status_fail_fmt">Connection failed ❌ %1$s</string>
+
+    <!-- Step 3 · Gemini test (text question + screen capture session) -->
+    <string name="step3_section_title">Step 3 Gemini test (text question + screen)</string>
+    <string name="step3_section_hint">Start the screen capture session to send a screenshot along with your question. Without it, Gemini still answers from the UI tree text alone.</string>
+    <string name="capture_session_status_on">Screen capture session: ON ✅</string>
+    <string name="capture_session_status_off">Screen capture session: OFF</string>
+    <string name="btn_capture_session">Start screen capture session</string>
+    <string name="label_gemini_question">Ask Gemini (typing)</string>
+    <string name="hint_gemini_question">e.g. What is on this screen? / 이 화면에서 뭘 누르면 돼?</string>
+    <string name="btn_gemini_ask_text">Ask by text</string>
+    <string name="placeholder_gemini_answer">(No answer yet.)</string>
+    <string name="gemini_answer_thinking">Thinking…</string>
+
+    <!-- Step 3 · Floating Ask AI button and answer area -->
+    <string name="overlay_ask_ai_idle">🎤 Ask AI</string>
+    <string name="overlay_ask_ai_recording">⏹ Send (recording…)</string>
+    <string name="overlay_ask_ai_thinking">🤖 Thinking…</string>
+    <string name="overlay_recording_status">Recording… tap again to send</string>
+    <string name="overlay_recording_progress_fmt">Recording… %1$.1f s (tap again to send)</string>
+    <string name="overlay_recording_stopped_auto">8 seconds reached → sending to Gemini</string>
+    <string name="overlay_recording_too_short">Recording was too short. Tap Ask AI and speak a little longer.</string>
+    <string name="overlay_thinking_status">Thinking… (asking Gemini)</string>
+    <string name="overlay_ai_no_key">No Gemini API key (set it in the app’s Gemini card)</string>
+    <string name="overlay_ai_mic_needed">Microphone permission is needed to ask by voice</string>
+    <string name="overlay_ai_error_fmt">AI error: %1$s</string>
+    <string name="overlay_ai_empty_reply">(Gemini sent an empty answer.)</string>
+    <string name="overlay_ai_action_ok_fmt">Done: %1$s ✅</string>
+    <string name="overlay_ai_action_fail_fmt">Action failed: %1$s</string>
+
+    <!-- Step 3 · Screen capture keep-alive session -->
+    <string name="capture_notification_session">Screen capture session is on. Screen frames are shared only when you ask Gemini.</string>
+    <string name="log_capture_session_started">Screen capture session started (keep-alive): %1$d x %2$d px</string>
+    <string name="log_capture_session_failed">Screen capture session failed: %1$s</string>
+    <string name="log_capture_projection_stopped">Screen sharing permission ended. Start the capture session again to include screenshots.</string>
+    <string name="log_capture_frame_missing">Screen capture session is off, so no screenshot was attached (answering from the UI tree text only).</string>
+    <string name="log_gemini_screenshot_fmt">Screenshot for Gemini: JPEG %1$d KB</string>
+
+    <!-- Step 3 · Gemini toasts -->
+    <string name="toast_gemini_key_empty">Enter a Gemini API key first.</string>
+    <string name="toast_gemini_key_saved">Gemini API key saved</string>
+    <string name="toast_gemini_test_ok_fmt">API connection OK (%1$s)</string>
+    <string name="toast_gemini_test_fail">API connection failed — check the status and log</string>
+    <string name="toast_gemini_busy">Please wait for the current answer.</string>
+    <string name="toast_gemini_question_empty">Type a question first.</string>
+    <string name="toast_gemini_no_key">Save a Gemini API key first.</string>
+
+    <!-- Step 3 · Gemini / voice recorder / TTS logs -->
+    <string name="log_gemini_key_empty">Enter a Gemini API key first.</string>
+    <string name="log_gemini_key_saved">Gemini API key saved (model: %1$s)</string>
+    <string name="log_gemini_test_start">Testing the Gemini API connection (model: %1$s)…</string>
+    <string name="log_gemini_test_ok_fmt">Gemini API connection OK (model: %1$s, reply: %2$s)</string>
+    <string name="log_gemini_test_fail_fmt">Gemini API connection failed: %1$s</string>
+    <string name="log_gemini_no_key">No Gemini API key saved. Enter it in the app’s Gemini API settings card.</string>
+    <string name="log_gemini_question_empty">Type a question first.</string>
+    <string name="log_gemini_request_fmt">Asking Gemini (%1$s) · voice audio: %2$s · screenshot: %3$s · UI tree: %4$d chars</string>
+    <string name="log_gemini_reply_fmt">Gemini reply [%1$s]: %2$s</string>
+    <string name="log_gemini_action_fmt">Gemini action → %1$s : %2$s</string>
+    <string name="log_gemini_error_fmt">Gemini request failed: %1$s</string>
+    <string name="log_voice_query_started">Voice question recording started</string>
+    <string name="log_voice_query_stopped_fmt">Voice question recorded: WAV %1$d KB</string>
+    <string name="log_voice_query_auto_stopped_fmt">Voice question auto-stopped after 8 s: WAV %1$d KB</string>
+    <string name="log_voice_query_too_short">Voice question was too short (not sent)</string>
+    <string name="log_voice_recorder_init_failed">Could not prepare the microphone for recording (AudioRecord).</string>
+    <string name="log_voice_recorder_start_failed">Could not start recording the voice question.</string>
+    <string name="log_audio_resumed_after_voice">Microphone sound sensing resumed after the voice question</string>
+    <string name="log_tts_ready">Text-to-speech is ready</string>
+    <string name="log_tts_init_failed">Text-to-speech is not available on this phone (answers will be shown as text only).</string>
 </resources>

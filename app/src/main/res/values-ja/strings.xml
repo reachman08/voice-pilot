@@ -3,11 +3,11 @@
 <resources>
     <string name="app_name">VoicePilot</string>
     <string name="accessibility_service_label">VoicePilot 画面読み取り・タップ</string>
-    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ2：画面読み取りとローカル操作）</string>
+    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ3：画面読み取り・ローカル操作・Gemini AI 質問）</string>
 
     <!-- メイン画面 -->
-    <string name="main_title">VoicePilot · ステップ2</string>
-    <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の4つの権限を順番にオンにして、ステップ2のローカルテストを試してみましょう。</string>
+    <string name="main_title">VoicePilot · ステップ3</string>
+    <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の権限をオンにして Gemini API キーを保存し、フローティングバブルの 🎤 Ask AI で声で聞くか、ステップ3テストカードで文字で聞いてみましょう。</string>
 
     <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
     <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
@@ -137,10 +137,8 @@
     <string name="log_capture_cancelled">画面キャプチャの権限がキャンセルされました。</string>
     <string name="log_capture_failed_no_result">画面キャプチャ失敗：画面共有の権限結果がありません。</string>
     <string name="log_capture_failed_no_projection">画面キャプチャ失敗：MediaProjection を作成できません。</string>
-    <string name="log_capture_already_running">画面キャプチャはすでに実行中です。</string>
     <string name="log_capture_started">画面キャプチャ開始：%1$d x %2$d px、%3$d dpi</string>
     <string name="log_capture_success">画面キャプチャ成功：%1$d x %2$d px、最初のフレーム %3$d KB（rowStride=%4$d、pixelStride=%5$d）</string>
-    <string name="log_capture_stopped">画面キャプチャが停止されました。</string>
     <string name="log_capture_service_ended">画面キャプチャサービスを終了しました</string>
     <string name="log_floating_start_requested">フローティングコントローラーの開始をリクエストしました</string>
     <string name="log_floating_stop_requested">フローティングコントローラーの停止をリクエストしました</string>
@@ -180,4 +178,86 @@
     <string name="log_audio_read_failed_detail">マイク入力エラー：%1$s</string>
     <string name="common_on">オン</string>
     <string name="common_off">オフ</string>
+
+    <!-- Step 3 · Gemini API settings -->
+    <string name="step3_api_title">ステップ3 · Gemini API 設定</string>
+    <string name="label_gemini_key">Gemini API キー（この端末にのみ保存）</string>
+    <string name="hint_gemini_key">Gemini API キーを貼り付け（AIza…）</string>
+    <string name="label_gemini_model">モデル（既定：gemini-3.5-flash-lite）</string>
+    <string name="hint_gemini_model">gemini-3.5-flash-lite</string>
+    <string name="step3_api_hint">キーはアプリのコードには書かれず、この端末の非公開ストレージにのみ保存されます。質問したときだけ、画面画像と音声の質問が Google の Gemini API に送信されます。</string>
+    <string name="btn_gemini_save">API キーを保存</string>
+    <string name="btn_gemini_test">API 接続テスト</string>
+    <string name="gemini_status_empty">保存された API キーはまだありません。</string>
+    <string name="gemini_status_saved_fmt">API キー保存済み：%1$s　モデル：%2$s</string>
+    <string name="gemini_status_testing">接続をテスト中…</string>
+    <string name="gemini_status_ok_fmt">接続成功 ✅（モデル：%1$s、返答：%2$s）</string>
+    <string name="gemini_status_fail_fmt">接続失敗 ❌ %1$s</string>
+
+    <!-- Step 3 · Gemini test (text question + screen capture session) -->
+    <string name="step3_section_title">ステップ3 Gemini テスト（文字の質問＋画面）</string>
+    <string name="step3_section_hint">画面キャプチャセッションを開始しておくと、質問と一緒に画面のスクリーンショットも送ります。オフのときは UI ツリーの文字だけで答えます。</string>
+    <string name="capture_session_status_on">画面キャプチャセッション：オン ✅</string>
+    <string name="capture_session_status_off">画面キャプチャセッション：オフ</string>
+    <string name="btn_capture_session">画面キャプチャセッションを開始</string>
+    <string name="label_gemini_question">Gemini に聞く（文字入力）</string>
+    <string name="hint_gemini_question">例：この画面のボタンは？ / 이 화면에서 뭘 누르면 돼?</string>
+    <string name="btn_gemini_ask_text">文字で質問</string>
+    <string name="placeholder_gemini_answer">（まだ回答はありません）</string>
+    <string name="gemini_answer_thinking">考え中…</string>
+
+    <!-- Step 3 · Floating Ask AI button and answer area -->
+    <string name="overlay_ask_ai_idle">🎤 Ask AI</string>
+    <string name="overlay_ask_ai_recording">⏹ 送信（録音中…）</string>
+    <string name="overlay_ask_ai_thinking">🤖 考え中…</string>
+    <string name="overlay_recording_status">録音中… もう一度押すと送信します</string>
+    <string name="overlay_recording_progress_fmt">録音中… %1$.1f秒（もう一度押すと送信）</string>
+    <string name="overlay_recording_stopped_auto">8秒たったので録音を終えて Gemini に送信します</string>
+    <string name="overlay_recording_too_short">録音が短すぎます。Ask AI を押して、もう少し長く話してください。</string>
+    <string name="overlay_thinking_status">考え中…（Gemini に質問中）</string>
+    <string name="overlay_ai_no_key">Gemini API キーがありません（アプリの Gemini 設定カードで保存してください）</string>
+    <string name="overlay_ai_mic_needed">声で聞くにはマイクの権限が必要です</string>
+    <string name="overlay_ai_error_fmt">AI エラー：%1$s</string>
+    <string name="overlay_ai_empty_reply">（Gemini から空の回答が届きました）</string>
+    <string name="overlay_ai_action_ok_fmt">%1$s を実行しました ✅</string>
+    <string name="overlay_ai_action_fail_fmt">%1$s の実行に失敗しました</string>
+
+    <!-- Step 3 · Screen capture keep-alive session -->
+    <string name="capture_notification_session">画面キャプチャセッションがオンです。質問したときだけ画面が Gemini に共有されます。</string>
+    <string name="log_capture_session_started">画面キャプチャセッション開始（セッション維持）：%1$d x %2$d px</string>
+    <string name="log_capture_session_failed">画面キャプチャセッション失敗：%1$s</string>
+    <string name="log_capture_projection_stopped">画面共有の権限が終了しました。スクリーンショットを送るにはキャプチャセッションを開始し直してください。</string>
+    <string name="log_capture_frame_missing">画面キャプチャセッションがオフのため、スクリーンショットなしで UI ツリーの文字だけで質問します。</string>
+    <string name="log_gemini_screenshot_fmt">Gemini に送るスクリーンショット：JPEG %1$d KB</string>
+
+    <!-- Step 3 · Gemini toasts -->
+    <string name="toast_gemini_key_empty">先に Gemini API キーを入力してください。</string>
+    <string name="toast_gemini_key_saved">Gemini API キーを保存しました</string>
+    <string name="toast_gemini_test_ok_fmt">API 接続成功（%1$s）</string>
+    <string name="toast_gemini_test_fail">API 接続失敗 — 状態とログを確認してください</string>
+    <string name="toast_gemini_busy">今の回答を待っています。少し待ってからもう一度お試しください。</string>
+    <string name="toast_gemini_question_empty">先に質問を入力してください。</string>
+    <string name="toast_gemini_no_key">先に Gemini API キーを保存してください。</string>
+
+    <!-- Step 3 · Gemini / voice recorder / TTS logs -->
+    <string name="log_gemini_key_empty">先に Gemini API キーを入力してください。</string>
+    <string name="log_gemini_key_saved">Gemini API キーを保存しました（モデル：%1$s）</string>
+    <string name="log_gemini_test_start">Gemini API 接続テスト中（モデル：%1$s）…</string>
+    <string name="log_gemini_test_ok_fmt">Gemini API 接続成功（モデル：%1$s、返答：%2$s）</string>
+    <string name="log_gemini_test_fail_fmt">Gemini API 接続失敗：%1$s</string>
+    <string name="log_gemini_no_key">Gemini API キーがありません。アプリの Gemini API 設定カードで保存してください。</string>
+    <string name="log_gemini_question_empty">先に質問を入力してください。</string>
+    <string name="log_gemini_request_fmt">Gemini に質問（%1$s）・音声オーディオ：%2$s・スクリーンショット：%3$s・UI ツリー：%4$d 文字</string>
+    <string name="log_gemini_reply_fmt">Gemini の返答 [%1$s]：%2$s</string>
+    <string name="log_gemini_action_fmt">Gemini アクション → %1$s : %2$s</string>
+    <string name="log_gemini_error_fmt">Gemini リクエスト失敗：%1$s</string>
+    <string name="log_voice_query_started">音声の質問の録音を開始</string>
+    <string name="log_voice_query_stopped_fmt">音声の質問を録音しました：WAV %1$d KB</string>
+    <string name="log_voice_query_auto_stopped_fmt">8秒で自動終了し音声の質問を録音しました：WAV %1$d KB</string>
+    <string name="log_voice_query_too_short">音声の質問が短すぎるため送信しませんでした</string>
+    <string name="log_voice_recorder_init_failed">録音用のマイク（AudioRecord）を準備できませんでした。</string>
+    <string name="log_voice_recorder_start_failed">音声の質問の録音を開始できませんでした。</string>
+    <string name="log_audio_resumed_after_voice">音声の質問が終わったのでマイクの音検知を再開しました</string>
+    <string name="log_tts_ready">読み上げ（TTS）の準備ができました</string>
+    <string name="log_tts_init_failed">この端末では読み上げ（TTS）を使えません（回答は文字だけで表示します）。</string>
 </resources>

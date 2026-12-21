@@ -25,17 +25,22 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * VoicePilot 2단계: 다른 앱 위에 떠 있는 접기/펼치기 플로팅 버블입니다.
+ * VoicePilot 3단계: 다른 앱 위에 떠 있는 접기/펼치기 플로팅 버블입니다.
  *
  * - 접힌 상태(기본): 화면을 가리지 않는 작은 원형 "VP" 버블 + 상태 점.
  *     · 상태 점 색: 회색(마이크 꺼짐) / 파랑(소리 대기) / 초록(소리 감지) / 주황(박수 감지)
+ *                   / 보라(음성 질문 녹음 중) / 노랑(Gemini 생각 중)
  *     · 끌면 이동하고(화면 경계 밖으로 나가지 않게 Clamping), 누르면 패널이 펼쳐집니다.
- * - 펼친 상태: 박수 스크롤 ON/OFF 토글, 스크롤 ↓, 스크롤 ↑, UI 스캔, 접기(—), 빨간 정지 버튼.
- * - 이 서비스가 포그라운드(마이크 + specialUse)로 살아 있는 동안 [AudioTriggerEngine] 이
- *   16kHz 마이크 소리를 감지하고, 박수 패턴이 확인되면 아래로 스크롤합니다.
+ * - 펼친 상태: 🎤 Ask AI 버튼, Gemini 답변 자막 영역, 박수 스크롤 ON/OFF, 스크롤 ↓/↑, UI 스캔,
+ *              접기(—), 빨간 정지 버튼.
+ * - 🎤 Ask AI 흐름 (3단계):
+ *     누르면 녹음 시작(보라 점) → 다시 누르면 전송(또는 8초 자동 종료) → 생각 중(노랑 점)
+ *     → Gemini 응답 수신 → 자막 표시 + TTS 로 읽어 주기 → action 이 있으면 1회 자동 실행.
+ *     녹음 중에는 박수 스크롤(마이크 감지)을 잠시 멈췄다가, 질문이 끝나면 다시 켭니다.
  */
 class FloatingOverlayService : Service() {
 
@@ -49,14 +54,22 @@ class FloatingOverlayService : Service() {
     private var panelDot: View? = null
     private var overlayStatus: TextView? = null
     private var btnClapToggle: Button? = null
+    private var btnOverlayAskAi: Button? = null
+    private var tvOverlayAiAnswer: TextView? = null
 
     private var expanded = false
     private var scanPreview: String? = null
     private var audioEngine: AudioTriggerEngine? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var clapFlashActive = false
+
     @Volatile
     private var destroyed = false
+
+    // ---- 3단계 AI 질문 상태 ----
+    private var aiState = AI_IDLE
+    private var clapEnginePausedForAi = false
+    private val queryRecorder: VoiceQueryRecorder by lazy { VoiceQueryRecorder(this, aiRecorderListener) }
 
     private val clapFlashEnd = Runnable {
         clapFlashActive = false
@@ -66,6 +79,7 @@ class FloatingOverlayService : Service() {
     private val audioListener = object : AudioTriggerEngine.Listener {
         override fun onClapDetected() {
             if (destroyed) return
+            if (aiState != AI_IDLE) return
             if (!AudioTriggerEngine.isClapScrollEnabled(this@FloatingOverlayService)) return
             flashClapIndicator()
             val ok = ActionExecutor(this@FloatingOverlayService).scrollDown()
@@ -75,6 +89,7 @@ class FloatingOverlayService : Service() {
 
         override fun onLevelChanged(levelPercent: Int, soundActive: Boolean) {
             if (destroyed) return
+            if (aiState != AI_IDLE) return
             if (!clapFlashActive) {
                 updateStatusDots(soundActive, false)
             }
@@ -82,8 +97,9 @@ class FloatingOverlayService : Service() {
 
         override fun onEngineStateChanged(running: Boolean) {
             if (destroyed) return
-            updateStatusDots(AudioTriggerEngine.soundActive, false)
             updateNotification()
+            if (aiState != AI_IDLE || clapEnginePausedForAi) return
+            updateStatusDots(AudioTriggerEngine.soundActive, false)
             if (expanded) setPanelStatus(idleStatusText())
             if (!running) {
                 VoicePilotLog.add(getString(R.string.log_audio_stopped))
@@ -93,8 +109,41 @@ class FloatingOverlayService : Service() {
         override fun onEngineError(message: String) {
             if (destroyed) return
             VoicePilotLog.add(message)
+            if (aiState != AI_IDLE) return
             setPanelStatus(message)
             updateStatusDots(false, false)
+        }
+    }
+
+    private val aiRecorderListener = object : VoiceQueryRecorder.Listener {
+        override fun onStarted() {
+            // 시작 안내는 beginAiRecording() 에서 이미 했습니다.
+        }
+
+        override fun onProgress(fraction: Float) {
+            if (destroyed || aiState != AI_RECORDING) return
+            val seconds = fraction * VoiceQueryRecorder.MAX_DURATION_MS / 1000f
+            setPanelStatus(getString(R.string.overlay_recording_progress_fmt, seconds))
+        }
+
+        override fun onAutoStopped(wav: ByteArray) {
+            if (destroyed || aiState != AI_RECORDING) return
+            VoicePilotLog.add(getString(R.string.log_voice_query_auto_stopped_fmt, wav.size / 1024))
+            notifyRecordingAutoStopped()
+            sendVoiceQuery(wav)
+        }
+
+        override fun onError(message: String) {
+            if (destroyed) return
+            VoicePilotLog.add(message)
+            if (aiState == AI_RECORDING) {
+                aiState = AI_IDLE
+                updateAiUi()
+                setPanelStatus(message)
+                resumeAudioAfterAi()
+            } else {
+                setPanelStatus(message)
+            }
         }
     }
 
@@ -104,6 +153,7 @@ class FloatingOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
         createChannel()
+        TtsSpeaker.init(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -172,6 +222,8 @@ class FloatingOverlayService : Service() {
         panelDot = view.findViewById(R.id.viewPanelStatusDot)
         overlayStatus = view.findViewById(R.id.overlayStatus)
         btnClapToggle = view.findViewById(R.id.btnOverlayClapToggle)
+        btnOverlayAskAi = view.findViewById(R.id.btnOverlayAskAi)
+        tvOverlayAiAnswer = view.findViewById(R.id.tvOverlayAiAnswer)
 
         val bubble = bubbleView
         if (bubble != null) {
@@ -204,6 +256,11 @@ class FloatingOverlayService : Service() {
             setPanelStatus(scanPreview ?: getString(R.string.overlay_ready))
         }
 
+        // 3단계: 🎤 Ask AI — 누르면 녹음 시작, 다시 누르면 전송
+        btnOverlayAskAi?.setOnClickListener {
+            onAskAiClicked()
+        }
+
         btnClapToggle?.setOnClickListener {
             val newValue = !AudioTriggerEngine.isClapScrollEnabled(this)
             AudioTriggerEngine.setClapScrollEnabled(this, newValue)
@@ -233,16 +290,215 @@ class FloatingOverlayService : Service() {
             panelDot = null
             overlayStatus = null
             btnClapToggle = null
+            btnOverlayAskAi = null
+            tvOverlayAiAnswer = null
             isRunning = false
             stopSelf()
             return
         }
 
         applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
-        updateStatusDots(AudioTriggerEngine.soundActive, false)
+        updateAiUi()
         refreshIdleStatus()
         view.post { clampAndUpdate() }
     }
+
+    // ------------------------------------------------------------------ 3단계: Ask AI
+
+    private fun onAskAiClicked() {
+        if (destroyed) return
+        when (aiState) {
+            AI_RECORDING -> finishRecordingAndSend()
+            AI_THINKING -> setPanelStatus(getString(R.string.overlay_thinking_status))
+            else -> beginAiRecording()
+        }
+    }
+
+    /** 🎤 Ask AI 첫 번째 누름: 녹음 시작 (마이크 감지 엔진은 잠시 멈춤) */
+    private fun beginAiRecording() {
+        if (!GeminiPrefs.hasApiKey(this)) {
+            VoicePilotLog.add(getString(R.string.log_gemini_no_key))
+            setPanelStatus(getString(R.string.overlay_ai_no_key))
+            return
+        }
+        if (!hasMicPermission()) {
+            VoicePilotLog.add(getString(R.string.log_audio_no_permission))
+            setPanelStatus(getString(R.string.overlay_ai_mic_needed))
+            return
+        }
+
+        // 박수 스크롤 엔진이 켜져 있었다면 녹음 중 충돌하지 않도록 잠시 멈춥니다.
+        val engine = audioEngine
+        if (engine != null && engine.isRunning) {
+            clapEnginePausedForAi = true
+            try {
+                engine.stop()
+            } catch (e: Exception) {
+                // 이미 멈춘 경우는 무시합니다.
+            }
+        }
+
+        if (!queryRecorder.start()) {
+            resumeAudioAfterAi()
+            return
+        }
+        aiState = AI_RECORDING
+        VoicePilotLog.add(getString(R.string.log_voice_query_started))
+        setPanelStatus(getString(R.string.overlay_recording_status))
+        updateAiUi()
+    }
+
+    /** 🎤 Ask AI 두 번째 누름: 녹음을 끝내고 Gemini 로 전송 */
+    private fun finishRecordingAndSend() {
+        val wav = queryRecorder.stop()
+        if (wav == null) {
+            aiState = AI_IDLE
+            updateAiUi()
+            setPanelStatus(getString(R.string.overlay_recording_too_short))
+            VoicePilotLog.add(getString(R.string.log_voice_query_too_short))
+            resumeAudioAfterAi()
+            return
+        }
+        VoicePilotLog.add(getString(R.string.log_voice_query_stopped_fmt, wav.size / 1024))
+        sendVoiceQuery(wav)
+    }
+
+    /** 8초 자동 종료 직후: 녹음 상태 표시를 잠깐 바꿔 줍니다. */
+    private fun notifyRecordingAutoStopped() {
+        setPanelStatus(getString(R.string.overlay_recording_stopped_auto))
+    }
+
+    private fun sendVoiceQuery(wav: ByteArray) {
+        aiState = AI_THINKING
+        updateAiUi()
+        setPanelStatus(getString(R.string.overlay_thinking_status))
+
+        val apiKey = GeminiPrefs.getApiKey(this)
+        if (apiKey.isEmpty()) {
+            aiState = AI_IDLE
+            updateAiUi()
+            setPanelStatus(getString(R.string.overlay_ai_no_key))
+            VoicePilotLog.add(getString(R.string.log_gemini_no_key))
+            resumeAudioAfterAi()
+            return
+        }
+        val model = GeminiPrefs.getModel(this)
+        val uiTree = VoicePilotAccessibilityService.dumpCurrentUi(this)
+        val captureActive = ScreenCaptureService.isSessionActive()
+        VoicePilotLog.add(
+            getString(
+                R.string.log_gemini_request_fmt,
+                model,
+                getString(R.string.common_on),
+                getString(if (captureActive) R.string.common_on else R.string.common_off),
+                uiTree.length
+            )
+        )
+
+        val thread = Thread({
+            val shot = if (captureActive) ScreenCaptureService.captureJpeg() else null
+            if (captureActive && shot == null) {
+                VoicePilotLog.add(getString(R.string.log_capture_frame_missing))
+            }
+            if (shot != null) {
+                VoicePilotLog.add(getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
+            }
+            GeminiClient.ask(
+                GeminiClient.Query(
+                    apiKey = apiKey,
+                    model = model,
+                    audioWav = wav,
+                    screenshotJpeg = shot,
+                    uiTree = uiTree
+                )
+            ) { reply ->
+                if (!destroyed) handleVoiceAiReply(reply)
+            }
+        }, "VoicePilotAskAi")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun handleVoiceAiReply(reply: GeminiClient.Reply) {
+        aiState = AI_IDLE
+        updateAiUi()
+        resumeAudioAfterAi()
+
+        if (!reply.ok) {
+            val err = reply.error ?: "unknown"
+            VoicePilotLog.add(getString(R.string.log_gemini_error_fmt, err))
+            setPanelStatus(getString(R.string.overlay_ai_error_fmt, err))
+            return
+        }
+
+        val speech = reply.speech.trim()
+        val langLabel = reply.lang.ifEmpty { "?" }
+        VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, langLabel, speech))
+
+        if (speech.isNotEmpty()) {
+            showAiAnswer(speech)
+            TtsSpeaker.speak(speech, reply.lang)
+        } else {
+            showAiAnswer(getString(R.string.overlay_ai_empty_reply))
+        }
+
+        val actionJson = reply.actionJson
+        if (actionJson != null) {
+            val actionName = actionLabel(actionJson)
+            val ok = ActionExecutor(this).executeAction(actionJson)
+            VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+            val message = if (ok) {
+                getString(R.string.overlay_ai_action_ok_fmt, actionName)
+            } else {
+                getString(R.string.overlay_ai_action_fail_fmt, actionName)
+            }
+            setPanelStatus(message)
+            if (speech.isNotEmpty()) {
+                showAiAnswer(speech + "\n" + message)
+            }
+        } else if (speech.isNotEmpty()) {
+            setPanelStatus(idleStatusText())
+        }
+    }
+
+    private fun actionLabel(actionJson: String): String {
+        return try {
+            val obj = JSONObject(actionJson)
+            obj.optString("type", "").ifEmpty { obj.optString("action", "") }.ifEmpty { actionJson }
+        } catch (e: Exception) {
+            actionJson
+        }
+    }
+
+    private fun showAiAnswer(text: String) {
+        val answerView = tvOverlayAiAnswer ?: return
+        answerView.text = text
+        answerView.visibility = View.VISIBLE
+        overlayView?.post { clampAndUpdate() }
+    }
+
+    /** 녹음·생각 중에는 박수 감지 엔진을 잠시 멈췄으니, 끝나면 원래대로 다시 켭니다. */
+    private fun resumeAudioAfterAi() {
+        if (!clapEnginePausedForAi) return
+        clapEnginePausedForAi = false
+        startAudioIfPossible()
+        VoicePilotLog.add(getString(R.string.log_audio_resumed_after_voice))
+    }
+
+    private fun updateAiUi() {
+        val button = btnOverlayAskAi ?: return
+        button.text = getString(
+            when (aiState) {
+                AI_RECORDING -> R.string.overlay_ask_ai_recording
+                AI_THINKING -> R.string.overlay_ask_ai_thinking
+                else -> R.string.overlay_ask_ai_idle
+            }
+        )
+        button.isEnabled = aiState != AI_THINKING
+        updateStatusDots(AudioTriggerEngine.soundActive, false)
+    }
+
+    // ------------------------------------------------------------------ 터치·창 관리
 
     /** 버블(또는 패널 제목)을 끌면 이동하고, onTap 이 있으면 짧게 눌렀을 때 실행합니다. */
     private fun attachDragHandler(target: View, onTap: (() -> Unit)?) {
@@ -324,6 +580,7 @@ class FloatingOverlayService : Service() {
         panel.visibility = View.VISIBLE
         expanded = true
         updateClapToggleUi()
+        updateAiUi()
         overlayStatus?.text = scanPreview ?: idleStatusText()
         overlayView?.post { clampAndUpdate() }
     }
@@ -387,6 +644,8 @@ class FloatingOverlayService : Service() {
 
     private fun updateStatusDots(soundActive: Boolean, clapFlash: Boolean) {
         val colorRes = when {
+            aiState == AI_RECORDING -> R.color.dot_recording
+            aiState == AI_THINKING -> R.color.dot_thinking
             clapFlash -> R.color.dot_clap
             AudioTriggerEngine.engineRunning -> if (soundActive) R.color.dot_sound else R.color.dot_listening
             else -> R.color.dot_idle
@@ -408,6 +667,13 @@ class FloatingOverlayService : Service() {
         mainHandler.removeCallbacksAndMessages(null)
         clapFlashActive = false
 
+        try {
+            queryRecorder.cancel()
+        } catch (e: Exception) {
+            // 녹음 중이 아니면 무시합니다.
+        }
+        TtsSpeaker.stop()
+
         val engine = audioEngine
         audioEngine = null
         if (engine != null) {
@@ -426,6 +692,8 @@ class FloatingOverlayService : Service() {
         panelDot = null
         overlayStatus = null
         btnClapToggle = null
+        btnOverlayAskAi = null
+        tvOverlayAiAnswer = null
         if (view != null) {
             try {
                 windowManager.removeViewImmediate(view)
@@ -490,6 +758,10 @@ class FloatingOverlayService : Service() {
         const val EXTRA_CLAP_ENABLED = "clap_enabled"
         private const val CHANNEL_ID = "voicepilot_overlay"
         private const val NOTIFICATION_ID = 1001
+
+        private const val AI_IDLE = 0
+        private const val AI_RECORDING = 1
+        private const val AI_THINKING = 2
 
         /** 플로팅 창이 화면에 떠 있는지 여부 (메인 화면 상태 표시에 사용) */
         @Volatile

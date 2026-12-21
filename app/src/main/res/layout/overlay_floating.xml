@@ -94,6 +94,40 @@
             android:textColor="#CCFFFFFF"
             android:textSize="11sp" />
 
+        <!-- 3단계: 🎤 Ask AI (누르면 녹음 시작 → 다시 누르면 전송) + Gemini 답변 자막 -->
+        <Button
+            android:id="@+id/btnOverlayAskAi"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="@color/ai_purple"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="14dp"
+            android:paddingTop="8dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="8dp"
+            android:text="@string/overlay_ask_ai_idle"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvOverlayAiAnswer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_ai_answer"
+            android:lineSpacingMultiplier="1.1"
+            android:maxLines="6"
+            android:maxWidth="235dp"
+            android:padding="8dp"
+            android:text="@string/placeholder_gemini_answer"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/btnOverlayClapToggle"
             android:layout_width="wrap_content"

@@ -28,6 +28,60 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
+        <!-- 3단계: Gemini API 설정 (맨 위) -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/step3_api_title" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_gemini_key" />
+
+            <EditText
+                android:id="@+id/etGeminiKey"
+                style="@style/InputField"
+                android:hint="@string/hint_gemini_key"
+                android:importantForAutofill="no"
+                android:inputType="textPassword"
+                android:maxLines="1" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_gemini_model" />
+
+            <EditText
+                android:id="@+id/etGeminiModel"
+                style="@style/InputField"
+                android:hint="@string/hint_gemini_model"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/step3_api_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnGeminiSave"
+                style="@style/ActionButton"
+                android:text="@string/btn_gemini_save" />
+
+            <Button
+                android:id="@+id/btnGeminiTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_gemini_test" />
+
+            <TextView
+                android:id="@+id/tvGeminiStatus"
+                style="@style/StatusText"
+                android:text="@string/gemini_status_empty" />
+        </LinearLayout>
+
         <!-- 1. 다른 앱 위에 표시 -->
         <LinearLayout style="@style/Card">
             <TextView
@@ -208,6 +262,50 @@
                 android:hint="@string/hint_type_target"
                 android:inputType="textMultiLine"
                 android:minLines="2" />
+        </LinearLayout>
+
+        <!-- 3단계 Gemini 테스트 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/step3_section_title" />
+
+            <TextView
+                style="@style/StatusText"
+                android:text="@string/step3_section_hint" />
+
+            <TextView
+                android:id="@+id/tvCaptureSessionStatus"
+                style="@style/StatusText"
+                android:text="@string/capture_session_status_off" />
+
+            <Button
+                android:id="@+id/btnCaptureSession"
+                style="@style/ActionButton"
+                android:text="@string/btn_capture_session" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_gemini_question" />
+
+            <EditText
+                android:id="@+id/etGeminiQuestion"
+                style="@style/InputField"
+                android:gravity="top"
+                android:hint="@string/hint_gemini_question"
+                android:inputType="textMultiLine"
+                android:minLines="2" />
+
+            <Button
+                android:id="@+id/btnGeminiAskText"
+                style="@style/ActionButton"
+                android:text="@string/btn_gemini_ask_text" />
+
+            <TextView
+                android:id="@+id/tvGeminiAnswer"
+                style="@style/StatusText"
+                android:text="@string/placeholder_gemini_answer"
+                android:textColor="@color/text_primary" />
         </LinearLayout>
 
         <!-- 접근성 UI 트리 읽기 테스트 -->

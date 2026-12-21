@@ -16,13 +16,14 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
 
 /**
- * VoicePilot 2단계 메인 화면.
+ * VoicePilot 3단계 메인 화면.
  *
- * 1단계의 권한 4가지(다른 앱 위에 표시 / 접근성 서비스 / 마이크·알림 / 화면 캡처) 카드에 더해,
- * 2단계 로컬 동작(스크롤 ↓/↑, 박수 스크롤 ON/OFF, 앱 열기, 글자 입력)을 바로 시험해 볼 수 있는
- * 테스트 카드를 제공합니다.
+ * 1단계 권한 카드, 2단계 로컬 동작 카드에 더해,
+ * 3단계의 Gemini API 키·모델 저장 / API 연결 테스트 / 텍스트 질문 / 화면 캡처 세션 시작을
+ * 바로 시험해 볼 수 있는 카드를 제공합니다.
  * 화면의 모든 글자는 res/values-언어/strings.xml 에서 가져오므로 기기 언어에 맞춰 자동으로 바뀝니다.
  */
 class MainActivity : Activity() {
@@ -39,6 +40,20 @@ class MainActivity : Activity() {
     private lateinit var etLaunchApp: EditText
     private lateinit var etTypeSource: EditText
     private lateinit var etTypeTarget: EditText
+
+    // 3단계: Gemini API 설정 · 테스트
+    private lateinit var etGeminiKey: EditText
+    private lateinit var etGeminiModel: EditText
+    private lateinit var tvGeminiStatus: TextView
+    private lateinit var btnGeminiTest: Button
+    private lateinit var tvCaptureSessionStatus: TextView
+    private lateinit var etGeminiQuestion: EditText
+    private lateinit var btnGeminiAskText: Button
+    private lateinit var tvGeminiAnswer: TextView
+
+    private var aiBusy = false
+    private var geminiStatusOverride: String? = null
+    private var geminiStatusOk: Boolean? = null
 
     private var lastUiScan: String? = null
     private var pendingEnableClapAfterGrant = false
@@ -67,6 +82,35 @@ class MainActivity : Activity() {
         etLaunchApp = findViewById(R.id.etLaunchApp)
         etTypeSource = findViewById(R.id.etTypeSource)
         etTypeTarget = findViewById(R.id.etTypeTarget)
+
+        // 3단계: TTS 를 앱 시작 시 미리 준비
+        TtsSpeaker.init(this)
+
+        etGeminiKey = findViewById(R.id.etGeminiKey)
+        etGeminiModel = findViewById(R.id.etGeminiModel)
+        tvGeminiStatus = findViewById(R.id.tvGeminiStatus)
+        btnGeminiTest = findViewById(R.id.btnGeminiTest)
+        tvCaptureSessionStatus = findViewById(R.id.tvCaptureSessionStatus)
+        etGeminiQuestion = findViewById(R.id.etGeminiQuestion)
+        btnGeminiAskText = findViewById(R.id.btnGeminiAskText)
+        tvGeminiAnswer = findViewById(R.id.tvGeminiAnswer)
+
+        // 저장된 API 키(마스킹된 입력칸)와 모델을 채워 둡니다.
+        etGeminiKey.setText(GeminiPrefs.getApiKey(this))
+        etGeminiModel.setText(GeminiPrefs.getModel(this))
+
+        findViewById<Button>(R.id.btnGeminiSave).setOnClickListener {
+            saveGeminiFromFields()
+        }
+        btnGeminiTest.setOnClickListener {
+            testGeminiConnection()
+        }
+        findViewById<Button>(R.id.btnCaptureSession).setOnClickListener {
+            startCaptureSession()
+        }
+        btnGeminiAskText.setOnClickListener {
+            askGeminiByText()
+        }
 
         findViewById<Button>(R.id.btnOverlaySettings).setOnClickListener {
             openOverlaySettings()
@@ -160,6 +204,10 @@ class MainActivity : Activity() {
         // 2단계: 마이크 감지 상태 · 박수 토글 버튼
         refreshAudioStatus()
 
+        // 3단계: Gemini 설정 상태 · 화면 캡처 세션 상태
+        updateGeminiStatus()
+        updateCaptureSessionStatus()
+
         // UI 트리 테스트 결과 · 로그
         tvScanResult.text = lastUiScan ?: getString(R.string.placeholder_no_scan)
         val logText = VoicePilotLog.snapshot()
@@ -183,6 +231,218 @@ class MainActivity : Activity() {
             else -> getString(R.string.audio_status_idle)
         }
         tvAudioStatus.setTextColor(getColor(if (listening) R.color.ok else R.color.text_secondary))
+    }
+
+    // ---------------------------------------------------------------- 3단계: Gemini API 설정
+
+    private fun updateGeminiStatus() {
+        val override = geminiStatusOverride
+        if (override != null) {
+            tvGeminiStatus.text = override
+            tvGeminiStatus.setTextColor(
+                getColor(
+                    when (geminiStatusOk) {
+                        true -> R.color.ok
+                        false -> R.color.bad
+                        else -> R.color.text_secondary
+                    }
+                )
+            )
+            return
+        }
+        if (GeminiPrefs.hasApiKey(this)) {
+            tvGeminiStatus.text = getString(
+                R.string.gemini_status_saved_fmt,
+                GeminiPrefs.maskedKey(this),
+                GeminiPrefs.getModel(this)
+            )
+            tvGeminiStatus.setTextColor(getColor(R.color.ok))
+        } else {
+            tvGeminiStatus.text = getString(R.string.gemini_status_empty)
+            tvGeminiStatus.setTextColor(getColor(R.color.text_secondary))
+        }
+    }
+
+    private fun updateCaptureSessionStatus() {
+        val active = ScreenCaptureService.isSessionActive()
+        tvCaptureSessionStatus.text = getString(
+            if (active) R.string.capture_session_status_on else R.string.capture_session_status_off
+        )
+        tvCaptureSessionStatus.setTextColor(getColor(if (active) R.color.ok else R.color.text_secondary))
+    }
+
+    /** API 키 입력칸과 모델 칸의 내용을 이 기기의 SharedPreferences 에 저장합니다. */
+    private fun saveGeminiFromFields(): Boolean {
+        val key = etGeminiKey.text.toString().trim()
+        if (key.isEmpty()) {
+            Toast.makeText(this, R.string.toast_gemini_key_empty, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.log_gemini_key_empty))
+            return false
+        }
+        val model = etGeminiModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_MODEL }
+        GeminiPrefs.save(this, key, model)
+        etGeminiModel.setText(model)
+        geminiStatusOverride = null
+        geminiStatusOk = null
+        VoicePilotLog.add(getString(R.string.log_gemini_key_saved, model))
+        Toast.makeText(this, R.string.toast_gemini_key_saved, Toast.LENGTH_SHORT).show()
+        updateGeminiStatus()
+        return true
+    }
+
+    /** API 키·모델·인터넷 연결이 되는지 Gemini 에 아주 짧은 질문으로 확인합니다. */
+    private fun testGeminiConnection() {
+        val key = etGeminiKey.text.toString().trim()
+        if (key.isEmpty()) {
+            Toast.makeText(this, R.string.toast_gemini_key_empty, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.log_gemini_key_empty))
+            return
+        }
+        if (aiBusy) {
+            Toast.makeText(this, R.string.toast_gemini_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val model = etGeminiModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_MODEL }
+        aiBusy = true
+        btnGeminiTest.isEnabled = false
+        geminiStatusOverride = getString(R.string.gemini_status_testing)
+        geminiStatusOk = null
+        updateGeminiStatus()
+        VoicePilotLog.add(getString(R.string.log_gemini_test_start, model))
+
+        GeminiClient.testConnection(key, model) { reply ->
+            aiBusy = false
+            btnGeminiTest.isEnabled = true
+            if (reply.ok) {
+                val sample = reply.speech.trim().take(30)
+                geminiStatusOverride = getString(R.string.gemini_status_ok_fmt, model, sample)
+                geminiStatusOk = true
+                Toast.makeText(this, getString(R.string.toast_gemini_test_ok_fmt, model), Toast.LENGTH_LONG).show()
+                VoicePilotLog.add(getString(R.string.log_gemini_test_ok_fmt, model, reply.speech.trim()))
+            } else {
+                val err = reply.error ?: "unknown"
+                geminiStatusOverride = getString(R.string.gemini_status_fail_fmt, err)
+                geminiStatusOk = false
+                Toast.makeText(this, R.string.toast_gemini_test_fail, Toast.LENGTH_LONG).show()
+                VoicePilotLog.add(getString(R.string.log_gemini_test_fail_fmt, err))
+            }
+            updateGeminiStatus()
+        }
+    }
+
+    /** 화면 캡처 세션(세션 유지) 시작: 동의를 받은 뒤 ScreenCaptureService 를 세션 모드로 시작합니다. */
+    @Suppress("DEPRECATION")
+    private fun startCaptureSession() {
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE_CAPTURE_SESSION)
+        VoicePilotLog.add(getString(R.string.log_capture_consent_opened))
+        refreshStatus()
+    }
+
+    /** 3단계: 텍스트로 Gemini 에 질문합니다. (화면 캡처 세션이 켜져 있으면 스크린샷도 함께 보냄) */
+    private fun askGeminiByText() {
+        val question = etGeminiQuestion.text.toString().trim()
+        if (question.isEmpty()) {
+            Toast.makeText(this, R.string.toast_gemini_question_empty, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.log_gemini_question_empty))
+            return
+        }
+        val apiKey = GeminiPrefs.getApiKey(this)
+        if (apiKey.isEmpty()) {
+            Toast.makeText(this, R.string.toast_gemini_no_key, Toast.LENGTH_LONG).show()
+            VoicePilotLog.add(getString(R.string.log_gemini_no_key))
+            return
+        }
+        if (aiBusy) {
+            Toast.makeText(this, R.string.toast_gemini_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        aiBusy = true
+        btnGeminiAskText.isEnabled = false
+        tvGeminiAnswer.text = getString(R.string.gemini_answer_thinking)
+
+        val model = GeminiPrefs.getModel(this)
+        val uiTree = VoicePilotAccessibilityService.dumpCurrentUi(this)
+        val captureActive = ScreenCaptureService.isSessionActive()
+        VoicePilotLog.add(
+            getString(
+                R.string.log_gemini_request_fmt,
+                model,
+                getString(R.string.common_off),
+                getString(if (captureActive) R.string.common_on else R.string.common_off),
+                uiTree.length
+            )
+        )
+
+        val thread = Thread({
+            val shot = if (captureActive) ScreenCaptureService.captureJpeg() else null
+            if (captureActive && shot == null) {
+                VoicePilotLog.add(getString(R.string.log_capture_frame_missing))
+            }
+            if (shot != null) {
+                VoicePilotLog.add(getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
+            }
+            GeminiClient.ask(
+                GeminiClient.Query(
+                    apiKey = apiKey,
+                    model = model,
+                    questionText = question,
+                    screenshotJpeg = shot,
+                    uiTree = uiTree
+                )
+            ) { reply ->
+                handleTextAiReply(reply)
+            }
+        }, "VoicePilotAskText")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun handleTextAiReply(reply: GeminiClient.Reply) {
+        aiBusy = false
+        btnGeminiAskText.isEnabled = true
+
+        if (!reply.ok) {
+            val err = reply.error ?: "unknown"
+            tvGeminiAnswer.text = getString(R.string.overlay_ai_error_fmt, err)
+            VoicePilotLog.add(getString(R.string.log_gemini_error_fmt, err))
+            refreshStatus()
+            return
+        }
+
+        val speech = reply.speech.trim()
+        VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
+        if (speech.isNotEmpty()) {
+            TtsSpeaker.speak(speech, reply.lang)
+        }
+
+        val sb = StringBuilder(speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) })
+        val actionJson = reply.actionJson
+        if (actionJson != null) {
+            val actionName = actionLabel(actionJson)
+            val ok = ActionExecutor(this).executeAction(actionJson)
+            VoicePilotLog.add(getString(R.string.log_gemini_action_fmt, actionJson, ok.toString()))
+            sb.append('\n')
+            sb.append(
+                if (ok) {
+                    getString(R.string.overlay_ai_action_ok_fmt, actionName)
+                } else {
+                    getString(R.string.overlay_ai_action_fail_fmt, actionName)
+                }
+            )
+        }
+        tvGeminiAnswer.text = sb.toString()
+        refreshStatus()
+    }
+
+    private fun actionLabel(actionJson: String): String {
+        return try {
+            val obj = JSONObject(actionJson)
+            obj.optString("type", "").ifEmpty { obj.optString("action", "") }.ifEmpty { actionJson }
+        } catch (e: Exception) {
+            actionJson
+        }
     }
 
     private fun textOnOff(on: Boolean): String =
@@ -278,15 +538,23 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CODE_CAPTURE) return
+        if (requestCode != REQUEST_CODE_CAPTURE && requestCode != REQUEST_CODE_CAPTURE_SESSION) return
 
         if (resultCode == RESULT_OK && data != null) {
             VoicePilotLog.add(getString(R.string.log_capture_approved))
-            ScreenCaptureService.start(this, resultCode, data)
+            if (requestCode == REQUEST_CODE_CAPTURE_SESSION) {
+                ScreenCaptureService.startSession(this, resultCode, data)
+            } else {
+                ScreenCaptureService.start(this, resultCode, data)
+            }
         } else {
             VoicePilotLog.add(getString(R.string.log_capture_cancelled))
         }
         refreshStatus()
+        // 서비스가 실제로 세션을 연 뒤 상태를 다시 읽습니다.
+        if (requestCode == REQUEST_CODE_CAPTURE_SESSION && resultCode == RESULT_OK) {
+            mainHandler.postDelayed({ refreshStatus() }, 800L)
+        }
     }
 
     // ---------------------------------------------------------------- 플로팅 컨트롤러
@@ -442,6 +710,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_CODE_CAPTURE = 2001
         private const val REQUEST_CODE_PERMISSIONS = 2002
+        private const val REQUEST_CODE_CAPTURE_SESSION = 2003
         private const val SCROLL_TEST_DELAY_MS = 3000L
         private const val AUDIO_STATUS_INTERVAL_MS = 300L
     }

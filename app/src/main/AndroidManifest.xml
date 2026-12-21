@@ -25,6 +25,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 3단계: TextToSpeech 엔진을 찾을 수 있게 합니다 (Android 11+ 패키지 가시성) -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -68,7 +72,7 @@
                 android:value="Floating voice assistant bubble with local clap and sound detection" />
         </service>
 
-        <!-- 화면 캡처 1프레임 테스트 서비스 -->
+        <!-- 화면 캡처 서비스 (1회성 테스트 + 3단계 세션 유지 캡처) -->
         <service
             android:name=".ScreenCaptureService"
             android:exported="false"
