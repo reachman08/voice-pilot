@@ -126,6 +126,7 @@
     <string name="log_accessibility_interrupted">ユーザー補助サービスが中断されました</string>
     <string name="log_scan_needs_accessibility">ユーザー補助サービスがオフのため、現在の画面を読み取れません。設定 &gt; ユーザー補助でオンにしてください。</string>
     <string name="log_ui_tree_header">現在の画面の UI 要素：%1$d 個（パッケージ：%2$s、探索したノード：%3$d 個）</string>
+    <string name="log_ui_tree_ad_note">注：末尾に [AD-SKIP] が付いた行は YouTube の広告です — 動画の再生を頼まれたら絶対に押さず、チャンネル名・再生回数・再生時間（例：12:34）がある通常の動画を選んでください。</string>
     <string name="log_ui_tree_line">%1$d. %2$s</string>
     <string name="log_ui_scan_tag">[UI スキャン] %1$s</string>
     <string name="log_ui_tree_test_tag">[UI ツリーテスト] %1$s</string>
@@ -152,6 +153,8 @@
     <string name="log_global_action">グローバル操作 %1$d を送信：%2$s</string>
     <string name="log_scroll_down">下へスクロール ↓ を実行</string>
     <string name="log_scroll_up">上へスクロール ↑ を実行</string>
+    <string name="log_scroll_down_small">少しだけ下へスクロール ↓ を実行</string>
+    <string name="log_scroll_up_small">少しだけ上へスクロール ↑ を実行</string>
     <string name="log_scroll_test_scheduled">3秒後のスクロール ↓ を予約</string>
     <string name="log_no_accessibility_action">ユーザー補助サービスがオフのため実行できません。設定 &gt; ユーザー補助でオンにしてください。</string>
     <string name="log_type_set_text_ok">入力しました（ACTION_SET_TEXT）：%1$s</string>
@@ -493,6 +496,8 @@
     <!-- 0.5.7 · 瞬間移動カーソル · ローカル即答の音声コマンド -->
     <string name="fp_speech_scroll_down">下にスクロールします</string>
     <string name="fp_speech_scroll_up">上にスクロールします</string>
+    <string name="fp_speech_scroll_down_small">少しだけ下にスクロールします</string>
+    <string name="fp_speech_scroll_up_small">少しだけ上にスクロールします</string>
     <string name="fp_speech_media_play">再生します</string>
     <string name="fp_speech_media_pause">一時停止します</string>
     <string name="fp_speech_media_next">次に進みます</string>

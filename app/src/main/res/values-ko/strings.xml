@@ -126,6 +126,7 @@
     <string name="log_accessibility_interrupted">접근성 서비스 중단됨</string>
     <string name="log_scan_needs_accessibility">접근성 서비스가 꺼져 있어 현재 화면을 읽을 수 없습니다. 설정 &gt; 접근성에서 켜 주세요.</string>
     <string name="log_ui_tree_header">현재 화면 UI 요소: %1$d개 (패키지: %2$s, 탐색한 노드: %3$d개)</string>
+    <string name="log_ui_tree_ad_note">안내: 끝에 [AD-SKIP] 이 붙은 줄은 유튜브 광고입니다 — 사용자가 영상을 틀어 달라고 하면 절대 누르지 말고, 채널 이름·조회수·재생 시간(예: 12:34)이 있는 일반 영상을 고르세요.</string>
     <string name="log_ui_tree_line">%1$d. %2$s</string>
     <string name="log_ui_scan_tag">[UI 스캔] %1$s</string>
     <string name="log_ui_tree_test_tag">[UI 트리 테스트] %1$s</string>
@@ -152,6 +153,8 @@
     <string name="log_global_action">전역 동작 %1$d 전송: %2$s</string>
     <string name="log_scroll_down">아래로 스크롤 ↓ 실행</string>
     <string name="log_scroll_up">위로 스크롤 ↑ 실행</string>
+    <string name="log_scroll_down_small">조금만 아래로 스크롤 ↓ 실행</string>
+    <string name="log_scroll_up_small">조금만 위로 스크롤 ↑ 실행</string>
     <string name="log_scroll_test_scheduled">3초 후 스크롤 ↓ 예약</string>
     <string name="log_no_accessibility_action">접근성 서비스가 꺼져 있어 동작을 실행할 수 없습니다. 설정 &gt; 접근성에서 켜 주세요.</string>
     <string name="log_type_set_text_ok">입력 완료(ACTION_SET_TEXT): %1$s</string>
@@ -493,6 +496,8 @@
     <!-- 0.5.7 · 순간이동 커서 · 로컬 즉답 음성 명령 -->
     <string name="fp_speech_scroll_down">아래로 내려요</string>
     <string name="fp_speech_scroll_up">위로 올려요</string>
+    <string name="fp_speech_scroll_down_small">조금만 아래로 내려요</string>
+    <string name="fp_speech_scroll_up_small">조금만 위로 올려요</string>
     <string name="fp_speech_media_play">재생해요</string>
     <string name="fp_speech_media_pause">일시정지해요</string>
     <string name="fp_speech_media_next">다음으로 넘겨요</string>

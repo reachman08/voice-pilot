@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- NoahVoice 0.5.8: 알림 작은 아이콘 — 점 행렬 이퀄라이저 (흰색 실루엣) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3zM17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11L5,11c0,3.41 2.72,6.23 6,6.72L11,21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.65,16.02 H5.75 A0.62,0.62 0 0 1 6.38,16.64 V17.75 A0.62,0.62 0 0 1 5.75,18.38 H4.65 A0.62,0.62 0 0 1 4.03,17.75 V16.64 A0.62,0.62 0 0 1 4.65,16.02 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.65,13.17 H5.75 A0.62,0.62 0 0 1 6.38,13.79 V14.91 A0.62,0.62 0 0 1 5.75,15.53 H4.65 A0.62,0.62 0 0 1 4.03,14.91 V13.79 A0.62,0.62 0 0 1 4.65,13.17 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8.04,16.02 H9.16 A0.62,0.62 0 0 1 9.78,16.64 V17.75 A0.62,0.62 0 0 1 9.16,18.38 H8.04 A0.62,0.62 0 0 1 7.42,17.75 V16.64 A0.62,0.62 0 0 1 8.04,16.02 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8.04,13.17 H9.16 A0.62,0.62 0 0 1 9.78,13.79 V14.91 A0.62,0.62 0 0 1 9.16,15.53 H8.04 A0.62,0.62 0 0 1 7.42,14.91 V13.79 A0.62,0.62 0 0 1 8.04,13.17 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8.04,10.32 H9.16 A0.62,0.62 0 0 1 9.78,10.94 V12.06 A0.62,0.62 0 0 1 9.16,12.68 H8.04 A0.62,0.62 0 0 1 7.42,12.06 V10.94 A0.62,0.62 0 0 1 8.04,10.32 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.44,16.02 H12.56 A0.62,0.62 0 0 1 13.18,16.64 V17.75 A0.62,0.62 0 0 1 12.56,18.38 H11.44 A0.62,0.62 0 0 1 10.82,17.75 V16.64 A0.62,0.62 0 0 1 11.44,16.02 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.44,13.17 H12.56 A0.62,0.62 0 0 1 13.18,13.79 V14.91 A0.62,0.62 0 0 1 12.56,15.53 H11.44 A0.62,0.62 0 0 1 10.82,14.91 V13.79 A0.62,0.62 0 0 1 11.44,13.17 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.44,10.32 H12.56 A0.62,0.62 0 0 1 13.18,10.94 V12.06 A0.62,0.62 0 0 1 12.56,12.68 H11.44 A0.62,0.62 0 0 1 10.82,12.06 V10.94 A0.62,0.62 0 0 1 11.44,10.32 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.44,7.47 H12.56 A0.62,0.62 0 0 1 13.18,8.09 V9.21 A0.62,0.62 0 0 1 12.56,9.82 H11.44 A0.62,0.62 0 0 1 10.82,9.21 V8.09 A0.62,0.62 0 0 1 11.44,7.47 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14.84,16.02 H15.96 A0.62,0.62 0 0 1 16.57,16.64 V17.75 A0.62,0.62 0 0 1 15.96,18.38 H14.84 A0.62,0.62 0 0 1 14.22,17.75 V16.64 A0.62,0.62 0 0 1 14.84,16.02 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14.84,13.17 H15.96 A0.62,0.62 0 0 1 16.57,13.79 V14.91 A0.62,0.62 0 0 1 15.96,15.53 H14.84 A0.62,0.62 0 0 1 14.22,14.91 V13.79 A0.62,0.62 0 0 1 14.84,13.17 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14.84,10.32 H15.96 A0.62,0.62 0 0 1 16.57,10.94 V12.06 A0.62,0.62 0 0 1 15.96,12.68 H14.84 A0.62,0.62 0 0 1 14.22,12.06 V10.94 A0.62,0.62 0 0 1 14.84,10.32 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18.25,16.02 H19.36 A0.62,0.62 0 0 1 19.98,16.64 V17.75 A0.62,0.62 0 0 1 19.36,18.38 H18.25 A0.62,0.62 0 0 1 17.62,17.75 V16.64 A0.62,0.62 0 0 1 18.25,16.02 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18.25,13.17 H19.36 A0.62,0.62 0 0 1 19.98,13.79 V14.91 A0.62,0.62 0 0 1 19.36,15.53 H18.25 A0.62,0.62 0 0 1 17.62,14.91 V13.79 A0.62,0.62 0 0 1 18.25,13.17 Z" />
 </vector>

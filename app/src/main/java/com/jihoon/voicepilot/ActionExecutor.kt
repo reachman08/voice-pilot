@@ -118,29 +118,58 @@ class ActionExecutor(context: Context) {
     }
 
     /** 화면을 아래로(scroll_down) 스크롤합니다. 손가락을 아래에서 위로 밉니다. */
-    fun scrollDown(): Boolean {
+    fun scrollDown(): Boolean = scrollDownBy(small = false)
+
+    /** 0.5.8: 화면을 조금만 아래로(scroll_down_small) — 화면 높이의 약 30%만 천천히 내립니다. */
+    fun scrollDownSmall(): Boolean = scrollDownBy(small = true)
+
+    /** 화면을 위로(scroll_up) 스크롤합니다. 손가락을 위에서 아래로 밉니다. */
+    fun scrollUp(): Boolean = scrollUpBy(small = false)
+
+    /** 0.5.8: 화면을 조금만 위로(scroll_up_small) — 화면 높이의 약 30%만 천천히 올립니다. */
+    fun scrollUpSmall(): Boolean = scrollUpBy(small = true)
+
+    /**
+     * 0.5.8: 스크롤 스와이프 공통 계산.
+     * - 일반 스크롤: 화면 높이의 44%(0.72→0.28), 320ms
+     * - 조금만 스크롤: 화면 높이의 30%(0.65→0.35), 360ms — 천천히 밀어 관성(플링)으로 영상을 지나치지 않게 합니다.
+     */
+    private fun scrollDownBy(small: Boolean): Boolean {
         val svc = service ?: return failNoAccessibility()
         val size = svc.getScreenSize()
         val cx = size.x / 2f
-        val startY = size.y * 0.72f
-        val endY = size.y * 0.28f
-        val sent = svc.swipe(cx, startY, cx, endY, 320L)
+        val span = if (small) SMALL_SCROLL_FRACTION else NORMAL_SCROLL_FRACTION
+        val center = 0.5f
+        val startY = size.y * (center + span / 2f)
+        val endY = size.y * (center - span / 2f)
+        val durationMs = if (small) SMALL_SCROLL_DURATION_MS else NORMAL_SCROLL_DURATION_MS
+        val sent = svc.swipe(cx, startY, cx, endY, durationMs)
         showCursorSwipe(cx, startY, cx, endY)
-        VoicePilotLog.add(appContext.getString(R.string.log_scroll_down))
+        VoicePilotLog.add(appContext.getString(if (small) R.string.log_scroll_down_small else R.string.log_scroll_down))
         return sent
     }
 
-    /** 화면을 위로(scroll_up) 스크롤합니다. 손가락을 위에서 아래로 밉니다. */
-    fun scrollUp(): Boolean {
+    private fun scrollUpBy(small: Boolean): Boolean {
         val svc = service ?: return failNoAccessibility()
         val size = svc.getScreenSize()
         val cx = size.x / 2f
-        val startY = size.y * 0.28f
-        val endY = size.y * 0.72f
-        val sent = svc.swipe(cx, startY, cx, endY, 320L)
+        val span = if (small) SMALL_SCROLL_FRACTION else NORMAL_SCROLL_FRACTION
+        val center = 0.5f
+        val startY = size.y * (center - span / 2f)
+        val endY = size.y * (center + span / 2f)
+        val durationMs = if (small) SMALL_SCROLL_DURATION_MS else NORMAL_SCROLL_DURATION_MS
+        val sent = svc.swipe(cx, startY, cx, endY, durationMs)
         showCursorSwipe(cx, startY, cx, endY)
-        VoicePilotLog.add(appContext.getString(R.string.log_scroll_up))
+        VoicePilotLog.add(appContext.getString(if (small) R.string.log_scroll_up_small else R.string.log_scroll_up))
         return sent
+    }
+
+    /** 0.5.8: scroll_down/scroll_up 의 amount 값이 small/short/little 이면 조금만 스크롤합니다. */
+    private fun wantsSmallAmount(json: JSONObject): Boolean {
+        if (json.optBoolean("small", false) || json.optBoolean("short", false)) return true
+        val amount = firstNonEmpty(json, "amount", "size", "distance", "strength", "extent")
+            .lowercase(Locale.ROOT)
+        return amount in SMALL_AMOUNT_WORDS
     }
 
     /** 홈 버튼을 누른 것처럼 바탕 화면으로 돌아갑니다. */
@@ -876,8 +905,14 @@ class ActionExecutor(context: Context) {
                         swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), duration.coerceAtLeast(1L))
                     }
                 }
-                "scroll_down", "scrolldown" -> scrollDown()
-                "scroll_up", "scrollup" -> scrollUp()
+                // 0.5.8: scroll_down / scroll_up 에 amount:"small" 을 주면 조금만 스크롤합니다.
+                "scroll_down", "scrolldown" -> if (wantsSmallAmount(json)) scrollDownSmall() else scrollDown()
+                "scroll_up", "scrollup" -> if (wantsSmallAmount(json)) scrollUpSmall() else scrollUp()
+                // 0.5.8: 조금만 스크롤 전용 액션
+                "scroll_down_small", "scrolldownsmall", "scroll_down_short", "scrolldown_short",
+                "scroll_down_little", "small_scroll_down", "short_scroll_down", "scroll_a_little_down" -> scrollDownSmall()
+                "scroll_up_small", "scrollupsmall", "scroll_up_short", "scrollup_short",
+                "scroll_up_little", "small_scroll_up", "short_scroll_up", "scroll_a_little_up" -> scrollUpSmall()
                 "type", "text", "input" -> {
                     val text = json.optString("text", "")
                     if (text.isEmpty()) {
@@ -976,6 +1011,18 @@ class ActionExecutor(context: Context) {
         private const val LONG_PRESS_MS = 600L
         private const val WAIT_MIN_MS = 100L
         private const val WAIT_MAX_MS = 3000L
+
+        /** 0.5.8: 스크롤 거리(화면 높이 대비 비율). 일반 44% · 조금만 30% */
+        private const val NORMAL_SCROLL_FRACTION = 0.44f
+        private const val SMALL_SCROLL_FRACTION = 0.30f
+        private const val NORMAL_SCROLL_DURATION_MS = 320L
+        private const val SMALL_SCROLL_DURATION_MS = 360L
+
+        /** 0.5.8: scroll_down/scroll_up 의 amount 값으로 조금만 스크롤을 고르는 말들 */
+        private val SMALL_AMOUNT_WORDS = setOf(
+            "small", "short", "little", "slight", "slightly", "tiny", "bit", "a little",
+            "조금", "살짝", "약간", "少し", "ちょっと"
+        )
 
         /**
          * 같은 앱을 가리키는 한국어·일본어·영어 이름 묶음입니다.

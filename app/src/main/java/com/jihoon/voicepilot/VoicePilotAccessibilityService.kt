@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import java.util.Locale
 
 /**
  * VoicePilot 의 "눈"과 "손" 역할을 하는 접근성 서비스입니다.
@@ -70,12 +71,29 @@ class VoicePilotAccessibilityService : AccessibilityService() {
         queue.add(root)
         var head = 0
         var visited = 0
-        val lines = ArrayList<String>()
 
-        while (head < queue.size && lines.size < maxNodes) {
+        // 0.5.8: 유튜브 광고 카드를 [AD-SKIP] 로 표시하기 위해 노드를 먼저 모읍니다.
+        val collected = ArrayList<AccessibilityNodeInfo>()
+        while (head < queue.size && visited < MAX_TREE_NODES) {
             val node = queue[head]
             head++
             visited++
+            collected.add(node)
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i)
+                if (child != null) {
+                    queue.add(child)
+                }
+            }
+        }
+
+        // 0.5.8: 유튜브에서만 스폰서(광고) 카드에 [AD-SKIP] 표시를 붙입니다.
+        val isYoutube = pkgName.lowercase(Locale.ROOT).contains("youtube")
+        val adKeys: Set<AccessibilityNodeInfo> = if (isYoutube) findYoutubeAdKeys(collected) else emptySet()
+
+        val lines = ArrayList<String>()
+        for (node in collected) {
+            if (lines.size >= maxNodes) break
 
             val text = node.text?.toString()?.toSingleLine() ?: ""
             val desc = node.contentDescription?.toString()?.toSingleLine() ?: ""
@@ -98,25 +116,95 @@ class VoicePilotAccessibilityService : AccessibilityService() {
                 if (scrollable) parts.add("scrollable=true")
                 if (editable) parts.add("editable=true")
                 parts.add("bounds=(${bounds.left},${bounds.top})-(${bounds.right},${bounds.bottom})")
+                if (adKeys.contains(node)) parts.add(AD_MARKER)
 
                 val line = getString(R.string.log_ui_tree_line, lines.size + 1, parts.joinToString(" "))
                 lines.add(line)
-            }
-
-            for (i in 0 until node.childCount) {
-                val child = node.getChild(i)
-                if (child != null) {
-                    queue.add(child)
-                }
             }
         }
 
         val sb = StringBuilder()
         sb.append(getString(R.string.log_ui_tree_header, lines.size, pkgName, visited))
+        if (adKeys.isNotEmpty()) {
+            sb.append('\n').append(getString(R.string.log_ui_tree_ad_note))
+        }
         for (line in lines) {
             sb.append('\n').append(line)
         }
         return sb.toString()
+    }
+
+    // ------------------------------------------------------------ 0.5.8: 유튜브 광고 카드 표시
+
+    /**
+     * 0.5.8: 유튜브 화면에서 "Sponsored"·"광고"·"広告" 같은 스폰서 배지가 붙은 카드와
+     * 그 카드에 속한 모든 노드(제목·채널·썸네일 설명)의 key 를 모읍니다.
+     * 배지에서 위로 최대 3칸까지 올라가되, 스크롤 목록이나 화면 높이의 55% 를 넘는 상자는
+     * 카드가 아니라 목록 전체이므로 거기서 멈춥니다. (일반 영상까지 광고로 표시하지 않음)
+     */
+    private fun findYoutubeAdKeys(nodes: List<AccessibilityNodeInfo>): Set<AccessibilityNodeInfo> {
+        val screen = getScreenSize()
+        val maxCardHeight = screen.y * 0.55f
+        val adKeys = HashSet<AccessibilityNodeInfo>()
+        for (node in nodes) {
+            if (!node.isVisibleToUser) continue
+            val text = node.text?.toString().orEmpty()
+            val desc = node.contentDescription?.toString().orEmpty()
+            if (!isSponsoredBadge(text) && !isSponsoredBadge(desc)) continue
+            adKeys.add(node)
+            var current: AccessibilityNodeInfo? = node
+            var depth = 0
+            while (current != null && depth < 3) {
+                val parent = try {
+                    current.parent
+                } catch (e: Exception) {
+                    null
+                } ?: break
+                if (parent.isScrollable) break
+                val bounds = Rect()
+                parent.getBoundsInScreen(bounds)
+                if (bounds.height() <= 0 || bounds.height() > maxCardHeight) break
+                adKeys.add(parent)
+                addSubtreeKeys(parent, adKeys, limit = 120)
+                current = parent
+                depth++
+            }
+        }
+        return adKeys
+    }
+
+    private fun addSubtreeKeys(root: AccessibilityNodeInfo, out: MutableSet<AccessibilityNodeInfo>, limit: Int) {
+        val q = ArrayList<AccessibilityNodeInfo>()
+        q.add(root)
+        var h = 0
+        var count = 0
+        while (h < q.size && count < limit) {
+            val n = q[h]
+            h++
+            count++
+            out.add(n)
+            for (i in 0 until n.childCount) {
+                val child = try {
+                    n.getChild(i)
+                } catch (e: Exception) {
+                    null
+                }
+                if (child != null) q.add(child)
+            }
+        }
+    }
+
+    /** 0.5.8: 유튜브 광고 배지 글자인지 판별합니다. "Ad"·"PR" 같은 짧은 배지는 단어 전체가 정확히 그 말일 때만 인정합니다. */
+    private fun isSponsoredBadge(raw: String): Boolean {
+        val t = raw.trim().lowercase(Locale.ROOT).replace('\u3000', ' ')
+        if (t.isEmpty()) return false
+        for (badge in SPONSORED_BADGE_PHRASES) {
+            if (t.contains(badge)) return true
+        }
+        for (token in t.split(' ', '·', ':', '|', '(', ')', '-', '/', ',', '.')) {
+            if (token in SPONSORED_BADGE_WORDS) return true
+        }
+        return false
     }
 
     /**
@@ -410,6 +498,22 @@ class VoicePilotAccessibilityService : AccessibilityService() {
         replace('\n', ' ').replace('\r', ' ').trim()
 
     companion object {
+        /** 0.5.8: 유튜브 광고 카드 표시 (UI 트리 줄 끝에 붙임) */
+        private const val AD_MARKER = "[AD-SKIP]"
+        private const val MAX_TREE_NODES = 1200
+
+        /** 광고 배지로만 쓰이는 말 — 글자에 포함만 되어도 광고로 봅니다. */
+        private val SPONSORED_BADGE_PHRASES = listOf(
+            "sponsored", "sponsorisé", "sponsorisée", "gesponsert", "patrocinado", "赞助",
+            "スポンサー", "스폰서", "広告", "광고", "advertisement", "プロモーション", "promoted",
+            "지금 설치", "앱 설치", "install now", "shop now", "visit advertiser", "learn more",
+            "더 알아보기", "구매하기", "パートナー", "제휴", "ad ·", "· ad", "ad:", "ad·",
+            "·ad", "ad -", "- ad", "paid promotion", "유료 광고 포함"
+        )
+
+        /** 단어 전체가 정확히 이 말일 때만 광고 배지로 봅니다. ("add"·"upload"·"product" 오인 방지) */
+        private val SPONSORED_BADGE_WORDS = setOf("ad", "ads", "pr", "adv", "advert", "advertisement")
+
         /** 접근성 서비스가 켜져서 연결되면 이 변수에 자기 자신을 넣습니다. */
         @Volatile
         var instance: VoicePilotAccessibilityService? = null

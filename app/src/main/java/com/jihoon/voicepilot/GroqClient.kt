@@ -39,8 +39,10 @@ object GroqClient {
      */
     private const val WHISPER_PROMPT =
         "유튜브, 유튜브 열어, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
+            "조금만 내려, 조금만 올려, 살짝 내려, 살짝 올려, 광고 빼고, " +
             "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 이전 영상, 볼륨 올려, 볼륨 내려, 음소거, " +
-            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인. YouTube, play, pause, scroll down, scroll up."
+            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인. YouTube, play, pause, scroll down, scroll up, " +
+            "scroll down a little, scroll up a little, skip the ad."
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -384,5 +386,12 @@ object GroqClient {
             "Always carry out every part of a compound command, never only the first part.\n" +
             "- YouTube play/pause: prefer {\"type\":\"media_pause\"} for \"일시정지\", \"일시 정지\", \"멈춰\", \"영상 멈춰\", \"정지해\", \"pause\" and {\"type\":\"media_play\"} for \"재생해\", \"틀어줘\", \"계속 재생\", \"play\" directly — they work whether YouTube is fullscreen, in the background, or the screen is off. " +
             "Only if the video keeps playing, tap the video center with {\"type\":\"click_pct\",\"x_pct\":500,\"y_pct\":400} and \"continue_loop\":true, then click the visible pause button (\"일시정지\" / \"Pause\") or the fullscreen button on the next turn.\n" +
-            "- \"일시정지\", \"멈춰\", \"정지해\", \"pause\" must NEVER set \"stop\": true. \"stop\" is only for ending hands-free mode (\"핸즈프리 종료\", \"노아보이스 꺼\")."
+            "- \"일시정지\", \"멈춰\", \"정지해\", \"pause\" must NEVER set \"stop\": true. \"stop\" is only for ending hands-free mode (\"핸즈프리 종료\", \"노아보이스 꺼\").\n" +
+            "0.5.8 small scroll: \"조금만 아래로 내려\", \"조금만 내려\", \"살짝 내려\", \"조금 아래로\", \"조금 더 내려\", \"조금만 스크롤\", \"scroll down a little\", \"scroll down slightly\", \"少し下に\", \"ちょっと下\" → {\"type\":\"scroll_down_small\"}; " +
+            "\"조금만 위로 올려\", \"조금만 올려\", \"살짝 올려\", \"조금 위로\", \"조금 더 올려\", \"scroll up a little\", \"scroll up slightly\", \"少し上に\", \"ちょっと上\" → {\"type\":\"scroll_up_small\"}. " +
+            "Plain \"아래로 내려\"/\"위로 올려\" stay scroll_down/scroll_up. {\"type\":\"scroll_down\",\"amount\":\"small\"} is also accepted.\n" +
+            "0.5.8 YouTube ads — ALWAYS SKIP ADS: when asked to click, play or open a video, NEVER click a sponsored item. In the UI tree every line ending with [AD-SKIP] is a YouTube sponsored ad. Also treat anything labeled \"광고\", \"스폰서\", \"Sponsored\", \"Ad\", \"AD\", \"PR\", \"プロモーション\", \"広告\", \"지금 설치\", \"더 알아보기\", \"Install\", \"Shop now\", \"Learn more\", \"구매하기\", \"Visit advertiser\", \"앱 설치\" or an ad-badge card (no view count, no duration) as an ad. " +
+            "Pick the FIRST organic video (channel name + view count/upload time + duration badge like 12:34) and use click_pct or click_text on it (its title/bounds center). " +
+            "If the top of the screen shows only ads before any organic video, run {\"actions\":[{\"type\":\"scroll_down_small\"}],\"continue_loop\":true} first, then on the fresh screen click the first organic video. " +
+            "Only click an ad if the user explicitly asks for the ad/sponsor by name."
 }

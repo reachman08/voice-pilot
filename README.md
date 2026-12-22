@@ -1,6 +1,8 @@
-# NoahVoice · 0.5.7 (순간이동 커서 · 음성 명령 인식 보정 · 로컬 즉답)
+# NoahVoice · 0.5.8 (조금만 스크롤 · 유튜브 광고 회피 · 새 점 행렬 런처 아이콘)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.5.8에서는 유튜브에서 영상을 지나치지 않도록 **조금만 내리고 조금만 올리는 스크롤**(`scroll_down_small`·`scroll_up_small`, 화면 높이의 약 30%를 360ms 동안 천천히)을 더했고, 유튜브에서 **광고를 피해 일반 영상만 클릭**하도록 UI 트리의 스폰서 카드에 `[AD-SKIP]` 표시를 붙이고 Gemini·Groq 규칙을 강화했습니다. 앱 아이콘도 깊은 차콜 바탕에 에메랄드 점 행렬 이퀄라이저와 상태 점이 빛나는 적응형 벡터 아이콘으로 바꿨습니다.
+
 0.5.7에서는 말로 지시하면 누르는 자리로 **순간이동하는 커서**가 나타나고, 한국어·영어·일본어 음성 명령 인식을 한층 더 다듬었습니다. 화면을 조작할 때마다 작고 또렷한(세로 약 23dp) 흰색 화살표 커서가 목표 위치로 즉시 이동해 클릭 리플(14→32dp, 280ms)을 보여 주고, 스크롤("아래로 내려"·"위로 올려")은 시작점에서 손가락이 움직이는 방향을 따라 초록 궤적과 화살촉으로 미끄러져 방향을 한눈에 확인할 수 있습니다. 커서 창은 `FLAG_NOT_TOUCHABLE` 에 투명도 0.78 인 오버레이라 실제 터치나 접근성 제스처를 절대 가로막지 않고, 약 1.8초 뒤 부드럽게 사라집니다. 음성은 Groq Whisper 받아쓰기에 한국어 명령 힌트(유튜브·재생·일시정지·아래로 내려·위로 올려 등)를 넣어 더 정확해졌고, 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 AI 채팅 호출 없이 즉시 실행합니다(예: "유튜브 열어"→앱 열기, "아래로 내려"→`scroll_down`, "위로 올려"→`scroll_up`, "일시정지/멈춰/정지해"→`media_pause`, "재생해/틀어줘/계속 재생"→`media_play`). "유튜브 열어서 아래로 내려" 같은 복합 명령은 AI가 2턴으로 끝까지 처리하도록 규칙을 강화했습니다.
 
 0.5.6에서는 말로 지시했을 때 **기본은 소리로 대답하지 않고**(주변에 피해를 주지 않도록), 화면 맨 위 전면 카메라 구멍에 최대한 붙는 **다이나믹 아일랜드 스타일의 검은 응답 알약**에 글로만 답합니다. 알약은 카메라 구멍에서 쏙 나타났다가 구멍 속으로 빨려 들어가듯 사라지고, 8초(긴 글은 최대 12초) 뒤 자동으로 닫히며 탭하면 바로 닫힙니다. 앞쪽 상태 점은 듣기=초록 · 처리·응답=파랑 · 경고=주황 · 정지=빨강, 헤더에 `Gemini`/`Groq` 라벨, 본문은 흰색 14sp 최대 4줄입니다. 소리로도 듣고 싶을 때만 메인 화면 4단계 카드의 **"음성으로 대답하기 (기본 꺼짐)"** 스위치를 켜세요. 접힌 NV 버블의 15열 점 행렬 이퀄라이저도 **세로로 쭉쭉 위아래로** 출렁이도록 키웠습니다(위 8줄 · 아래 6줄 거울 반사, 작은 목소리도 최대 8줄까지, 듣기=숨쉬는 리플 · 생각·동작=흐르는 세로 물결 · 꺼짐=잔잔한 기본 물결).
@@ -18,10 +20,24 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 15 / versionName 0.5.7**
+- 버전: **versionCode 16 / versionName 0.5.8**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.5.8 변경 사항 (조금만 스크롤 · 유튜브 광고 회피 · 새 점 행렬 런처 아이콘)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 조금만 스크롤 | `ActionExecutor.kt` | `scroll_down_small` · `scroll_up_small` 액션 신규(및 `scroll_down`/`scroll_up` 에 `"amount":"small"` · `"small":true` 도 지원). 스와이프 거리 **화면 높이의 30%**(0.65→0.35, 일반은 44%), **360ms** 동안 천천히 밀어 관성(플링)으로 영상을 지나치지 않습니다. `CursorOverlay.showScroll()` 로 짧은 초록 궤적도 그대로 표시 |
+| 즉답 문구 | `LocalCommandMatcher.kt` | 한국어·영어·일본어 조금만 스크롤 문구를 로컬 즉답에 추가: `조금만 아래로 내려`·`조금만 내려`·`살짝 내려`·`조금 아래로`·`조금만 밑으로`·`조금 내려`·`조금 더 내려`·`조금만 스크롤`·`scroll down a little`·`scroll down slightly`·`少し下に`·`ちょっと下` → `scroll_down_small`; `조금만 위로 올려`·`조금만 올려`·`살짝 올려`·`조금 위로`·`조금 올려`·`조금 더 올려`·`scroll up a little`·`scroll up slightly`·`少し上に`·`ちょっと上` → `scroll_up_small`. 일반 `아래로 내려`/`위로 올려` 와 겹치지 않음 |
+| 유튜브 광고 표시 | `VoicePilotAccessibilityService.kt` | `dumpUiTree` 가 유튜브 화면에서 `Sponsored`·`광고`·`스폰서`·`広告`·`プロモーション`·`지금 설치`·`더 알아보기`·`Learn more`·`Shop now`·`구매하기` 같은 배지가 붙은 카드(배지에서 위로 최대 3칸, 스크롤 목록·화면 55% 초과 상자는 제외)에 속한 모든 줄 끝에 `[AD-SKIP]` 를 붙이고, 트리 맨 위에 안내 줄을 넣습니다. `Ad`·`PR` 같은 짧은 배지는 단어 전체가 정확히 그 말일 때만 인정 |
+| AI 규칙 강화 | `GeminiClient.kt`, `GroqClient.kt`, `releases/config.json` | 0.5.8 조금만 스크롤 액션 안내 + 유튜브 영상 클릭 시 `[AD-SKIP]` 줄·광고 라벨 아이템을 절대 누르지 않고 채널명·조회수·재생 시간(예: 12:34)이 있는 첫 일반 영상을 고르는 규칙 추가. 맨 위가 광고뿐이면 `scroll_down_small` 로 `continue_loop:true` 뒤 다음 턴에서 일반 영상 클릭. Whisper 힌트에 `조금만 내려, 조금만 올려, 살짝 내려, 살짝 올려, 광고 빼고` 추가 |
+| 새 런처 아이콘 | `drawable/ic_launcher_background.xml`, `drawable/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`, `AndroidManifest.xml` | 깊은 매트 차콜/슬레이트(`#0E1621`·`#0F172A` 대각선 그라데이션)에 은은한 에메랄드 방사형 광채. 11열 둥근 사각 점 행렬 이퀄라이저(`#115E48` → `#10B981` → `#34D399` 세로 그라데이션)와 옅은 반사 줄, 오른쪽 위 `#00E676` 상태 점(후광 포함)을 66dp 안전 영역 안에 배치. API 33+ 테마 아이콘용 `monochrome` 레이어 포함, `roundIcon` 도 같은 적응형 아이콘으로 연결. 알림 작은 아이콘(`ic_notification.xml`)도 점 행렬 실루엣으로 교체 |
+| 다국어 문자열 | `values*/strings.xml` | 조금만 스크롤 즉답 문구·로그 4개 + `[AD-SKIP]` 안내 문구 1개를 en/ko/ja 세 언어에 동일하게 추가 |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 16`, `versionName "0.5.8"`. v0.5.7과 같은 로컬 디버그 서명 키라 덮어쓰기 설치 가능 |
 
 ---
 
@@ -361,7 +377,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.7, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.8, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
@@ -375,10 +391,10 @@ android-voice-pilot/
       │  ├─ HandsFreeSessionManager.kt          ← 4단계 엔진 B: 자동 VAD 폴백 + 통합 세션 제어 + 10분 타이머 + 민감 앱 보호
       │  ├─ VoiceQueryRecorder.kt               ← 16kHz WAV 녹음(메모리, 8초 자동 종료)
       │  ├─ TtsSpeaker.kt                       ← TextToSpeech 싱글톤, lang 별 언어 적용, isSpeaking/waitUntilDone
-      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions + 0.5.7 순간이동 커서 연결
+      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions + 0.5.7 순간이동 커서 연결 + 0.5.8 조금만 스크롤(scroll_down_small/scroll_up_small, amount:"small")
       │  ├─ CursorOverlay.kt                    ← 0.5.7: 순간이동 화살표 커서(약 23dp) + 클릭 리플(14→32dp, 280ms) + 스크롤 방향 궤적 오버레이(터치 차단 없음)
-      │  ├─ LocalCommandMatcher.kt              ← 0.5.7: 한국어·영어·일본어 단순 명령 로컬 즉답(스크롤·재생/일시정지·볼륨·앱 열기·내비게이션)
-      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
+      │  ├─ LocalCommandMatcher.kt              ← 0.5.7~0.5.8: 한국어·영어·일본어 단순 명령 로컬 즉답(일반·조금만 스크롤·재생/일시정지·볼륨·앱 열기·내비게이션)
+      │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree, 0.5.8 유튜브 광고 카드 [AD-SKIP] 표시) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
       │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
       │  ├─ IslandReplyOverlay.kt               ← 0.5.6: 화면 맨 위 카메라 펀치홀 다이나믹 아일랜드 알약(등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
@@ -391,8 +407,8 @@ android-voice-pilot/
          ├─ values-ko/strings.xml           ← 한국어
          ├─ values-ja/strings.xml           ← 일본어
          ├─ xml/accessibility_service_config.xml, file_paths.xml (4.2 FileProvider)
-         ├─ drawable/… (bg_overlay_bubble, bg_status_dot, bg_ai_answer 등)
-         ├─ mipmap-anydpi-v26/ic_launcher.xml
+         ├─ drawable/… (bg_overlay_bubble, bg_status_dot, bg_ai_answer, 0.5.8 ic_launcher_background·foreground·monochrome, ic_notification 등)
+         ├─ mipmap-anydpi-v26/ic_launcher.xml, ic_launcher_round.xml (0.5.8 점 행렬 적응형 아이콘)
          └─ values/colors.xml, themes.xml
 ```
 

@@ -130,6 +130,7 @@
     <string name="log_accessibility_interrupted">Accessibility service interrupted</string>
     <string name="log_scan_needs_accessibility">The accessibility service is off, so the current screen cannot be read. Turn it on in Settings &gt; Accessibility.</string>
     <string name="log_ui_tree_header">UI elements on screen: %1$d (package: %2$s, nodes visited: %3$d)</string>
+    <string name="log_ui_tree_ad_note">Note: lines ending with [AD-SKIP] are YouTube sponsored ads — never click them when the user asks to play a video; choose an organic video (channel name, views, duration badge) instead.</string>
     <string name="log_ui_tree_line">%1$d. %2$s</string>
     <string name="log_ui_scan_tag">[UI scan] %1$s</string>
     <string name="log_ui_tree_test_tag">[UI tree test] %1$s</string>
@@ -156,6 +157,8 @@
     <string name="log_global_action">Global action %1$d sent: %2$s</string>
     <string name="log_scroll_down">Scroll down ↓ executed</string>
     <string name="log_scroll_up">Scroll up ↑ executed</string>
+    <string name="log_scroll_down_small">Small scroll down ↓ executed</string>
+    <string name="log_scroll_up_small">Small scroll up ↑ executed</string>
     <string name="log_scroll_test_scheduled">Scroll ↓ scheduled in 3 seconds</string>
     <string name="log_no_accessibility_action">The accessibility service is off, so the action cannot run. Turn it on in Settings &gt; Accessibility.</string>
     <string name="log_type_set_text_ok">Typed (ACTION_SET_TEXT): %1$s</string>
@@ -497,6 +500,8 @@
     <!-- 0.5.7 · Teleporting pointer cursor · local fast-path voice commands -->
     <string name="fp_speech_scroll_down">Scrolling down</string>
     <string name="fp_speech_scroll_up">Scrolling up</string>
+    <string name="fp_speech_scroll_down_small">Scrolling down a little</string>
+    <string name="fp_speech_scroll_up_small">Scrolling up a little</string>
     <string name="fp_speech_media_play">Playing</string>
     <string name="fp_speech_media_pause">Paused</string>
     <string name="fp_speech_media_next">Next</string>

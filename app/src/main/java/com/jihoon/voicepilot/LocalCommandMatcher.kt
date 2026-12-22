@@ -19,6 +19,7 @@ import java.util.Locale
  * 지원하는 단순 명령
  * - 앱 열기: "유튜브 열어", "카톡 켜줘", "설정 열어", "open youtube", "ユーチューブ開いて" …
  * - 스크롤(내용 기준 방향): "아래로 내려(줘)" → scroll_down, "위로 올려(줘)" → scroll_up
+ * - 0.5.8 조금만 스크롤: "조금만 내려"/"살짝 내려"/"조금 아래로" → scroll_down_small, "조금만 올려"/"살짝 올려"/"조금 위로" → scroll_up_small
  * - 영상·음악: 재생/일시정지/다음/이전, 볼륨 올리기/줄이기/음소거
  * - 내비게이션: 뒤로, 홈, 최근 앱, 알림창, 빠른 설정
  */
@@ -45,6 +46,8 @@ object LocalCommandMatcher {
 
     private val SCROLL_DOWN = Spec("scroll_down", R.string.fp_speech_scroll_down)
     private val SCROLL_UP = Spec("scroll_up", R.string.fp_speech_scroll_up)
+    private val SCROLL_DOWN_SMALL = Spec("scroll_down_small", R.string.fp_speech_scroll_down_small)
+    private val SCROLL_UP_SMALL = Spec("scroll_up_small", R.string.fp_speech_scroll_up_small)
     private val MEDIA_PLAY = Spec("media_play", R.string.fp_speech_media_play)
     private val MEDIA_PAUSE = Spec("media_pause", R.string.fp_speech_media_pause)
     private val MEDIA_NEXT = Spec("media_next", R.string.fp_speech_media_next)
@@ -237,6 +240,36 @@ object LocalCommandMatcher {
             "スクロールアップ", "上を見せて", "上まで", "上に移動",
             "scroll up", "scroll up please", "go up", "move up", "page up",
             "scroll toward top"
+        )
+
+        // 0.5.8: 조금만 아래로 내려 — 화면 높이의 약 30%만 천천히 내립니다.
+        add(
+            SCROLL_DOWN_SMALL,
+            "조금만 아래로 내려", "조금만 아래로 내려가", "조금만 아래로", "조금만 아래로 내려봐",
+            "조금만 내려", "조금만 내려가", "조금만 내려봐", "조금만 밑으로", "조금만 밑으로 내려",
+            "조금 내려", "조금 내려가", "조금 아래로", "조금 아래", "조금 더 내려", "조금 더 아래로",
+            "조금만 더 내려", "조금만 스크롤", "조금 스크롤", "살짝 내려", "살짝 내려가", "살짝 아래로",
+            "살짝만 내려", "약간 내려", "약간 아래로", "조금만 내리", "조금 내리", "살짝 내리",
+            "少し下に", "少し下にスクロール", "少し下へ", "少し下へスクロール", "少しだけ下に",
+            "ちょっと下", "ちょっと下に", "ちょっと下にスクロール", "ちょっとだけ下に",
+            "少し下げて", "ちょっと下げて", "少しだけ下げて", "少しスクロール",
+            "scroll down a little", "scroll down slightly", "scroll down a bit", "scroll down short",
+            "scroll down small", "small scroll down", "scroll down a tiny bit", "scroll down just a little"
+        )
+
+        // 0.5.8: 조금만 위로 올려 — 화면 높이의 약 30%만 천천히 올립니다.
+        add(
+            SCROLL_UP_SMALL,
+            "조금만 위로 올려", "조금만 위로 올려봐", "조금만 위로", "조금만 위로 올라", "조금만 위로 올라가",
+            "조금만 올려", "조금만 올려봐", "조금만 올라", "조금만 올라가",
+            "조금 위로", "조금 위로 올려", "조금 올려", "조금 올려봐", "조금 더 올려", "조금 더 위로",
+            "조금만 더 올려", "조금만 스크롤 업", "살짝 올려", "살짝 올려봐", "살짝 올라", "살짝 위로",
+            "살짝만 올려", "약간 올려", "약간 위로", "조금만 올리", "조금 올리", "살짝 올리",
+            "少し上に", "少し上にスクロール", "少し上へ", "少し上へスクロール", "少しだけ上に",
+            "ちょっと上", "ちょっと上に", "ちょっと上にスクロール", "ちょっとだけ上に",
+            "少し上げて", "ちょっと上げて", "少しだけ上げて", "少し上に戻して",
+            "scroll up a little", "scroll up slightly", "scroll up a bit", "scroll up short",
+            "scroll up small", "small scroll up", "scroll up a tiny bit", "scroll up just a little"
         )
 
         // 재생 / 계속 재생
