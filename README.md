@@ -1,7 +1,9 @@
-# NoahVoice · 5.0.5 (Groq 추론 모델 테스트 수정 · 같은 서명으로 덮어쓰기 업데이트)
+# NoahVoice · 0.5.6 (무음 다이나믹 말풍선 · 세로 점 행렬 이퀄라이저)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
-5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 NV 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
+0.5.6에서는 말로 지시했을 때 **기본은 소리로 대답하지 않고**(주변에 피해를 주지 않도록), 화면 맨 위 전면 카메라 구멍에 최대한 붙는 **다이나믹 아일랜드 스타일의 검은 응답 알약**에 글로만 답합니다. 알약은 카메라 구멍에서 쏙 나타났다가 구멍 속으로 빨려 들어가듯 사라지고, 8초(긴 글은 최대 12초) 뒤 자동으로 닫히며 탭하면 바로 닫힙니다. 앞쪽 상태 점은 듣기=초록 · 처리·응답=파랑 · 경고=주황 · 정지=빨강, 헤더에 `Gemini`/`Groq` 라벨, 본문은 흰색 14sp 최대 4줄입니다. 소리로도 듣고 싶을 때만 메인 화면 4단계 카드의 **"음성으로 대답하기 (기본 꺼짐)"** 스위치를 켜세요. 접힌 NV 버블의 15열 점 행렬 이퀄라이저도 **세로로 쭉쭉 위아래로** 출렁이도록 키웠습니다(위 8줄 · 아래 6줄 거울 반사, 작은 목소리도 최대 8줄까지, 듣기=숨쉬는 리플 · 생각·동작=흐르는 세로 물결 · 꺼짐=잔잔한 기본 물결).
+
+5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 NV 버블만 떠 있어도 AI가 대답하면 **화면 맨 위 카메라 펀치홀 아래 다이나믹 아일랜드 알약**에 질문과 대답이 글로 나타납니다.
 
 4.3에서는 **화면이 꺼진 잠금 상태에서도** 말만으로 유튜브 PIP·음악 플레이어를 조작(재생·일시정지·다음/이전 곡·소리 키우기/줄이기/음소거)할 수 있고, 4단계 카드의 **호출어 모드**를 켜면 말 앞에 **"노아"** 를 붙인 명령에만 반응합니다. 핸즈프리 중에는 CPU·마이크가 꺼지지 않도록 `PARTIAL_WAKE_LOCK` 을 유지하고, 메인 화면에서 **배터리 제한 없음 설정**으로 바로 갈 수 있습니다.
 
@@ -14,10 +16,22 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 13 / versionName 0.5.5**
+- 버전: **versionCode 14 / versionName 0.5.6**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.5.6 변경 사항 (기본 무음 응답 · 카메라 다이나믹 아일랜드 말풍선 · 세로 점 행렬 이퀄라이저)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 기본 무음 응답 | `GeminiPrefs.kt`, `TtsSpeaker.kt`, `HandsFreeSessionManager.kt`, `FloatingOverlayService.kt`, `MainActivity.kt`, `GeminiLiveClient.kt` | `isVoiceReplyEnabled()` 기본값 **false(꺼짐)**. `TtsSpeaker.speak` 중앙 가드 + 모든 호출부(핸즈프리·Ask AI·메인 텍스트 질문·종료/1분 안내)에서 설정이 꺼져 있으면 소리로 읽지 않음. Live 모델 오디오 응답도 `enqueueAudio` 에서 버려 소리가 나지 않음. 핸즈프리 VAD 는 TTS 를 기다리지 않고 `silentLingerMs`(0.8~2.6초)만 쉬고 바로 대기 복귀해 멈추지 않음 |
+| 음성 답변 스위치 | `MainActivity.kt`, `activity_main.xml`, `values*/strings.xml` | 4단계 카드에 **"음성으로 대답하기 (기본 꺼짐)"** 스위치(`swVoiceReply`)와 상태 줄·설명 추가. 켜면 소리로도 읽고, 끄면 말풍선으로만 답함. en/ko/ja 433개 키 100% 동기화 |
+| 카메라 다이나믹 아일랜드 알약 | `IslandReplyOverlay.kt` (신규), `FloatingOverlayService.kt` | 화면 맨 위 전면 카메라 펀치홀에 붙는 매트 블랙(#F20A0A0A) 알약. `DisplayCutout.boundingRects` 로 카메라 위치를 구하고(`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`, `fitInsetsTypes=0`, `FLAG_LAYOUT_IN_SCREEN \| FLAG_LAYOUT_NO_LIMITS`), 없으면 위 8dp·가운데로 대체. 둥근 모서리 최대 28dp, 테두리 #2AFFFFFF, 은은한 그림자, 앞쪽 상태 점(초록/파랑/주황/빨강)+`Gemini`/`Groq` 라벨+흰색 14sp 최대 4줄(카메라 구멍 아래로 글자 여백 확보, 화면 폭 최대 90%). 카메라 구멍 점→알약으로 쏙 등장하고 구멍 속으로 빨려 들어가듯 사라짐(`ValueAnimator` + `invalidate()` 만 사용, 프레임당 레이아웃·창 이동 없음). 8초(긴 글 최대 12초) 자동 닫힘·탭하면 즉시 닫힘. 기존 15열 점 행렬 스쿼클 버블과 제스처(드래그·탭 패널·더블탭 듣기·길게 눌러 긴급 정지)는 그대로 유지 |
+| 세로 점 행렬 이퀄라이저 | `EqualizerBadgeView.kt`, `FloatingOverlayService.kt` | 기준선 위 8줄(#115E48→#34C78D)과 아래 6줄 거울 반사(#9FB0A8)가 함께 세로로 오르내림. `min(1, max(sqrt(micLevel), micLevel*2.2))` 곡선과 attack/release 스무딩으로 작은 목소리도 6~8줄까지 솟고, 맨 윗점은 투명도로 부드럽게 나타남. `MODE_LISTENING`(듣기·VAD 대기=숨쉬는 리플+목소리 반응), `MODE_THINKING`(생각·동작·말하기=흐르는 세로 물결), `MODE_IDLE`(꺼짐=잔잔한 기본 물결). `postInvalidateOnAnimation()` 만 사용 |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 14`, `versionName "0.5.6"`. v0.5.5와 같은 로컬 디버그 서명 키라 덮어쓰기 설치 가능 |
 
 ---
 
@@ -348,11 +362,13 @@ android-voice-pilot/
       │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
-      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 5.0 접힌 버블 풍선말 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
+      │  ├─ IslandReplyOverlay.kt               ← 0.5.6: 화면 맨 위 카메라 펀치홀 다이나믹 아일랜드 알약(등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
+      │  ├─ EqualizerBadgeView.kt               ← 0.5.6: 15열 세로 점 행렬 이퀄라이저(위 8줄·아래 6줄 반사, 듣기/생각/대기 모드)
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/
-         ├─ layout/activity_main.xml, overlay_floating.xml, overlay_speech_bubble.xml (5.0 풍선말)
+         ├─ layout/activity_main.xml, overlay_floating.xml
          ├─ values/strings.xml              ← 영어 (기본·전 세계 폴백)
          ├─ values-ko/strings.xml           ← 한국어
          ├─ values-ja/strings.xml           ← 일본어

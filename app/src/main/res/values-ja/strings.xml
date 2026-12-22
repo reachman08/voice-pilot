@@ -473,7 +473,6 @@
     <string name="log_autoloop_turn_fmt">自律ループ %1$d/%2$d ターン — アクション %3$d 件、続行: %4$s</string>
     <string name="log_autoloop_recheck_fmt">操作後に画面を再確認 — %1$d ms 待って %2$d/%3$d ターン</string>
     <string name="log_autoloop_max_reached_fmt">自律ループの上限 %1$d ターンに達しました — 終了します</string>
-    <string name="overlay_speech_bubble_placeholder">🗣️ 質問と回答がここに表示されます</string>
     <!-- 5.0.1 · 503/429/タイムアウト時の自動予備モデルフォールバック · VAD 一時エラーの自動復旧 -->
     <string name="log_model_fallback_try_fmt">元のモデル（%1$s）の一時エラー（%2$s）→ 予備モデル（%3$s）を自動試行</string>
     <string name="log_model_fallback_success_fmt">元のモデルが混雑 → 予備モデル（%1$s）で自動成功</string>
@@ -482,4 +481,12 @@
     <string name="hf_status_vad_reconnecting">マイクを再接続しています…</string>
     <string name="log_hf_vad_gave_up_fmt">VAD エラーが %1$d 回連続したためハンズフリーを終了します: %2$s</string>
     <string name="log_hf_vad_recovered">VAD の自動復旧に成功 — 再び待機しています</string>
+
+    <!-- 0.5.6 · 初期設定は音声なし · 画面上部カメラのダイナミックアイランド風吹き出し -->
+    <string name="label_voice_reply_mode">音声で読み上げる（初期設定オフ）</string>
+    <string name="voice_reply_switch_label">音声で読み上げる</string>
+    <string name="voice_reply_status_on">音声応答：オン — 声で読み上げ、画面上部のカメラ吹き出しにも表示します</string>
+    <string name="voice_reply_status_off">音声応答：オフ — 音声は出さず、画面上部のカメラ吹き出しだけで答えます</string>
+    <string name="voice_reply_hint">初期設定はオフです。周囲の迷惑にならないよう声には出さず、画面最上部のフロントカメラの穴から降りてくる黒いダイナミックアイランド風の吹き出しに文字だけで答えます。声でも聞きたいときだけオンにしてください。</string>
+    <string name="log_voice_reply_set_fmt">音声応答：%1$s</string>
 </resources>

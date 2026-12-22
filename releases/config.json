@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 13,
-  "latestVersionName": "0.5.5",
+  "latestVersionCode": 14,
+  "latestVersionName": "0.5.6",
   "apkUrl": "https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk",
-  "releaseNotes": "v0.5.5 — Groq 테스트에서 추론 모델 openai/gpt-oss-120b가 HTTP 200을 돌려주는데도 \"empty response (HTTP 200)\"로 실패하던 문제를 고쳤습니다. 원인은 테스트 핑의 max_tokens가 10으로 너무 짧아 모델이 답(\"OK\")을 쓰기 전에 추론(reasoning) 토큰만으로 다 써 버린 것이었습니다. 이제 테스트 핑은 max_tokens 256에 gpt-oss 모델에는 reasoning_effort low를 함께 보내고, HTTP 200과 정상 choices가 오면 내용이 비어 있어도 연결 성공(OK · 모델 · ms)으로 표시합니다. 실제 명령 답변의 최대 토큰도 2048 → 4096으로 늘렸습니다. 이 버전은 v0.5.4와 같은 로컬 디버그 서명 키로 빌드해 그대로 덮어쓰기 설치됩니다(앱·키·권한 유지).",
+  "releaseNotes": "v0.5.6 — 두 가지 개선을 담았습니다. ① 말로 지시했을 때 기본은 소리로 대답하지 않고(주변에 피해를 주지 않도록), 화면 맨 위 전면 카메라 펀치홀에 최대한 붙는 다이나믹 아일랜드 스타일의 검은 말풍선 알약으로 글로 답합니다. 카메라 구멍에서 쏙 나타났다가 구멍 속으로 빨려 들어가듯 사라지며, 8초(긴 글은 최대 12초) 뒤 자동으로 닫히고 탭하면 바로 닫힙니다. 앞쪽 상태 점은 듣기=초록, 처리·응답=파랑, 경고=주황, 정지=빨강이고 [Gemini]/[Groq] 라벨과 흰색 글자(최대 4줄)로 보여 줍니다. 소리로도 듣고 싶으면 메인 화면 4단계 카드의 '음성으로 대답하기 (기본 꺼짐)' 스위치를 켜면 됩니다(기본 OFF이므로 핸즈프리·Ask AI 모두 소리 없이 말풍선으로만 답합니다). ② 접힌 버블의 15열 점 행렬 이퀄라이저가 세로로 쭉쭉 위아래로 움직이도록 개선했습니다(위 8줄·아래 6줄 거울 반사, 작은 목소리도 sqrt(micLevel) 증폭으로 최대 8줄까지 솟아오름, 듣기=숨쉬는 리플, 생각·동작=흐르는 세로 물결, 꺼짐=잔잔한 기본 물결). 이 버전은 v0.5.5와 같은 로컬 디버그 서명 키로 빌드해 그대로 덮어쓰기 설치됩니다(앱·키·권한 유지).",
   "fallbackModels": [
     "gemini-3.6-flash",
     "gemini-3.1-flash-lite",

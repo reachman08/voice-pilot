@@ -109,6 +109,13 @@ class MainActivity : Activity() {
         onWakeWordModeChanged(isChecked)
     }
 
+    // 0.5.6: 음성으로 대답하기 (기본 꺼짐) — 소리 대신 카메라 말풍선으로만 대답
+    private lateinit var swVoiceReply: Switch
+    private lateinit var tvVoiceReplyStatus: TextView
+    private val voiceReplyListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        onVoiceReplyChanged(isChecked)
+    }
+
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
     private var geminiStatusOk: Boolean? = null
@@ -288,6 +295,11 @@ class MainActivity : Activity() {
         tvBatteryOptimizationStatus = findViewById(R.id.tvBatteryOptimizationStatus)
         swWakeWordMode.isChecked = GeminiPrefs.isWakeWordMode(this)
         swWakeWordMode.setOnCheckedChangeListener(wakeWordListener)
+        // 0.5.6: 음성으로 대답하기 스위치 (기본 꺼짐)
+        swVoiceReply = findViewById(R.id.swVoiceReply)
+        tvVoiceReplyStatus = findViewById(R.id.tvVoiceReplyStatus)
+        swVoiceReply.isChecked = GeminiPrefs.isVoiceReplyEnabled(this)
+        swVoiceReply.setOnCheckedChangeListener(voiceReplyListener)
         findViewById<Button>(R.id.btnBatteryOptimization).setOnClickListener {
             openBatteryOptimizationSettings()
         }
@@ -298,6 +310,7 @@ class MainActivity : Activity() {
         refreshSensitivityUi()
         refreshCommandLanguageUi()
         refreshWakeWordUi()
+        refreshVoiceReplyUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         checkRemoteAndUpdate(manual = false)
@@ -311,6 +324,7 @@ class MainActivity : Activity() {
         refreshSensitivityUi()
         refreshCommandLanguageUi()
         refreshWakeWordUi()
+        refreshVoiceReplyUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         continuePendingInstall()
@@ -750,7 +764,7 @@ class MainActivity : Activity() {
         val heard = reply.heard.trim()
         if (heard.isNotEmpty()) VoicePilotLog.add(getString(R.string.log_hf_heard_fmt, heard))
         VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
-        if (speech.isNotEmpty()) {
+        if (speech.isNotEmpty() && GeminiPrefs.isVoiceReplyEnabled(this)) {
             TtsSpeaker.speak(speech, reply.lang)
         }
 
@@ -1512,6 +1526,33 @@ class MainActivity : Activity() {
         tvWakeWordStatus.text =
             getString(if (on) R.string.wake_word_status_on else R.string.wake_word_status_off)
         tvWakeWordStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+    }
+
+    // ---------------------------------------------------------------- 0.5.6: 음성으로 대답하기 (기본 OFF)
+
+    private fun onVoiceReplyChanged(enabled: Boolean) {
+        GeminiPrefs.setVoiceReplyEnabled(this, enabled)
+        refreshVoiceReplyUi()
+        val message = getString(
+            R.string.log_voice_reply_set_fmt,
+            getString(if (enabled) R.string.wake_word_on else R.string.wake_word_off)
+        )
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun refreshVoiceReplyUi() {
+        val on = GeminiPrefs.isVoiceReplyEnabled(this)
+        if (swVoiceReply.isChecked != on) {
+            // 리스너가 다시 호출되지 않게 잠시 떼어 놓고 상태만 맞춥니다.
+            swVoiceReply.setOnCheckedChangeListener(null)
+            swVoiceReply.isChecked = on
+            swVoiceReply.setOnCheckedChangeListener(voiceReplyListener)
+        }
+        tvVoiceReplyStatus.text =
+            getString(if (on) R.string.voice_reply_status_on else R.string.voice_reply_status_off)
+        tvVoiceReplyStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
     }
 
     // ---------------------------------------------------------------- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음)

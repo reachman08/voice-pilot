@@ -19,6 +19,8 @@ object GeminiPrefs {
     private const val KEY_LIVE_MODEL = "gemini_live_model"
     private const val KEY_COMMAND_LANGUAGE = "command_language"
     private const val KEY_WAKE_WORD_MODE = "wake_word_mode"
+    // 0.5.6: 음성으로 대답하기 (기본 꺼짐 — 소리 대신 화면 맨 위 카메라 말풍선으로만 대답)
+    private const val KEY_VOICE_REPLY_ENABLED = "voice_reply_enabled"
 
     // 0.5.4: Groq API 키·모델과 AI 제공자 번갈아 쓰기 설정 (모두 이 기기의 SharedPreferences 에만 저장)
     private const val KEY_GROQ_API_KEY = "groq_api_key"
@@ -212,6 +214,25 @@ object GeminiPrefs {
     fun commandLanguageInstruction(): String {
         val ctx = appContext ?: return ""
         return commandLanguageInstruction(ctx)
+    }
+
+    // ------------------------------------------------------------------ 0.5.6: 음성으로 대답하기 (기본 OFF)
+
+    /**
+     * 0.5.6: TTS 로 소리 내어 대답할지 여부. 기본값은 false(꺼짐) — 주변에 피해를 주지 않도록
+     * 카메라 펀치홀 아래 다이나믹 아일랜드 말풍선으로만 글로 대답합니다.
+     */
+    fun isVoiceReplyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_VOICE_REPLY_ENABLED, false)
+
+    fun setVoiceReplyEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VOICE_REPLY_ENABLED, enabled).apply()
+    }
+
+    /** Context 없이 부르는 버전 (TtsSpeaker 전용). 앱 Context 가 없으면 안전하게 false. */
+    fun isVoiceReplyEnabled(): Boolean {
+        val ctx = appContext ?: return false
+        return isVoiceReplyEnabled(ctx)
     }
 
     // ------------------------------------------------------------------ 4.3: 호출어 모드 ("노아")

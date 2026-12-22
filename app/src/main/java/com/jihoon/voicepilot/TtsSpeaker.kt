@@ -27,8 +27,13 @@ object TtsSpeaker {
     private var tts: TextToSpeech? = null
     private var initListener: TextToSpeech.OnInitListener? = null
 
+    /** 0.5.6: Context 없이 부르는 speak() 에서도 음성 답변 설정을 확인하기 위해 보관 */
+    @Volatile
+    private var appContext: Context? = null
+
     /** 앱 시작 시 한 번만 준비하면 됩니다. 여러 번 불러도 안전합니다. */
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (tts != null) return
         val app = context.applicationContext
         val listener = TextToSpeech.OnInitListener { status ->
@@ -87,6 +92,9 @@ object TtsSpeaker {
     fun speak(text: String, lang: String) {
         val clean = text.trim()
         if (clean.isEmpty()) return
+        // 0.5.6: 음성으로 대답하기가 꺼져 있으면(기본 OFF) 절대 소리로 읽지 않습니다.
+        val ctx = appContext
+        if (ctx != null && !GeminiPrefs.isVoiceReplyEnabled(ctx)) return
         val engine = tts ?: return
         if (!ready) return
         val locale = localeFor(lang)

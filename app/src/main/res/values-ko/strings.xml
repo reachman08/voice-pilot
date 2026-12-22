@@ -473,7 +473,6 @@
     <string name="log_autoloop_turn_fmt">자율 루프 %1$d/%2$d턴 — 액션 %3$d개, 계속: %4$s</string>
     <string name="log_autoloop_recheck_fmt">동작 후 화면 다시 확인 — %1$d ms 대기 뒤 %2$d/%3$d턴</string>
     <string name="log_autoloop_max_reached_fmt">자율 루프 최대 %1$d턴에 도달 — 마무리합니다</string>
-    <string name="overlay_speech_bubble_placeholder">🗣️ 질문과 대답이 여기에 표시됩니다</string>
     <!-- 5.0.1 · 503/429/타임아웃 자동 예비 모델 폴백 · VAD 일시 오류 자동 복구 -->
     <string name="log_model_fallback_try_fmt">원래 모델(%1$s) 일시 오류(%2$s) → 예비 모델(%3$s) 자동 시도</string>
     <string name="log_model_fallback_success_fmt">원래 모델 혼잡 → 예비 모델(%1$s)로 자동 성공</string>
@@ -482,4 +481,12 @@
     <string name="hf_status_vad_reconnecting">마이크를 다시 준비하는 중…</string>
     <string name="log_hf_vad_gave_up_fmt">VAD 오류가 연속 %1$d회 발생해 핸즈프리를 종료합니다: %2$s</string>
     <string name="log_hf_vad_recovered">VAD 자동 복구 성공 — 다시 듣고 있습니다</string>
+
+    <!-- 0.5.6 · 기본은 소리 없이 대답 · 화면 맨 위 카메라 다이나믹 아일랜드 말풍선 -->
+    <string name="label_voice_reply_mode">음성으로 대답하기 (기본 꺼짐)</string>
+    <string name="voice_reply_switch_label">음성으로 대답하기</string>
+    <string name="voice_reply_status_on">음성 답변: 켜짐 (ON) — 소리로 읽어 주고 화면 맨 위 카메라 말풍선에도 표시합니다</string>
+    <string name="voice_reply_status_off">음성 답변: 꺼짐 (OFF) — 소리 없이 화면 맨 위 카메라 말풍선으로만 대답합니다</string>
+    <string name="voice_reply_hint">기본값은 꺼짐입니다. 주변에 피해를 주지 않도록 소리로 말하지 않고, 화면 맨 위 카메라 구멍에서 내려오는 검은 다이나믹 아일랜드 말풍선에 글로만 답합니다. 소리로도 듣고 싶을 때만 켜세요.</string>
+    <string name="log_voice_reply_set_fmt">음성 답변: %1$s</string>
 </resources>

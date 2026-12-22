@@ -204,7 +204,7 @@ class HandsFreeSessionManager(
 
         TtsSpeaker.stop()
         releaseMediaFocus()
-        if (!announceAfter.isNullOrBlank()) {
+        if (!announceAfter.isNullOrBlank() && GeminiPrefs.isVoiceReplyEnabled(context)) {
             TtsSpeaker.speak(announceAfter, Locale.getDefault().language)
         }
     }
@@ -344,7 +344,10 @@ class HandsFreeSessionManager(
         listener.onStatus(msg)
         notifySubtitle(msg)
         listener.onLog(msg)
-        TtsSpeaker.speak(msg, Locale.getDefault().language)
+        // 0.5.6: 음성으로 대답하기가 꺼져 있으면(기본 OFF) 안내도 말풍선으로만 보여 줍니다.
+        if (GeminiPrefs.isVoiceReplyEnabled(context)) {
+            TtsSpeaker.speak(msg, Locale.getDefault().language)
+        }
     }
 
     private val stopTimeoutRunnable = Runnable {
@@ -1190,10 +1193,22 @@ class HandsFreeSessionManager(
                 val unclear = context.getString(R.string.hf_unclear_reply)
                 listener.onLog(context.getString(R.string.log_hf_unclear_heard_fmt, said))
                 notifySubtitle(GeminiClient.formatWithHeard(said, unclear, reply.provider))
-                TtsSpeaker.speak(unclear, Locale.getDefault().language)
-                setState(State.SPEAKING, force = true)
+                // 0.5.6: 음성 답변이 켜져 있을 때만 TTS 로 읽고, 꺼져 있으면 말풍선만 보여 주고 짧게 쉰 뒤 다시 듣습니다.
+                val speakAloud = GeminiPrefs.isVoiceReplyEnabled(context)
+                if (speakAloud) {
+                    TtsSpeaker.speak(unclear, Locale.getDefault().language)
+                    setState(State.SPEAKING, force = true)
+                }
                 val thread = Thread({
-                    TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+                    if (speakAloud) {
+                        TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+                    } else {
+                        try {
+                            Thread.sleep(silentLingerMs(unclear))
+                        } catch (e: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                        }
+                    }
                     try {
                         Thread.sleep(ECHO_GRACE_MS)
                     } catch (e: InterruptedException) {
@@ -1248,21 +1263,34 @@ class HandsFreeSessionManager(
 
         // 마지막 턴: 최종 답을 말하고 액션을 실행한 뒤 대기 상태로 복귀합니다.
         listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
+        // 0.5.6: 음성으로 대답하기가 꺼져 있으면(기본 OFF) TTS 를 건너뛰고 말풍선으로만 보여 줍니다.
+        val speakAloud = GeminiPrefs.isVoiceReplyEnabled(context)
         if (speech.isNotEmpty()) {
             notifySubtitle(GeminiClient.formatWithHeard(said, speech, reply.provider))
-            TtsSpeaker.speak(speech, reply.lang)
-            setState(State.SPEAKING, force = true)
+            if (speakAloud) {
+                TtsSpeaker.speak(speech, reply.lang)
+                setState(State.SPEAKING, force = true)
+            }
         } else if (actions.isEmpty()) {
             notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply), reply.provider))
         }
 
         // TtsSpeaker 발화가 완전히 끝날 때까지 마이크 입력을 게이트(에코 방지)한 뒤 자동 대기 복귀
+        // (0.5.6: 음성 답변이 꺼져 있으면 TTS 를 기다리지 않고 말풍선을 읽을 짧은 여유 뒤 바로 다음 듣기로 돌아갑니다)
         val thread = Thread({
             if (actions.isNotEmpty()) {
                 executeActionsInBackground(actions, said, speech, reply.provider)
             }
             if (speech.isNotEmpty()) {
-                TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+                if (speakAloud) {
+                    TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
+                } else {
+                    try {
+                        Thread.sleep(silentLingerMs(speech))
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
             } else {
                 try {
                     Thread.sleep(450L)
@@ -1455,6 +1483,10 @@ class HandsFreeSessionManager(
             else -> if (GeminiPrefs.hasGroqApiKey(ctx)) "Gemini/Groq" else "Gemini"
         }
     }
+
+    /** 0.5.6: 음성 답변이 꺼져 있을 때 화면 말풍선을 읽을 짧은 여유 시간 (0.8~2.6초). */
+    private fun silentLingerMs(text: String): Long =
+        (800L + text.length * 40L).coerceAtMost(2600L)
 
     private fun finishVadAfter(delayMs: Long) {
         val resume = Runnable {

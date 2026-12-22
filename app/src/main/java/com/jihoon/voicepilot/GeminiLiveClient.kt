@@ -1258,6 +1258,8 @@ class GeminiLiveClient(
     private fun enqueueAudio(pcm: ByteArray) {
         if (stopped || pcm.isEmpty()) return
         if (suppressAudio) return
+        // 0.5.6: 음성으로 대답하기가 꺼져 있으면(기본 OFF) Live 모델의 오디오 응답도 소리로 내보내지 않습니다.
+        if (!GeminiPrefs.isVoiceReplyEnabled(context)) return
         audioQueue.offer(pcm)
         if (!speaking) {
             speaking = true

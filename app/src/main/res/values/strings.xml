@@ -477,7 +477,6 @@
     <string name="log_autoloop_turn_fmt">Autonomous loop turn %1$d/%2$d — actions: %3$d, continue: %4$s</string>
     <string name="log_autoloop_recheck_fmt">Re-checking the screen after the action — waiting %1$d ms (turn %2$d/%3$d)</string>
     <string name="log_autoloop_max_reached_fmt">Autonomous loop reached the maximum of %1$d turns — finishing</string>
-    <string name="overlay_speech_bubble_placeholder">🗣️ Question and answer appear here</string>
     <!-- 5.0.1 · Automatic fallback model on 503/429/timeout · VAD transient error auto-recovery -->
     <string name="log_model_fallback_try_fmt">Original model (%1$s) transient error (%2$s) → trying fallback model (%3$s) automatically</string>
     <string name="log_model_fallback_success_fmt">Original model busy → succeeded automatically with fallback model (%1$s)</string>
@@ -486,4 +485,12 @@
     <string name="hf_status_vad_reconnecting">Reconnecting the microphone…</string>
     <string name="log_hf_vad_gave_up_fmt">VAD failed %1$d times in a row — ending hands-free mode: %2$s</string>
     <string name="log_hf_vad_recovered">VAD recovered automatically — listening again</string>
+
+    <!-- 0.5.6 · Silent replies by default · Dynamic Island-style top-camera reply pill -->
+    <string name="label_voice_reply_mode">Speak replies aloud (off by default)</string>
+    <string name="voice_reply_switch_label">Speak replies aloud</string>
+    <string name="voice_reply_status_on">Voice replies: ON — reads replies aloud and also shows the top-camera pill</string>
+    <string name="voice_reply_status_off">Voice replies: OFF — silent; answers appear only in the Dynamic Island-style top-camera pill</string>
+    <string name="voice_reply_hint">Off by default so NoahVoice never disturbs people around you. When off, answers are shown silently in the matte-black pill that drops from the front camera at the top of the screen. Turn this on only if you also want replies read out loud.</string>
+    <string name="log_voice_reply_set_fmt">Voice replies: %1$s</string>
 </resources>

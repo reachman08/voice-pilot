@@ -70,11 +70,8 @@ class FloatingOverlayService : Service() {
     private var tvOverlayAiAnswer: TextView? = null
     private var btnOverlayHandsFree: Button? = null
 
-    // ---- 5.0: 접힌 VP 버블 옆에 뜨는 작은 풍선말(말풍선) 창 ----
-    private var speechBubbleView: View? = null
-    private var speechBubbleParams: WindowManager.LayoutParams? = null
-    private var speechBubbleText: TextView? = null
-    private val speechHideRunnable = Runnable { hideSpeechBubble(animate = true) }
+    // ---- 0.5.6: 화면 맨 위 카메라 펀치홀에 붙는 다이나믹 아일랜드 응답 알약 ----
+    private var islandReply: IslandReplyOverlay? = null
 
     // ---- 4단계 핸즈프리 상태 ----
     private var handsFreeManager: HandsFreeSessionManager? = null
@@ -423,6 +420,8 @@ class FloatingOverlayService : Service() {
         try {
             windowManager.addView(view, layoutParams)
             isRunning = true
+            // 0.5.6: 화면 맨 위 카메라 펀치홀 다이나믹 아일랜드 응답 알약 컨트롤러
+            if (islandReply == null) islandReply = IslandReplyOverlay(this, windowManager)
             VoicePilotLog.add(getString(R.string.log_floating_overlay_shown))
             mainHandler.removeCallbacks(badgeLevelTicker)
             mainHandler.post(badgeLevelTicker)
@@ -751,7 +750,10 @@ class FloatingOverlayService : Service() {
 
         if (speech.isNotEmpty()) {
             showAiAnswer(GeminiClient.formatWithHeard(heard, speech, reply.provider))
-            TtsSpeaker.speak(speech, reply.lang)
+            // 0.5.6: 음성으로 대답하기가 켜져 있을 때만 TTS 로 읽습니다. (기본 꺼짐)
+            if (GeminiPrefs.isVoiceReplyEnabled(this)) {
+                TtsSpeaker.speak(speech, reply.lang)
+            }
         } else {
             showAiAnswer(GeminiClient.formatWithHeard(heard, getString(R.string.overlay_ai_empty_reply), reply.provider))
         }
@@ -810,7 +812,8 @@ class FloatingOverlayService : Service() {
             answerView.text = text
             answerView.visibility = View.VISIBLE
         }
-        // 5.0: 패널이 접혀 VP 버블만 보이는 상태에서도 글자로 보이도록 작은 풍선말을 띄웁니다.
+        // 5.0: 패널이 접혀 VP 버블만 보이는 상태에서도 글자로 보이도록 응답 알약을 띄웁니다.
+        // 0.5.6: 버블 옆 풍선말 대신 화면 맨 위 카메라 펀치홀 아래 다이나믹 아일랜드 알약으로 보여 줍니다.
         if (!expanded) {
             showSpeechBubble(text)
         } else {
@@ -820,124 +823,48 @@ class FloatingOverlayService : Service() {
     }
 
     /**
-     * 5.0: 접힌 VP 버블 옆(공간이 부족하면 아래/위)에 작은 말풍선 창을 띄워
-     * 🗣️ "내 말" / AI 대답 을 글자로 보여 줍니다.
-     * 약 7초 뒤 부드럽게 사라지고, 탭하면 바로 닫힙니다.
+     * 0.5.6: 화면 맨 위 가운데 전면 카메라 구멍에 최대한 붙는 다이나믹 아일랜드 알약을 띄웁니다.
+     * 몸통 글은 흰색 14sp 로 최대 4줄, 맨 앞의 [Gemini]/[Groq] 태그는 헤더의 작은 라벨로 옮깁니다.
+     * 약 8초(긴 글은 최대 12초) 뒤 카메라 구멍 속으로 빨려 들어가듯 사라지고, 알약을 탭하면 바로 닫힙니다.
      */
     private fun showSpeechBubble(text: String) {
         if (destroyed) return
-        if (bubbleView == null) return
-        var view = speechBubbleView
-        if (view == null) {
-            val inflated = LayoutInflater.from(this).inflate(R.layout.overlay_speech_bubble, null)
-            val tv = inflated.findViewById<TextView>(R.id.tvSpeechBubbleText)
-            tv.text = text
-            tv.setOnClickListener { hideSpeechBubble(animate = true) }
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-            }
-            try {
-                windowManager.addView(inflated, params)
-            } catch (e: Exception) {
-                VoicePilotLog.add(
-                    getString(R.string.log_floating_overlay_add_failed, e.message ?: e.javaClass.simpleName)
-                )
-                return
-            }
-            speechBubbleView = inflated
-            speechBubbleParams = params
-            speechBubbleText = tv
-            view = inflated
-        } else {
-            speechBubbleText?.text = text
-        }
-        val speechView = view ?: return
-        speechView.animate().cancel()
-        speechView.alpha = 0f
-        speechView.visibility = View.VISIBLE
-        speechView.animate().alpha(1f).setDuration(160L).start()
-        positionSpeechBubble()
-        speechView.post { positionSpeechBubble() }
-        mainHandler.removeCallbacks(speechHideRunnable)
-        mainHandler.postDelayed(speechHideRunnable, SPEECH_BUBBLE_SHOW_MS)
+        val overlay = islandReply ?: return
+        val providerRegex = Regex("\\[(Gemini|Groq)]")
+        val provider = providerRegex.find(text)?.groupValues?.getOrNull(1)
+        val body = text.replace(Regex("\\[(Gemini|Groq)]\\s*"), "").trim().ifEmpty { text.trim() }
+        overlay.show(body, provider, replyStatusColor(text))
     }
 
-    /** 풍선말 창을 버블 옆/아래/위에 놓고 화면 안으로 가둡니다. */
-    private fun positionSpeechBubble() {
-        val view = speechBubbleView ?: return
-        val params = speechBubbleParams ?: return
-        val bubble = bubbleView ?: return
-        val screen = screenSize()
-        val density = resources.displayMetrics.density
-        val bubbleW = if (bubble.width > 0) bubble.width else (66 * density).toInt()
-        val bubbleH = if (bubble.height > 0) bubble.height else (58 * density).toInt()
-        val viewW = if (view.width > 0) view.width else (200 * density).toInt()
-        val viewH = if (view.height > 0) view.height else (72 * density).toInt()
-        val gap = (8 * density).toInt()
-        val screenMargin = (8 * density).toInt()
-
-        // 접힌 상태에서 버블은 창의 왼쪽 위(layoutParams.x, layoutParams.y)에 있습니다.
-        val bubbleLeft = layoutParams.x
-        val bubbleTop = layoutParams.y
-        val rightX = bubbleLeft + bubbleW + gap
-        var x: Int
-        var y: Int
-        if (rightX + viewW <= screen.x - screenMargin) {
-            // 1순위: 버블 오른쪽
-            x = rightX
-            y = bubbleTop + (bubbleH - viewH) / 2
-        } else {
-            // 2순위: 버블 아래 (아래 공간이 없으면 위)
-            x = bubbleLeft + (bubbleW - viewW) / 2
-            y = bubbleTop + bubbleH + gap
-            if (y + viewH > screen.y - screenMargin) {
-                y = bubbleTop - viewH - gap
+    /** 응답 알약의 앞쪽 상태 점 색: 듣기·대기=초록, 처리·응답=파랑, 경고=주황, 정지=빨강 */
+    private fun replyStatusColor(text: String): Int {
+        val lower = text.lowercase()
+        val warnText = text.contains("⚠") || text.startsWith("❌") ||
+            lower.contains("error") || text.contains("오류") || text.contains("エラー") ||
+            text.contains("실패") || text.contains("失敗") || text.contains("없")
+        if (warnText) return IslandReplyOverlay.COLOR_WARNING
+        if (handsFreeManager != null) {
+            return when (handsFreeState) {
+                HandsFreeSessionManager.State.LISTENING,
+                HandsFreeSessionManager.State.WAITING -> IslandReplyOverlay.COLOR_LISTENING
+                HandsFreeSessionManager.State.PAUSED_SENSITIVE -> IslandReplyOverlay.COLOR_WARNING
+                HandsFreeSessionManager.State.THINKING,
+                HandsFreeSessionManager.State.SPEAKING -> IslandReplyOverlay.COLOR_PROCESSING
+                HandsFreeSessionManager.State.IDLE -> IslandReplyOverlay.COLOR_STOPPED
+                else -> IslandReplyOverlay.COLOR_PROCESSING
             }
         }
-        val maxX = (screen.x - viewW - screenMargin).coerceAtLeast(screenMargin)
-        val maxY = (screen.y - viewH - screenMargin).coerceAtLeast(screenMargin)
-        params.gravity = Gravity.TOP or Gravity.START
-        params.x = x.coerceIn(screenMargin, maxX)
-        params.y = y.coerceIn(screenMargin, maxY)
-        try {
-            if (view.isAttachedToWindow) windowManager.updateViewLayout(view, params)
-        } catch (e: Exception) {
-            // 창이 사라진 순간이면 무시합니다.
+        return when (aiState) {
+            AI_RECORDING -> IslandReplyOverlay.COLOR_LISTENING
+            AI_THINKING -> IslandReplyOverlay.COLOR_PROCESSING
+            else -> IslandReplyOverlay.COLOR_PROCESSING
         }
     }
 
-    /** 풍선말을 숨깁니다. animate=true 면 부드럽게 사라지고, false 면 바로 없앱니다. */
+    /** 응답 알약을 닫습니다. animate=true 면 카메라 구멍 속으로 빨려 들어가고, false 면 바로 없앱니다. */
     private fun hideSpeechBubble(animate: Boolean) {
-        mainHandler.removeCallbacks(speechHideRunnable)
-        val view = speechBubbleView ?: return
-        view.animate().cancel()
-        if (!animate) {
-            removeSpeechBubble(view)
-            return
-        }
-        view.animate()
-            .alpha(0f)
-            .setDuration(220L)
-            .withEndAction { removeSpeechBubble(view) }
-            .start()
-    }
-
-    private fun removeSpeechBubble(view: View) {
-        if (speechBubbleView !== view) return
-        speechBubbleView = null
-        speechBubbleText = null
-        speechBubbleParams = null
-        try {
-            windowManager.removeViewImmediate(view)
-        } catch (e: Exception) {
-            // 이미 화면에서 사라졌으면 무시합니다.
-        }
+        val overlay = islandReply ?: return
+        if (animate) overlay.hide(immediate = false) else overlay.hideImmediately()
     }
 
     /** 녹음·생각 중에는 박수 감지 엔진을 잠시 멈췄으니, 끝나면 원래대로 다시 켭니다. */
@@ -1084,8 +1011,6 @@ class FloatingOverlayService : Service() {
         } catch (e: Exception) {
             // 창이 이미 사라진 순간이면 무시합니다.
         }
-        // 5.0: 풍선말이 떠 있으면 버블을 따라 함께 움직이게 합니다.
-        if (speechBubbleView != null) positionSpeechBubble()
     }
 
     private fun screenSize(): Point {
@@ -1201,15 +1126,28 @@ class FloatingOverlayService : Service() {
         equalizerBadge?.let { badge ->
             badge.statusColor = getColor(colorRes)
             val hf = handsFreeManager != null
-            // 듣기·생각·말하기(또는 Ask AI 녹음·생각, 음성 감지) 중에만 빠르게 출렁이고,
-            // VAD 대기(WAITING)나 꺼짐(IDLE) 상태에서는 잔잔한 기본 물결로 쉽니다.
-            val hfActive = hf && (
+            val hfListening = hf && (
                 handsFreeState == HandsFreeSessionManager.State.LISTENING ||
-                    handsFreeState == HandsFreeSessionManager.State.THINKING ||
+                    handsFreeState == HandsFreeSessionManager.State.WAITING
+                )
+            val hfThinking = hf && (
+                handsFreeState == HandsFreeSessionManager.State.THINKING ||
                     handsFreeState == HandsFreeSessionManager.State.SPEAKING
                 )
-            badge.lively = hfActive || aiState != AI_IDLE || AudioTriggerEngine.engineRunning || clapFlash
+            // 0.5.6: 듣기·VAD 대기 중에는 숨쉬는 리플, 생각·동작·말하기 중에는 흐르는 세로 물결,
+            //        꺼짐(IDLE)일 때는 잔잔한 기본 물결로 움직입니다.
+            badge.lively = hfListening || hfThinking || aiState != AI_IDLE ||
+                AudioTriggerEngine.engineRunning || clapFlash
             badge.speaking = hf && handsFreeState == HandsFreeSessionManager.State.SPEAKING
+            badge.mode = when {
+                hfThinking -> EqualizerBadgeView.MODE_THINKING
+                hfListening -> EqualizerBadgeView.MODE_LISTENING
+                aiState == AI_RECORDING -> EqualizerBadgeView.MODE_LISTENING
+                aiState == AI_THINKING -> EqualizerBadgeView.MODE_THINKING
+                clapFlash -> EqualizerBadgeView.MODE_LISTENING
+                AudioTriggerEngine.engineRunning -> EqualizerBadgeView.MODE_LISTENING
+                else -> EqualizerBadgeView.MODE_IDLE
+            }
             if (!hf) badge.dotAlpha = 1f
         }
     }
@@ -1266,16 +1204,12 @@ class FloatingOverlayService : Service() {
         btnOverlayAskAi = null
         tvOverlayAiAnswer = null
         btnOverlayHandsFree = null
-        val speech = speechBubbleView
-        speechBubbleView = null
-        speechBubbleText = null
-        speechBubbleParams = null
-        if (speech != null) {
-            try {
-                windowManager.removeViewImmediate(speech)
-            } catch (e: Exception) {
-                // 이미 화면에서 사라졌으면 무시합니다.
-            }
+        val reply = islandReply
+        islandReply = null
+        try {
+            reply?.destroy()
+        } catch (e: Exception) {
+            // 이미 사라졌으면 무시합니다.
         }
         if (view != null) {
             try {
@@ -1349,8 +1283,6 @@ class FloatingOverlayService : Service() {
         const val EXTRA_START_HANDSFREE = "start_handsfree"
         private const val CHANNEL_ID = "voicepilot_overlay"
         private const val NOTIFICATION_ID = 1001
-        // 5.0: 접힌 VP 버블 옆 풍선말(말풍선) 자동 숨김 시간 (6~8초 범위)
-        private const val SPEECH_BUBBLE_SHOW_MS = 7_000L
 
         private const val AI_IDLE = 0
         private const val AI_RECORDING = 1

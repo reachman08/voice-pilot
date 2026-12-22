@@ -415,6 +415,32 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
+            <!-- 0.5.6: 음성으로 대답하기 (기본 꺼짐) — 소리 대신 카메라 말풍선으로만 대답 -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_voice_reply_mode" />
+
+            <Switch
+                android:id="@+id/swVoiceReply"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/voice_reply_switch_label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvVoiceReplyStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/voice_reply_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
             <!-- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음 설정) -->
             <TextView
                 style="@style/FieldLabel"
