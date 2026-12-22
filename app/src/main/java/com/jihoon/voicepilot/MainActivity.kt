@@ -116,6 +116,18 @@ class MainActivity : Activity() {
         onVoiceReplyChanged(isChecked)
     }
 
+    // 0.6.5: 주변 소음 · 유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
+    private lateinit var swNoiseIsolation: Switch
+    private lateinit var tvNoiseIsolationStatus: TextView
+    private val noiseIsolationListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        onNoiseIsolationChanged(isChecked)
+    }
+    private lateinit var swWakeWordOnly: Switch
+    private lateinit var tvWakeWordOnlyStatus: TextView
+    private val wakeWordOnlyListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        onWakeWordOnlyChanged(isChecked)
+    }
+
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
     private var geminiStatusOk: Boolean? = null
@@ -300,6 +312,15 @@ class MainActivity : Activity() {
         tvVoiceReplyStatus = findViewById(R.id.tvVoiceReplyStatus)
         swVoiceReply.isChecked = GeminiPrefs.isVoiceReplyEnabled(this)
         swVoiceReply.setOnCheckedChangeListener(voiceReplyListener)
+        // 0.6.5: 주변 소음·유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
+        swNoiseIsolation = findViewById(R.id.swNoiseIsolation)
+        tvNoiseIsolationStatus = findViewById(R.id.tvNoiseIsolationStatus)
+        swNoiseIsolation.isChecked = GeminiPrefs.isNoiseIsolationEnabled(this)
+        swNoiseIsolation.setOnCheckedChangeListener(noiseIsolationListener)
+        swWakeWordOnly = findViewById(R.id.swWakeWordOnly)
+        tvWakeWordOnlyStatus = findViewById(R.id.tvWakeWordOnlyStatus)
+        swWakeWordOnly.isChecked = GeminiPrefs.isWakeWordOnlyEnabled(this)
+        swWakeWordOnly.setOnCheckedChangeListener(wakeWordOnlyListener)
         findViewById<Button>(R.id.btnBatteryOptimization).setOnClickListener {
             openBatteryOptimizationSettings()
         }
@@ -311,6 +332,8 @@ class MainActivity : Activity() {
         refreshCommandLanguageUi()
         refreshWakeWordUi()
         refreshVoiceReplyUi()
+        refreshNoiseIsolationUi()
+        refreshWakeWordOnlyUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         checkRemoteAndUpdate(manual = false)
@@ -325,6 +348,8 @@ class MainActivity : Activity() {
         refreshCommandLanguageUi()
         refreshWakeWordUi()
         refreshVoiceReplyUi()
+        refreshNoiseIsolationUi()
+        refreshWakeWordOnlyUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         continuePendingInstall()
@@ -1553,6 +1578,58 @@ class MainActivity : Activity() {
         tvVoiceReplyStatus.text =
             getString(if (on) R.string.voice_reply_status_on else R.string.voice_reply_status_off)
         tvVoiceReplyStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+    }
+
+    // ---------------------------------------------------------------- 0.6.5: 주변 소음 · 유튜브 대화 차단
+
+    private fun onNoiseIsolationChanged(enabled: Boolean) {
+        GeminiPrefs.setNoiseIsolationEnabled(this, enabled)
+        refreshNoiseIsolationUi()
+        val message = getString(
+            R.string.log_noise_isolation_set_fmt,
+            getString(if (enabled) R.string.wake_word_on else R.string.wake_word_off)
+        )
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun refreshNoiseIsolationUi() {
+        val on = GeminiPrefs.isNoiseIsolationEnabled(this)
+        if (swNoiseIsolation.isChecked != on) {
+            swNoiseIsolation.setOnCheckedChangeListener(null)
+            swNoiseIsolation.isChecked = on
+            swNoiseIsolation.setOnCheckedChangeListener(noiseIsolationListener)
+        }
+        tvNoiseIsolationStatus.text =
+            getString(if (on) R.string.noise_isolation_status_on else R.string.noise_isolation_status_off)
+        tvNoiseIsolationStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+    }
+
+    // ---------------------------------------------------------------- 0.6.5: 호출어("노아")로만 실행
+
+    private fun onWakeWordOnlyChanged(enabled: Boolean) {
+        GeminiPrefs.setWakeWordOnlyEnabled(this, enabled)
+        refreshWakeWordOnlyUi()
+        val message = getString(
+            R.string.log_wake_word_only_set_fmt,
+            getString(if (enabled) R.string.wake_word_on else R.string.wake_word_off)
+        )
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun refreshWakeWordOnlyUi() {
+        val on = GeminiPrefs.isWakeWordOnlyEnabled(this)
+        if (swWakeWordOnly.isChecked != on) {
+            swWakeWordOnly.setOnCheckedChangeListener(null)
+            swWakeWordOnly.isChecked = on
+            swWakeWordOnly.setOnCheckedChangeListener(wakeWordOnlyListener)
+        }
+        tvWakeWordOnlyStatus.text =
+            getString(if (on) R.string.wake_word_only_status_on else R.string.wake_word_only_status_off)
+        tvWakeWordOnlyStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
     }
 
     // ---------------------------------------------------------------- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음)

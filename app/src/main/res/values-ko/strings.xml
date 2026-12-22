@@ -432,6 +432,8 @@
     <string name="voice_language_hint">언어를 고르면 유튜브 등에서 다른 언어로 나오는 배경 소리를 무시하고, 고른 언어의 명령에만 반응합니다.</string>
     <string name="log_command_language_set_fmt">명령 언어: %1$s</string>
     <string name="log_hf_media_ignored_fmt">배경 미디어/잡음 → 조용히 무시 (들린 말: %1$s)</string>
+    <!-- 0.6.5 · 주변 소음 · 유튜브 대화 차단 센서 -->
+    <string name="log_hf_acoustic_effects_fmt">소음 차단 센서 연결: NS=%1$s, AEC=%2$s, AGC=%3$s · 주변 소음·유튜브 대화 차단 %4$s</string>
     <string name="hf_unclear_reply">잘 못 들었어요, 한 번만 다시 말씀해 주세요.</string>
     <string name="log_hf_unclear_heard_fmt">들린 말(%1$s)에 빈 응답 → 다시 말해 달라고 안내</string>
 
@@ -469,6 +471,19 @@
     <string name="wake_word_status_off">호출어 모드: 꺼짐 (OFF) — 모든 말에 반응합니다</string>
     <string name="wake_word_hint">한국어 유튜브를 보면서 완전히 손대지 않고 쓰고 싶을 때 켜세요. \'노아 재생해\', \'노아 멈춰\'처럼 말 앞에 \'노아\'(또는 Noah·ノア·파일럿·Pilot)를 붙인 말에만 반응하고, 유튜브 대사에는 조용히 무시합니다.</string>
     <string name="log_wake_word_set_fmt">호출어 모드: %1$s</string>
+    <!-- 0.6.5 · 주변 소음 · 유튜브 대화 차단 · 호출어로만 실행 -->
+    <string name="label_noise_isolation_mode">주변 소음 · 유튜브 대화 차단</string>
+    <string name="noise_isolation_switch_label">주변 소음 · 유튜브 대화 차단</string>
+    <string name="noise_isolation_status_on">소음 차단: 켜짐 (ON) — 하드웨어 소음 억제·에코 제거 + 적응형 음성 게이트 + 유튜브 대화 필터</string>
+    <string name="noise_isolation_status_off">소음 차단: 꺼짐 (OFF) — 주변 소리에 예전처럼 모두 반응합니다</string>
+    <string name="noise_isolation_hint">기본값은 켜짐입니다. 하드웨어 NS·AEC 센서, 주변 소음 바닥을 따라가는 동적 임계값, 미디어 대화 필터가 함께 동작해 유튜브 대사나 방 안 소리에 반응하지 않습니다. 미디어 재생 중에는 일시정지·재생·뒤로 가·스킵·다음 곡·이전 곡 같은 짧은 기기 명령이나 호출어(\"노아\")로 시작하는 말만 받아들이고, 나머지는 AI를 부르지 않고 조용히 버립니다. 조용한 방에서 인식이 너무 엄격할 때만 끄세요.</string>
+    <string name="log_noise_isolation_set_fmt">주변 소음 · 유튜브 대화 차단: %1$s</string>
+    <string name="label_wake_word_only_mode">호출어(\"노아\")로만 실행</string>
+    <string name="wake_word_only_switch_label">호출어(\"노아\")로만 실행</string>
+    <string name="wake_word_only_status_on">호출어로만 실행: 켜짐 (ON) — \"노아\"로 시작하는 말(또는 짧은 기기 명령)만 실행합니다</string>
+    <string name="wake_word_only_status_off">호출어로만 실행: 꺼짐 (OFF) — 미디어가 없을 때는 자유롭게 말해도 알아듣습니다</string>
+    <string name="wake_word_only_hint">시끄러운 카페나 TV가 켜진 방에서 쓰세요. 미디어가 재생 중이지 않아도 말 앞에 호출어(노아·노아야·헤이 노아·Noah·Hey Noah·ノア·ねえノア)가 붙은 명령만 AI로 넘어갑니다. 일시정지·재생·뒤로 가 같은 짧은 기기 명령은 호출어 없이도 바로 동작합니다. 나머지는 조용히 버립니다.</string>
+    <string name="log_wake_word_only_set_fmt">호출어로만 실행: %1$s</string>
     <!-- 5.0 · 범용 폰 제어: 이름 기반 클릭 · 비율 좌표 · 설정 · URL · 자율 루프 -->
     <string name="log_click_text_not_found">화면에서 글자·버튼을 찾지 못했습니다: %1$s</string>
     <string name="log_text_click_node_ok">글자 \"%1$s\"을(를) 접근성 노드로 누름</string>

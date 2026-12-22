@@ -9,9 +9,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -678,6 +681,18 @@ class HandsFreeSessionManager(
         private var record: AudioRecord? = null
         /** 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)를 켜 둡니다. */
         private var gainControl: AutomaticGainControl? = null
+        /** 0.6.5: 하드웨어 소음 억제(NS) · 에코 제거(AEC) 센서 */
+        private var noiseSuppressor: NoiseSuppressor? = null
+        private var echoCanceler: AcousticEchoCanceler? = null
+        /** 0.6.5: 미디어 재생 여부(AudioManager.isMusicActive) 조회용 */
+        private val audioManager: AudioManager? = try {
+            context.applicationContext.getSystemService(AudioManager::class.java)
+        } catch (e: Exception) {
+            null
+        }
+        /** 0.6.5: 소음·유튜브 대사로 무시된 직후 바로 듣게 하기 위해 다음 보정(0.8초) 건너뛰기 */
+        @Volatile
+        private var skipNextCalibration = false
 
         fun start(): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -710,6 +725,11 @@ class HandsFreeSessionManager(
             } catch (e: Exception) {
                 gainControl = null
             }
+            // 0.6.5: 소음 차단 센서 — "주변 소음 · 유튜브 대화 차단"(기본 켜짐)이면 하드웨어 NS(소음 억제)와
+            //         AEC(에코 제거)를 붙입니다. OEM 이 VOICE_RECOGNITION 소스에서 거부해도 절대 죽지 않고
+            //         NS=on/off, AEC=on/off 결과를 실행 로그에 남깁니다.
+            val effectsLog = attachAcousticEffects(rec)
+            listener.onLog(effectsLog)
             record = rec
             alive = true
             processing = false
@@ -781,6 +801,8 @@ class HandsFreeSessionManager(
                 // 무시합니다.
             }
             gainControl = null
+            // 0.6.5: NS·AEC 도 함께 깔끔하게 해제합니다.
+            releaseAcousticEffects()
             if (record === rec) {
                 record = null
                 try {
@@ -791,14 +813,99 @@ class HandsFreeSessionManager(
             }
         }
 
+        /**
+         * 0.6.5: 하드웨어 소음 억제(NoiseSuppressor) · 에코 제거(AcousticEchoCanceler)를 붙입니다.
+         * 차단 설정이 꺼져 있으면 둘 다 붙이지 않습니다. 실패해도 try/catch 로 삼키고 결과를 로그 문자열로 돌려줍니다.
+         */
+        private fun attachAcousticEffects(rec: AudioRecord): String {
+            val isolationOn = try {
+                GeminiPrefs.isNoiseIsolationEnabled(context)
+            } catch (e: Exception) {
+                true
+            }
+            var nsOn = false
+            var aecOn = false
+            if (isolationOn) {
+                try {
+                    if (NoiseSuppressor.isAvailable()) {
+                        val ns = NoiseSuppressor.create(rec.audioSessionId)
+                        if (ns != null) {
+                            ns.enabled = true
+                            if (ns.enabled) {
+                                noiseSuppressor = ns
+                                nsOn = true
+                            } else {
+                                try {
+                                    ns.release()
+                                } catch (e: Exception) {
+                                    // 무시합니다.
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    nsOn = false
+                }
+                try {
+                    if (AcousticEchoCanceler.isAvailable()) {
+                        val aec = AcousticEchoCanceler.create(rec.audioSessionId)
+                        if (aec != null) {
+                            aec.enabled = true
+                            if (aec.enabled) {
+                                echoCanceler = aec
+                                aecOn = true
+                            } else {
+                                try {
+                                    aec.release()
+                                } catch (e: Exception) {
+                                    // 무시합니다.
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    aecOn = false
+                }
+            }
+            val agcLabel = if (gainControl != null) "on" else "off"
+            val nsLabel = if (nsOn) "on" else "off"
+            val aecLabel = if (aecOn) "on" else "off"
+            val isoLabel = if (isolationOn) "on" else "off"
+            return try {
+                context.getString(R.string.log_hf_acoustic_effects_fmt, nsLabel, aecLabel, agcLabel, isoLabel)
+            } catch (e: Exception) {
+                "NS=$nsLabel, AEC=$aecLabel, AGC=$agcLabel · isolation=$isoLabel"
+            }
+        }
+
+        /** 0.6.5: 붙인 NS · AEC 를 해제합니다. 여러 번 불러도 안전합니다. */
+        private fun releaseAcousticEffects() {
+            try {
+                noiseSuppressor?.enabled = false
+                noiseSuppressor?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            noiseSuppressor = null
+            try {
+                echoCanceler?.enabled = false
+                echoCanceler?.release()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+            echoCanceler = null
+        }
+
         fun pauseForSensitive(value: Boolean) {
             paused = value
             if (!value) recalibrate = true
         }
 
-        fun finishProcessing() {
+        fun finishProcessing(skipCalibration: Boolean = false) {
             processing = false
             recalibrate = true
+            // 0.6.5: 유튜브 대사·주변 잡음으로 버린 경우에는 0.8초 보정 대기 없이 바로 다시 듣습니다.
+            skipNextCalibration = skipCalibration
         }
 
         /** 4.2: 더블탭으로 받은 강제 듣기 요청. 녹음·처리 중이거나 일시정지 상태면 false. */
@@ -837,6 +944,16 @@ class HandsFreeSessionManager(
             var forcedRecording = false
             var relativeSilenceMs = 0
             var activePeakRms = 0.0
+            // 0.6.5: 소음·유튜브 대화 차단 센서 상태 (주변 소음 바닥은 noiseFloor EMA 가 계속 추적합니다)
+            var noiseIsolationOn = try {
+                GeminiPrefs.isNoiseIsolationEnabled(context)
+            } catch (e: Exception) {
+                true
+            }
+            var mediaActive = false
+            var mediaCheckedAt = 0L
+            val frameLevels = ArrayList<Double>(MAX_GATE_FRAMES)
+            var utteranceThreshold = 0.0
 
             try {
                 rec.startRecording()
@@ -871,6 +988,7 @@ class HandsFreeSessionManager(
                             recording = false
                             forcedRecording = false
                             pcm.reset()
+                            frameLevels.clear()
                         }
                         preRoll.clear()
                         consecutiveLoud = 0
@@ -881,7 +999,14 @@ class HandsFreeSessionManager(
                     if (recalibrate) {
                         recalibrate = false
                         calibrated = false
-                        calibrateStart = now
+                        if (skipNextCalibration) {
+                            // 0.6.5: 미디어·잡음으로 버린 직후에는 0.8초 보정 대기 없이 바로 듣습니다.
+                            skipNextCalibration = false
+                            calibrated = true
+                            calibrateStart = now - CALIBRATE_MS
+                        } else {
+                            calibrateStart = now
+                        }
                     }
 
                     var sum = 0.0
@@ -894,6 +1019,21 @@ class HandsFreeSessionManager(
                     val levelNorm = sqrt((rms / 2500.0).coerceIn(0.0, 1.0)).toFloat()
                     liveInputLevel = liveInputLevel * 0.45f + levelNorm * 0.55f
 
+                    // 0.6.5: 미디어 재생 여부(AudioManager.isMusicActive)와 차단 설정을 약 300ms마다 갱신합니다.
+                    if (now - mediaCheckedAt >= MEDIA_ACTIVE_POLL_MS) {
+                        mediaCheckedAt = now
+                        mediaActive = try {
+                            audioManager?.isMusicActive == true
+                        } catch (e: Exception) {
+                            false
+                        }
+                        noiseIsolationOn = try {
+                            GeminiPrefs.isNoiseIsolationEnabled(context)
+                        } catch (e: Exception) {
+                            true
+                        }
+                    }
+
                     // 4.2: 더블탭 강제 듣기 — 캘리브레이션·임계값을 건너뛰고 바로 녹음을 시작합니다.
                     //       (미디어는 이미 AUDIOFOCUS_GAIN_TRANSIENT 로 멈춰 있는 상태)
                     if (forceListenRequested && !recording) {
@@ -901,6 +1041,7 @@ class HandsFreeSessionManager(
                         forcedRecording = true
                         recording = true
                         pcm.reset()
+                        frameLevels.clear()
                         for (f in preRoll) writeShorts(pcm, f)
                         totalMs = preRoll.size * VAD_FRAME_MS
                         activeMs = 0
@@ -924,6 +1065,8 @@ class HandsFreeSessionManager(
                     }
 
                     // 말소리가 나기 전에는 주변 소음 바닥(noise floor)을 자동 보정합니다.
+                    // 0.6.5: 차단이 켜져 있으면 비발화 구간에서 천천히 올라가고(slow rise) 적당히 빠르게 내려가며(moderate decay)
+                    //       유튜브·선풍기·에어컨 소리 바닥을 계속 따라갑니다.
                     if (!recording) {
                         if (now - calibrateStart < CALIBRATE_MS) {
                             noiseFloor = if (!calibrated) rms else noiseFloor * 0.85 + rms * 0.15
@@ -932,13 +1075,22 @@ class HandsFreeSessionManager(
                             continue
                         }
                         noiseFloor = if (rms < noiseFloor) {
-                            (noiseFloor * 0.95 + rms * 0.05).coerceAtLeast(MIN_NOISE_FLOOR)
+                            val decay = if (noiseIsolationOn) NOISE_FLOOR_DECAY_ALPHA else 0.05
+                            (noiseFloor * (1.0 - decay) + rms * decay).coerceAtLeast(MIN_NOISE_FLOOR)
                         } else {
-                            (noiseFloor * 0.995 + rms * 0.005).coerceAtMost(MAX_NOISE_FLOOR)
+                            val rise = if (noiseIsolationOn) NOISE_FLOOR_RISE_ALPHA else 0.005
+                            (noiseFloor * (1.0 - rise) + rms * rise).coerceAtMost(MAX_NOISE_FLOOR)
                         }
                     }
 
-                    val threshold = max(minSpeechRms, noiseFloor * speechNoiseFactor)
+                    val baseThreshold = max(minSpeechRms, noiseFloor * speechNoiseFactor)
+                    // 0.6.5: 차단 켜짐 → 주변/미디어 소음 바닥 위로 임계값을 올립니다. (미디어 재생 중에는 더 높게)
+                    val threshold = AmbientSpeechGate.effectiveThreshold(
+                        baseThreshold,
+                        noiseFloor,
+                        mediaActive,
+                        noiseIsolationOn
+                    )
                     val loud = rms >= threshold
 
                     if (!recording) {
@@ -950,6 +1102,10 @@ class HandsFreeSessionManager(
                                 recording = true
                                 forcedRecording = false
                                 pcm.reset()
+                                // 0.6.5: 근접 발화 게이트용 프레임별 RMS 기록 시작
+                                frameLevels.clear()
+                                frameLevels.add(rms)
+                                utteranceThreshold = threshold
                                 for (f in preRoll) writeShorts(pcm, f)
                                 totalMs = preRoll.size * VAD_FRAME_MS
                                 activeMs = (preRoll.size - 1) * VAD_FRAME_MS
@@ -974,6 +1130,7 @@ class HandsFreeSessionManager(
                     } else {
                         writeShorts(pcm, frame)
                         totalMs += VAD_FRAME_MS
+                        if (frameLevels.size < MAX_GATE_FRAMES) frameLevels.add(rms)
                         if (loud) {
                             silenceMs = 0
                             relativeSilenceMs = 0
@@ -994,7 +1151,13 @@ class HandsFreeSessionManager(
                                 relativeSilenceMs = 0
                             }
                         }
-                        val maxUtteranceMs = if (forcedRecording) FORCED_LISTEN_MAX_MS else MAX_UTTERANCE_MS
+                        // 0.6.5: 미디어(유튜브) 재생 중에는 최대 발화 길이를 짧게 제한해
+                        //       끝나지 않는 유튜브 대사가 녹음기를 10초 넘게 붙잡지 않게 합니다.
+                        val maxUtteranceMs = when {
+                            forcedRecording -> FORCED_LISTEN_MAX_MS
+                            noiseIsolationOn && mediaActive -> MAX_UTTERANCE_MEDIA_MS
+                            else -> MAX_UTTERANCE_MS
+                        }
                         val timeUp = totalMs >= maxUtteranceMs
                         val silenceUp = (silenceMs >= endSilenceMs || relativeSilenceMs >= RELATIVE_END_SILENCE_MS) &&
                             (!forcedRecording || activeMs >= MIN_ACTIVE_MS)
@@ -1008,7 +1171,16 @@ class HandsFreeSessionManager(
                             consecutiveLoud = 0
                             silenceMs = 0
                             relativeSilenceMs = 0
-                            if (activeMs >= MIN_ACTIVE_MS && totalMs >= MIN_UTTERANCE_MS) {
+                            // 0.6.5: 근접 발화 게이트 — 평평한 팬·모터 소리(FLAT_HUM)나 똑똑/쿵 하고 짧게 튀는 소리
+                            //       (TRANSIENT_CLICK)는 Whisper 로 보내지 않고 버립니다. (더블탭 강제 듣기는 제외)
+                            val gateVerdict = if (wasForced || !noiseIsolationOn) {
+                                AmbientSpeechGate.Verdict.ACCEPT
+                            } else {
+                                AmbientSpeechGate.evaluate(frameLevels.toList(), utteranceThreshold)
+                            }
+                            if (activeMs >= MIN_ACTIVE_MS && totalMs >= MIN_UTTERANCE_MS &&
+                                gateVerdict == AmbientSpeechGate.Verdict.ACCEPT
+                            ) {
                                 processing = true
                                 // 0.5.1: 작은 목소리는 WAV 로 묶기 전에 자동으로 키워 Gemini 인식률을 높입니다.
                                 val wav = VoiceQueryRecorder.encodeWav(
@@ -1053,6 +1225,8 @@ class HandsFreeSessionManager(
                     // 무시합니다.
                 }
                 gainControl = null
+                // 0.6.5: NS · AEC 도 함께 해제합니다.
+                releaseAcousticEffects()
             }
         }
 
@@ -1255,6 +1429,15 @@ class HandsFreeSessionManager(
                 notifySubtitle(msg)
             }
             finishVadAfter(ERROR_RESUME_DELAY_MS)
+            return
+        }
+
+        // 0.6.5: 소음·유튜브 대화 차단 센서 — 유튜브 대사·주변 잡음으로 분류한 받아쓰기는
+        //       AI 답변·말풍선·소리·액션 없이 조용히 무시하고 바로 다시 듣습니다. (0.8초 보정 대기도 건너뜀)
+        if (reply.silentIgnore) {
+            val ignoredText = (if (turn <= 1) reply.heard.trim() else originalHeard).ifEmpty { "-" }
+            listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, ignoredText))
+            finishVadAfter(0L, skipCalibration = true)
             return
         }
 
@@ -1605,10 +1788,10 @@ class HandsFreeSessionManager(
     private fun silentLingerMs(text: String): Long =
         (600L + text.length * 32L).coerceAtMost(2000L)
 
-    private fun finishVadAfter(delayMs: Long) {
+    private fun finishVadAfter(delayMs: Long, skipCalibration: Boolean = false) {
         val resume = Runnable {
             if (!running || engine != Engine.VAD) return@Runnable
-            vadLoop?.finishProcessing()
+            vadLoop?.finishProcessing(skipCalibration)
             if (!pausedForSensitive) setState(State.WAITING, force = true)
             if (!TtsSpeaker.isSpeaking) releaseMediaFocus()
         }
@@ -1677,6 +1860,13 @@ class HandsFreeSessionManager(
         private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
         private const val END_SILENCE_MS = 500 // 0.6.4: 1200 → 500 (말이 끝나면 0.5초 무음에 바로 전송 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
         private const val MAX_UTTERANCE_MS = 7_000 // 4.2: 12초 → 7초 (유튜브 소음 환경에서 녹음이 너무 길게 끌리지 않게)
+        // 0.6.5: 유튜브·미디어 재생 중에는 최대 발화 길이를 3.5초로 짧게 제한 (끝나지 않는 대사가 녹음기를 붙잡지 않게)
+        private const val MAX_UTTERANCE_MEDIA_MS = 3_500
+        // 0.6.5: 소음·유튜브 대화 차단 센서 — 적응형 소음 바닥 EMA 계수(30ms 프레임 기준)와 미디어 상태 갱신 주기
+        private const val NOISE_FLOOR_RISE_ALPHA = 0.03 // 천천히 올라감 (약 1초)
+        private const val NOISE_FLOOR_DECAY_ALPHA = 0.12 // 적당히 빠르게 내려감 (약 0.25초)
+        private const val MEDIA_ACTIVE_POLL_MS = 300L
+        private const val MAX_GATE_FRAMES = 500 // 약 15초분(3.5~7초 발화보다 충분히 큼)
         private const val FORCED_LISTEN_MAX_MS = 6_000 // 4.2: 더블탭 1회 듣기 최대 길이
         private const val RELATIVE_END_SILENCE_MS = 450 // 0.6.4: 700 → 450 — 발화 피크 대비 에너지 급하강 시 더 빨리 종료
         private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주

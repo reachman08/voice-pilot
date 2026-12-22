@@ -415,6 +415,58 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
+            <!-- 0.6.5: 주변 소음 · 유튜브 대화 차단 (기본 켜짐) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_noise_isolation_mode" />
+
+            <Switch
+                android:id="@+id/swNoiseIsolation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/noise_isolation_switch_label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvNoiseIsolationStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/noise_isolation_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <!-- 0.6.5: 호출어(노아)로만 실행 (기본 꺼짐) -->
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_wake_word_only_mode" />
+
+            <Switch
+                android:id="@+id/swWakeWordOnly"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/wake_word_only_switch_label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvWakeWordOnlyStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/wake_word_only_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
             <!-- 0.5.6: 음성으로 대답하기 (기본 꺼짐) — 소리 대신 카메라 말풍선으로만 대답 -->
             <TextView
                 style="@style/FieldLabel"

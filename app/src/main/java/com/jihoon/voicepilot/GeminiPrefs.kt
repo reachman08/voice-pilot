@@ -21,6 +21,9 @@ object GeminiPrefs {
     private const val KEY_WAKE_WORD_MODE = "wake_word_mode"
     // 0.5.6: 음성으로 대답하기 (기본 꺼짐 — 소리 대신 화면 맨 위 카메라 말풍선으로만 대답)
     private const val KEY_VOICE_REPLY_ENABLED = "voice_reply_enabled"
+    // 0.6.5: 주변 소음 · 유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
+    private const val KEY_NOISE_ISOLATION_ENABLED = "noise_isolation_enabled"
+    private const val KEY_WAKE_WORD_ONLY_ENABLED = "wake_word_only_enabled"
 
     // 0.5.4: Groq API 키·모델과 AI 제공자 번갈아 쓰기 설정 (모두 이 기기의 SharedPreferences 에만 저장)
     private const val KEY_GROQ_API_KEY = "groq_api_key"
@@ -263,12 +266,67 @@ object GeminiPrefs {
     /**
      * 4.3: 호출어 모드가 켜져 있을 때만 Gemini 시스템 프롬프트에 덧붙이는 지시문.
      * 꺼져 있으면 빈 문자열(추가 지시 없음).
+     * 0.6.5: 새 "호출어(\"노아\")로만 실행" 설정도 같은 지시를 씁니다.
      */
     fun wakeWordInstruction(context: Context): String {
-        if (!isWakeWordMode(context)) return ""
+        if (!isWakeWordMode(context) && !isWakeWordOnlyEnabled(context)) return ""
         return "Wake-word mode is ON: ONLY execute commands or answer when the user addresses '노아' " +
-            "(or 'Noah', 'ノア', '파일럿', 'Pilot'). If the speech does not contain the wake word " +
+            "(or 'Noah', '노아야', '헤이 노아', 'Hey Noah', 'ノア', 'ねえノア', 'ノアボイス'). If the speech does not contain the wake word " +
             "(such as background YouTube dialogue), ignore it silently (`speech: \"\"`, `action: null`)."
+    }
+
+    // ------------------------------------------------------------------ 0.6.5: 소음 · 유튜브 대화 차단 센서
+
+    /**
+     * 0.6.5: "주변 소음 · 유튜브 대화 차단" — 기본값 true(켜짐).
+     * 켜면 하드웨어 NS(소음 억제)·AEC(에코 제거), 적응형 소음 바닥 임계값, 근접 발화 게이트,
+     * 유튜브·미디어 대사 필터가 함께 동작합니다.
+     */
+    fun isNoiseIsolationEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_NOISE_ISOLATION_ENABLED, true)
+
+    fun setNoiseIsolationEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_NOISE_ISOLATION_ENABLED, enabled).apply()
+    }
+
+    /** Context 없이 부르는 버전 (VAD 루프 전용). 앱 Context 가 없으면 기본값 true. */
+    fun isNoiseIsolationEnabled(): Boolean {
+        val ctx = appContext ?: return true
+        return isNoiseIsolationEnabled(ctx)
+    }
+
+    /**
+     * 0.6.5: "호출어(\"노아\")로만 실행" — 기본값 false(꺼짐).
+     * 켜면 미디어가 재생 중이지 않아도 말 맨 앞에 호출어(노아·Noah·ノア …)가 있는 명령만 실행합니다.
+     * (알려진 단일 기기·미디어 명령은 호출어 없이도 즉시 실행됩니다)
+     */
+    fun isWakeWordOnlyEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_WAKE_WORD_ONLY_ENABLED, false)
+
+    fun setWakeWordOnlyEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WAKE_WORD_ONLY_ENABLED, enabled).apply()
+    }
+
+    /** Context 없이 부르는 버전. 앱 Context 가 없으면 기본값 false. */
+    fun isWakeWordOnlyEnabled(): Boolean {
+        val ctx = appContext ?: return false
+        return isWakeWordOnlyEnabled(ctx)
+    }
+
+    /** 0.6.5: 소음·유튜브 대화 차단이 켜져 있을 때 AI 프롬프트에 덧붙이는 지시문. */
+    fun noiseIsolationInstruction(context: Context): String {
+        if (!isNoiseIsolationEnabled(context)) return ""
+        return "AMBIENT NOISE / MEDIA-DIALOGUE ISOLATION IS ON: only respond to the user's near-field voice " +
+            "(a person speaking directly to the phone). Distant TV, fan noise or YouTube/video dialogue is NOT " +
+            "a request — never act on it. Short known device commands (재생, 일시정지, 멈춰, 뒤로 가, 스킵, 다음 곡, " +
+            "이전 곡 …) and speech that starts with the wake word ('노아', '노아야', '헤이 노아', 'Noah', 'Hey Noah', " +
+            "'ノア', 'ねえノア') are always for you and must be executed."
+    }
+
+    /** Context 없이 부르는 버전 (GeminiClient 전용) */
+    fun noiseIsolationInstruction(): String {
+        val ctx = appContext ?: return ""
+        return noiseIsolationInstruction(ctx)
     }
 
     /** Context 없이 부르는 버전 (GeminiClient 전용) */

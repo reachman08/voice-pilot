@@ -1,6 +1,7 @@
 package com.jihoon.voicepilot
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 
@@ -35,6 +36,9 @@ object AiRouter {
 
     /** 0.5.7: 로컬 빠른 길(LocalCommandMatcher)로 즉답했을 때 로그·말풍선에 붙는 모델 이름 */
     private const val FAST_PATH_MODEL = "로컬 즉답"
+
+    /** 0.6.5: 소음·유튜브 대화 차단 센서가 조용히 버린 응답의 모델 이름 (로그용) */
+    private const val SILENT_IGNORE_MODEL = "소음 차단"
 
     /** Gemini 또는 Groq API 키가 하나라도 저장되어 있는지 */
     fun hasAnyKey(context: Context): Boolean = GeminiPrefs.hasAnyKey(context)
@@ -106,14 +110,16 @@ object AiRouter {
 
         // 0.5.7: 글로 입력한 명령이 단순한 한 동작과 정확히 맞으면 AI 호출 없이 바로 실행합니다.
         //       ("유튜브 열어서 아래로 내려" 같은 복합 명령은 null 이라 그대로 AI 를 거칩니다.)
+        // 0.6.5: 글 앞에 호출어("노아 …")가 붙어 있어도 떼어 내고 단일 명령이면 즉답합니다.
         if (query.audioWav == null && query.loopTurn <= 1) {
-            val typed = query.questionText?.trim().orEmpty()
-            if (typed.isNotEmpty()) {
-                val fast = LocalCommandMatcher.match(typed, context)
+            val typedRaw = query.questionText?.trim().orEmpty()
+            if (typedRaw.isNotEmpty()) {
+                val typed = LocalCommandMatcher.stripWakeWord(typedRaw) ?: typedRaw
+                val fast = if (typed.isNotBlank()) LocalCommandMatcher.match(typed, context) else null
                 if (fast != null) {
                     val provider = order.firstOrNull() ?: PROVIDER_GEMINI
                     val started = System.nanoTime()
-                    val reply = fastPathReply(fast, typed, provider)
+                    val reply = fastPathReply(fast, typedRaw, provider)
                     val elapsedMs = (System.nanoTime() - started) / 1_000_000L
                     VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, elapsedMs))
                     return reply.copy(latencyMs = elapsedMs)
@@ -125,7 +131,10 @@ object AiRouter {
         //        상관없이 Groq 키가 있을 때 Whisper 로 먼저 받아씁니다. (약 0.25~0.4초)
         //        받아쓴 말이 "일시정지"·"쇼츠 멈춰"·"스킵" 같은 단일 명령이면 AI 채팅을 건너뛰고 즉시 실행하고,
         //        아니면 그 받아쓴 글자를 선택된 제공자(Gemini 또는 Groq)에게 그대로 넘깁니다.
+        // 0.6.5: 소음·유튜브 대화 차단 센서 — 받아쓴 말을 (1) 호출어로 시작하면 떼어 내고 통과,
+        //        (2) 알려진 단일 명령이면 즉답, (3) 미디어 재생 중·호출어 전용인데 둘 다 아니면 조용히 무시(LLM 호출 없음).
         var preTranscript: GroqClient.Transcription? = null
+        var transcriptChecked = false
         val audio = query.audioWav
         if (audio != null && audio.isNotEmpty() && query.loopTurn <= 1 && GeminiPrefs.hasGroqApiKey(context)) {
             val groqKey = GeminiPrefs.getGroqApiKey(context)
@@ -140,12 +149,21 @@ object AiRouter {
             val preMs = (System.nanoTime() - started) / 1_000_000L
             if (tr.ok && tr.text.isNotBlank()) {
                 val transcript = tr.text.trim()
-                preTranscript = tr
                 VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, preMs))
-                val fast = LocalCommandMatcher.match(transcript, context)
-                if (fast != null) {
-                    VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, preMs))
-                    return fastPathReply(fast, transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                when (val decision = classifyTranscript(context, transcript)) {
+                    is LocalCommandMatcher.VoiceDecision.Command -> {
+                        VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, decision.match.label, preMs))
+                        return fastPathReply(decision.match, transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.Ignore -> {
+                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, transcript))
+                        return silentIgnoreReply(transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                        transcriptChecked = true
+                        // 호출어를 떼어 낸 문장이면 AI 에게는 그 문장만 넘깁니다.
+                        preTranscript = if (decision.text != transcript) tr.copy(text = decision.text) else tr
+                    }
                 }
             } else {
                 // 받아쓰기를 못 해도 계속 진행합니다. (Gemini 는 오디오를 직접 들을 수 있고, Groq 차례면 아래에서 한 번 더 시도합니다.)
@@ -169,7 +187,26 @@ object AiRouter {
             }
             val elapsedMs = (System.nanoTime() - started) / 1_000_000L
             if (result.ok) {
-                val tagged = result.copy(provider = provider, latencyMs = elapsedMs)
+                var tagged = result.copy(provider = provider, latencyMs = elapsedMs)
+                // 0.6.5: Whisper 받아쓰기를 거치지 않은 응답(예: Groq 키가 없어 Gemini 가 소리를 직접 들은 경우)도
+                //       소음·유튜브 대화 차단 / 호출어 게이트로 한 번 더 거릅니다.
+                if (audio != null && audio.isNotEmpty() && query.loopTurn <= 1 && !transcriptChecked && !tagged.gateChecked) {
+                    val heard = tagged.heard.trim()
+                    if (heard.isNotEmpty()) {
+                        when (val decision = classifyTranscript(context, heard)) {
+                            is LocalCommandMatcher.VoiceDecision.Ignore -> {
+                                VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, heard))
+                                return silentIgnoreReply(heard, provider).copy(latencyMs = elapsedMs)
+                            }
+                            is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                                if (decision.hadWakeWord && decision.text.isNotBlank()) {
+                                    tagged = tagged.copy(heard = decision.text.take(200))
+                                }
+                            }
+                            else -> { /* Command → 그대로 실행 */ }
+                        }
+                    }
+                }
                 VoicePilotLog.add(
                     context.getString(
                         R.string.log_ai_turn_fmt,
@@ -197,6 +234,56 @@ object AiRouter {
         }
         return GeminiClient.Reply(false, error = lastError, provider = lastProvider, model = lastModel)
     }
+
+    // ------------------------------------------------------------------ 0.6.5: 소음·유튜브 대화 차단 게이트
+
+    /** 0.6.5: 지금 폰에서 음악·영상(유튜브 등)이 재생 중인지 (AudioManager.isMusicActive) */
+    private fun isMediaActive(context: Context): Boolean = try {
+        val am = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        am?.isMusicActive == true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** 0.6.5: 받아쓴 말을 소음·유튜브 대화 차단 / 호출어 규칙으로 분류합니다. */
+    private fun classifyTranscript(context: Context, transcript: String): LocalCommandMatcher.VoiceDecision {
+        val noiseOn = try {
+            GeminiPrefs.isNoiseIsolationEnabled(context)
+        } catch (e: Exception) {
+            true
+        }
+        val wakeOnly = try {
+            GeminiPrefs.isWakeWordOnlyEnabled(context)
+        } catch (e: Exception) {
+            false
+        }
+        return LocalCommandMatcher.classifyVoice(
+            rawText = transcript,
+            context = context,
+            mediaActive = isMediaActive(context),
+            noiseIsolationOn = noiseOn,
+            wakeWordOnlyOn = wakeOnly
+        )
+    }
+
+    /**
+     * 0.6.5: 유튜브 대사·주변 잡음으로 판단해 조용히 무시할 때의 빈 응답.
+     * AI 채팅 호출 없이 즉시 돌려주고, 말풍선·소리·액션 없이 바로 다시 듣습니다.
+     */
+    private fun silentIgnoreReply(said: String, provider: String): GeminiClient.Reply = GeminiClient.Reply(
+        ok = true,
+        lang = "",
+        speech = "",
+        actionJson = null,
+        heard = said.take(200),
+        stop = false,
+        actionsJson = emptyList(),
+        continueLoop = false,
+        provider = provider,
+        model = SILENT_IGNORE_MODEL,
+        silentIgnore = true,
+        gateChecked = true
+    )
 
     fun providerLabel(provider: String): String = when (provider) {
         PROVIDER_GROQ -> "Groq"
@@ -259,6 +346,7 @@ object AiRouter {
         var effectiveQuery = query
         var transcriptForHeard: String? = null
         var transcriptLanguage: String = ""
+        var gateCheckedHere = false
         val audio = query.audioWav
         // 0.6.2: routeBlocking 이 Whisper 로 이미 받아쓴 결과(pre)가 있으면 다시 받아쓰지 않고 그대로 씁니다.
         val tr: GroqClient.Transcription? = if (pre != null && pre.ok && pre.text.isNotBlank()) {
@@ -286,18 +374,28 @@ object AiRouter {
             null
         }
         if (tr != null) {
-            val transcript = tr.text.trim()
-            transcriptForHeard = transcript
+            var transcript = tr.text.trim()
             transcriptLanguage = tr.language.trim()
             // 0.5.7: 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 Groq 채팅 호출을 건너뛰고 즉시 실행합니다.
             //       (0.6.2: routeBlocking 에서 이미 확인한 pre 결과면 여기서는 다시 확인하지 않습니다.)
+            // 0.6.5: pre 가 없으면 소음·유튜브 대화 차단 / 호출어 게이트로 분류합니다.
             if (pre == null) {
-                val fast = LocalCommandMatcher.match(transcript, context)
-                if (fast != null) {
-                    VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, 0L))
-                    return fastPathReply(fast, transcript, PROVIDER_GROQ)
+                gateCheckedHere = true
+                when (val decision = classifyTranscript(context, transcript)) {
+                    is LocalCommandMatcher.VoiceDecision.Command -> {
+                        VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, decision.match.label, 0L))
+                        return fastPathReply(decision.match, transcript, PROVIDER_GROQ)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.Ignore -> {
+                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, transcript))
+                        return silentIgnoreReply(transcript, PROVIDER_GROQ)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                        transcript = decision.text
+                    }
                 }
             }
+            transcriptForHeard = transcript
             // 오디오 대신 받아쓴 글자를 질문 텍스트로 넣고 Groq 채팅으로 보냅니다.
             // 0.6.0: Whisper 가 감지한 발화 언어를 함께 알려 주어 AI 가 그 언어로 답하게 합니다.
             val detected = tr.language.trim()
@@ -321,7 +419,7 @@ object AiRouter {
         }
         val reply = GroqClient.chatSync(effectiveQuery, apiKey, model)
         if (!reply.ok) return reply.copy(model = model)
-        var out = reply.copy(model = model)
+        var out = reply.copy(model = model, gateChecked = gateCheckedHere)
         // 모델이 heard 를 비워 두었으면 받아쓴 말을 heard 로 채웁니다. (정지 명령 감지·자막 표시에 필요)
         if (out.heard.isBlank() && transcriptForHeard != null) {
             out = out.copy(heard = transcriptForHeard.take(200))

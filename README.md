@@ -1,6 +1,8 @@
-# NoahVoice · 0.6.4 (다이나믹 아일랜드 두께 밸런스 · 음성 반응속도 향상 · 떠 있는 직사각형 이퀄라이저 아이콘 축소)
+# NoahVoice · 0.6.5 (주변 소음·유튜브 대화 차단 센서 4겹 · 호출어 게이트 · 새 설정 2개)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.5에서는 지훈님의 요청("주변 소음과 유튜브에서 나오는 대화·말소리 청취 차단")에 맞춰 **4겹 소음·유튜브 대화 차단 센서**를 넣었습니다. ① **하드웨어 소음 억제(NoiseSuppressor)·에코 제거(AcousticEchoCanceler)**를 `주변 소음 · 유튜브 대화 차단`(기본 켜짐)일 때 `AudioRecord.audioSessionId` 에 붙이고, 실제 연결 결과(`NS=on/off, AEC=on/off, AGC=on/off`)를 실행 로그에 남깁니다. ② **적응형 소음 바닥 + 근접 발화 게이트**: 비발화 구간에서 소음 바닥을 천천히 올리고 적당히 빠르게 내리며 따라가고, `AudioManager.isMusicActive` 가 켜져 있으면 발화 임계값을 `max(기본, 소음 바닥×2.2)` 로 올려 멀리서 나는 스피커 소리는 못 넘고 가까운 목소리만 통과시킵니다(미디어 없을 때 ×1.65). 평평한 팬·모터 소리는 crest(peak/mean) 검사로, 똑똑/쿵 하고 짧게 튀는 소리는 활성 프레임 수로 걸러 Whisper 로 보내지 않고, 미디어 재생 중에는 최대 발화 길이를 **3.5초**로 제한합니다. ③ **호출어 게이트 + 유튜브 대사 필터**: 받아쓴 말이 호출어(노아·노아야·노아님·노아보이스·헤이 노아·오케이 노아·Noah·Hey Noah·OK Noah·NoahVoice·ノア·ねえノア·ノアボイス)로 시작하면 호출어를 떼어 내고 단일 명령은 즉답·자유 발화는 AI로 넘기며, 호출어 없이도 일시정지·재생·멈춰·뒤로 가·스킵·다음 곡·이전 곡·스크롤·앱 열기 같은 알려진 단일 명령은 유튜브 소리 위에서도 즉답합니다. 미디어 재생 중(또는 `호출어("노아")로만 실행` 설정이 켜짐)인데 호출어도 없고 알려진 명령도 아니면 **Gemini/Groq AI를 부르지 않고 말풍선·소리·액션 없이 조용히 버린 뒤 0.8초 보정 대기 없이 바로 다시 듣습니다**. ④ **설정 2개**: 메인 화면 4단계 카드에 `주변 소음 · 유튜브 대화 차단`(기본 켜짐)과 `호출어("노아")로만 실행`(기본 꺼짐 — 미디어가 없어도 호출어로 시작하는 말만 AI로 전달)을 en/ko/ja 로 추가했습니다. v0.6.4와 같은 로컬 디버그 서명 키로 빌드해 그대로 덮어쓰기 설치됩니다.
+
 0.6.4에서는 세 가지를 정밀하게 다듬었습니다. **다이나믹 아일랜드 응답 알약**은 0.6.1의 30dp(조금 두꺼움)와 0.6.2의 24dp(조금 얇음) 사이의 **27.5dp** 로 맞춰 위아래 5dp·좌우 11dp·상태 점 5.5dp·본문 11.5sp·제공자 표시 9sp 로 살짝 두툼해졌습니다(최대 폭 88%·최대 2줄·카메라 구멍 아래 +2dp·순수 피치 블랙 #000000 유지). **음성 반응속도**는 VAD 종료 무음 기준을 750ms → **500ms** 로 줄이고(내장 기본값 1200ms → 500ms, `releases/config.json` 의 `vadSilenceMs` 750 → 500), 발화 피크 급하강 종료 700ms → 450ms·최소 발화 180ms → 140ms·최소 길이 300ms → 240ms·응답 후 에코 여유 350ms → 250ms·자율 루프 재확인 450ms → 350ms·말풍선 읽기 여유 0.8~2.6초 → 0.6~2.0초로 다듬었으며 Groq Whisper 받아쓰기 연결 타임아웃을 15초 → 5초·읽기 30초 → 15초 로 줄여 더 빠르게 즉답합니다. **떠 있는 직사각형 이퀄라이저 아이콘**은 66×58dp → **54×48dp**(약 18% 작게, 모서리 19dp → 16dp, 상태 점 3.8dp → 3.2dp)로 줄이면서 15열 초록 점 행렬·세로 애니메이션·아래 반사·오른쪽 위 4색 상태 점·48dp 터치 영역은 그대로 유지했습니다.
 
 0.6.3에서는 **휴대폰이 잠겨 있거나 화면이 꺼져 있어도** 유튜브 PIP·음악 플레이어를 말로 조작할 수 있도록 `KeyguardManager.isKeyguardLocked` / `PowerManager.isInteractive` 를 먼저 확인합니다. 잠금·화면 꺼짐 상태에서는 앱 프로필(쇼츠·릴스·틱톡 가운데 탭, 위/아래 스와이프 등)과 상관없이 **항상 OS 미디어 키**(`AudioManager.dispatchMediaKeyEvent`)와 OS 음량(`AudioManager.adjustStreamVolume`)만 보내고, 잠금 화면에서 화면 탭·스와이프는 절대 시도하지 않습니다. 핸즈프리 중에는 화면 꺼짐·잠금 해제 알림을 감시해 `PARTIAL_WAKE_LOCK` 을 계속 유지합니다. 또한 **"뒤로 가" 음성 인식**을 강화해 `뒤로`, `뒤로 가`, `뒤로가`, `뒤로 가줘`, `뒤로 가기`, `뒤로가기`, `뒤로 돌아가`, `이전 화면`, `전 화면`, `이전으로`, `back`, `go back`, `back please`, `戻って`, `戻る`, `前の画面`, `ひとつ戻る` 를 모두 `{"type":"back"}`(이전 화면)으로 즉답하고, `이전 곡·이전 노래·이전 음악·이전 영상·전 곡·전 영상·previous·prev·前の曲·前の動画` 는 `{"type":"media_previous"}`(이전 곡/영상), `다음 곡·다음 노래·다음 음악·다음 영상·넘겨·next·next song·next video` 는 `{"type":"media_next"}` 로 분명하게 나눕니다. Groq Whisper 힌트(ko·auto·ja)와 Gemini·Groq 프롬프트에도 같은 구분 규칙을 넣었습니다. 참고로 YouTube 의 PIP·백그라운드 재생 자체는 YouTube Premium(또는 YouTube 백그라운드 재생 허용)이 필요하며, NoahVoice 는 잠금 상태에서도 OS 재생/일시정지/다음/이전 명령을 깨끗하게 보냅니다.
@@ -29,10 +31,23 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 21 / versionName 0.6.4**
+- 버전: **versionCode 22 / versionName 0.6.5**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/NoahVoice-app-debug.apk` 와 `releases/VoicePilot-app-debug.apk` 둘 다 같은 파일로 제공)
 - 최신 APK 바로 받기: [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.6.5 변경 사항 (주변 소음·유튜브 대화 차단 센서 4겹 · 호출어 게이트 · 새 설정 2개)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 하드웨어 소음 억제·에코 제거 | `HandsFreeSessionManager.kt` | `NoiseSuppressor.isAvailable()`·`AcousticEchoCanceler.isAvailable()` 이면 `audioSessionId` 에 붙여 켭니다(설정 켜짐일 때). 생성·활성화는 모두 try/catch 로 감싸 OEM 이 `VOICE_RECOGNITION` 소스에서 거부해도 죽지 않습니다. `detach/stop`·루프 종료 시 AGC 와 함께 해제하고, 시작할 때 `NS=on/off, AEC=on/off, AGC=on/off` 결과를 실행 로그(`log_hf_acoustic_effects_fmt`)에 남깁니다. |
+| 적응형 소음 바닥·근접 발화 게이트 | `HandsFreeSessionManager.kt`, `AmbientSpeechGate.kt`(신규) | `AudioManager.isMusicActive` 와 차단 설정을 300ms 마다 갱신합니다. 차단이 켜지면 비발화 구간 소음 바닥 EMA 를 천천히 올리고(`NOISE_FLOOR_RISE_ALPHA` 0.03) 적당히 빠르게 내리며(`NOISE_FLOOR_DECAY_ALPHA` 0.12) 따라가고, 임계값을 `max(기본, 소음 바닥×배수)` 로 올립니다(미디어 재생 중 `MEDIA_NOISE_MULTIPLIER` 2.2, 그 외 `AMBIENT_NOISE_MULTIPLIER` 1.65). 녹음 프레임별 RMS 로 평평한 팬·모터 소리(`FLAT_HUM`, crest<1.35)와 짧게 튀는 소리(`TRANSIENT_CLICK`, 활성 프레임 ≤2)를 걸러 Whisper 로 보내지 않습니다. 미디어 재생 중 최대 발화 길이 `MAX_UTTERANCE_MEDIA_MS` **3.5초**(일반 7초 유지), 더블탭 강제 듣기는 그대로 통과. |
+| 호출어 떼어 내기·음성 분류 | `LocalCommandMatcher.kt` | `stripWakeWord(text)`·`hasWakeWord(text)` — 노아·노아야·노아님·노아보이스·헤이 노아·오케이 노아·Noah·Hey Noah·OK Noah·NoahVoice·ノア·ねえノア·ノアボイス(+히라가나/축약형·앞 문장부호·대소문자·띄어쓰기 무시)를 떼어 내고 나머지 명령을 돌려줍니다. `classifyVoice()` — ①호출어로 시작 → 떼고 단일 명령이면 Command, 아니면 Freeform ②호출어 없이도 알려진 단일 명령이면 Command ③`wakeWordOnly` 또는 `noiseIsolation && mediaActive` 이면 Ignore ④조용한 환경이면 Freeform. |
+| 유튜브 대사 필터(LLM 호출 없음) | `AiRouter.kt`, `HandsFreeSessionManager.kt`, `GeminiClient.kt` | Whisper 받아쓴 말을 `classifyVoice()` 로 분류해 Command → 로컬 즉답, Ignore → `silentIgnoreReply`(`silentIgnore=true`, 모델 "소음 차단")로 즉시 반환합니다. `handleVadTurn` 은 `reply.silentIgnore` 를 받으면 말풍선·TTS·액션 없이 `log_hf_media_ignored_fmt` 로그만 남기고 `finishVadAfter(0, skipCalibration=true)` 로 0.8초 보정 대기 없이 바로 다시 듣습니다. Whisper 를 거치지 않은 응답(Gemini 직접 오디오 등)도 `reply.heard` 로 한 번 더 게이트합니다. Gemini/Groq/Live 프롬프트에 `noiseIsolationInstruction` 도 추가. |
+| 새 설정 2개 (en/ko/ja) | `GeminiPrefs.kt`, `MainActivity.kt`, `activity_main.xml`, `values*/strings.xml` | `noise_isolation_enabled`(기본 **true**) `주변 소음 · 유튜브 대화 차단`, `wake_word_only_enabled`(기본 **false**) `호출어("노아")로만 실행`. 메인 화면 4단계 카드에 스위치·상태·힌트를 추가하고 켜고 끌 때마다 로그·토스트로 알립니다. |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 22`, `versionName "0.6.5"`. `latestVersionCode 22`·`latestVersionName "0.6.5"`·`releaseNotes` 갱신, `vadSilenceMs 500`·`fallbackModels` 유지. v0.6.4와 같은 로컬 디버그 서명 키(SHA-256 `c9d343f0…313ca`)라 그대로 덮어쓰기 설치됩니다. |
 
 ---
 

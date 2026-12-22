@@ -436,6 +436,8 @@
     <string name="voice_language_hint">If you pick a language, NoahVoice ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
     <string name="log_command_language_set_fmt">Command language: %1$s</string>
     <string name="log_hf_media_ignored_fmt">Background media / noise → ignored silently (heard: %1$s)</string>
+    <!-- 0.6.5 · Ambient noise & YouTube dialogue blocking sensors -->
+    <string name="log_hf_acoustic_effects_fmt">Noise-shield sensors: NS=%1$s, AEC=%2$s, AGC=%3$s · ambient noise &amp; YouTube dialogue blocking %4$s</string>
     <string name="hf_unclear_reply">Sorry, I didn\'t catch that. Please say it once more.</string>
     <string name="log_hf_unclear_heard_fmt">Heard speech (%1$s) but empty reply → asked briefly to repeat</string>
 
@@ -473,6 +475,19 @@
     <string name="wake_word_status_off">Wake-word mode: OFF — reacts to all speech</string>
     <string name="wake_word_hint">Turn this on to use it completely hands-free while watching Korean YouTube. It reacts only when you put \'Noah\' (or Noah, ノア, 파일럿, Pilot) before your command, such as \'Noah pause\', and silently ignores YouTube dialogue.</string>
     <string name="log_wake_word_set_fmt">Wake-word mode: %1$s</string>
+    <!-- 0.6.5 · Ambient noise · YouTube dialogue blocking · wake-word-only gate -->
+    <string name="label_noise_isolation_mode">Ambient noise · YouTube dialogue blocking</string>
+    <string name="noise_isolation_switch_label">Block ambient noise &amp; YouTube dialogue</string>
+    <string name="noise_isolation_status_on">Noise blocking: ON — hardware noise suppression &amp; echo cancellation + adaptive speech gate + media dialogue filter</string>
+    <string name="noise_isolation_status_off">Noise blocking: OFF — reacts to all nearby sound as before</string>
+    <string name="noise_isolation_hint">On by default. Hardware NS/AEC sensors, an adaptive noise-floor speech gate and a media dialogue filter work together so YouTube dialogue or room noise no longer triggers NoahVoice. While media is playing, only short device commands (pause, play, back, skip, next, previous …) or speech starting with the wake word are accepted — everything else is silently ignored without calling the AI. Turn off only if recognition feels too strict in a quiet room.</string>
+    <string name="log_noise_isolation_set_fmt">Ambient noise · YouTube dialogue blocking: %1$s</string>
+    <string name="label_wake_word_only_mode">Run only on wake word (\"Noah\")</string>
+    <string name="wake_word_only_switch_label">Run only when the wake word (\"Noah\") comes first</string>
+    <string name="wake_word_only_status_on">Wake word only: ON — only speech starting with \"Noah\" (or a short device command) runs</string>
+    <string name="wake_word_only_status_off">Wake word only: OFF — free speech is also heard when no media is playing</string>
+    <string name="wake_word_only_hint">Use in a noisy café or a room with a TV. Even when no media is playing, only commands that start with the wake word (\"Noah\", \"노아\", \"ノア\", \"Hey Noah\" …) reach the AI; short known device commands such as pause/play/back still work without it. Everything else is silently ignored.</string>
+    <string name="log_wake_word_only_set_fmt">Wake word only: %1$s</string>
     <!-- 5.0 · Universal phone control: click by text, normalized coordinates, settings, URL, autonomous loop -->
     <string name="log_click_text_not_found">No on-screen text or button found for: %1$s</string>
     <string name="log_text_click_node_ok">Tapped \"%1$s\" via accessibility node</string>

@@ -118,6 +118,122 @@ object LocalCommandMatcher {
         return null
     }
 
+    // ------------------------------------------------------------------ 0.6.5: 호출어(웨이크 워드) 떼어 내기
+
+    /**
+     * 0.6.5: 말 앞에 붙은 호출어("노아", "노아야", "노아님", "노아보이스", "헤이 노아", "오케이 노아",
+     * "Noah", "Hey Noah", "OK Noah", "NoahVoice", "ノア", "ねえノア", "ノアボイス" …)를 떼어 내고
+     * **나머지 명령 문장**을 돌려줍니다. 호출어가 없으면 null, 호출어만 있으면 "" 를 돌려줍니다.
+     *
+     * 앞뒤 공백・문장부호(, . ! ? 、 。 등)는 건너뛰고, 대소문자·띄어쓰기는 무시하며 비교합니다.
+     * 예) "노아야 일시정지" → "일시정지" · "헤이 노아 뒤로 가" → "뒤로 가" · "Noah pause" → "pause"
+     */
+    fun stripWakeWord(rawText: String): String? {
+        val text = rawText.trim()
+        if (text.isEmpty()) return null
+        val idxs = ArrayList<Int>(text.length)
+        val compact = StringBuilder(text.length)
+        for (i in text.indices) {
+            val ch = text[i]
+            if (ch.isLetterOrDigit()) {
+                idxs.add(i)
+                compact.append(ch.lowercaseChar())
+            }
+        }
+        if (idxs.isEmpty()) return null
+        val c = compact.toString()
+        for (prefix in WAKE_PREFIX_COMPACT) {
+            if (!c.startsWith(prefix)) continue
+            if (prefix.length > idxs.size) continue
+            val endIdx = idxs[prefix.length - 1]
+            var start = endIdx + 1
+            while (start < text.length && isWakeSeparator(text[start])) start++
+            return text.substring(start).trim()
+        }
+        return null
+    }
+
+    /** 말 앞에 호출어가 있는지 */
+    fun hasWakeWord(rawText: String): Boolean = stripWakeWord(rawText) != null
+
+    private fun isWakeSeparator(ch: Char): Boolean {
+        if (ch.isWhitespace()) return true
+        return ch in ".,!?:;~·…-—–'\"“”‘’「」『』、。，！？・"
+    }
+
+    /** 호출어 목록을 글자·숫자만 남기고 소문자로 바꿔 긴 것부터 정렬한 것 */
+    private val WAKE_PREFIX_COMPACT: List<String> by lazy {
+        val raw = listOf(
+            // 한국어
+            "헤이 노아", "헤이노아", "오케이 노아", "오케이노아", "노아보이스", "노아 보이스",
+            "노아님", "노아야", "노아",
+            // 영어
+            "hey noah", "hey, noah", "ok noah", "okay noah", "ok, noah", "noah voice",
+            "noahvoice", "noah",
+            // 일본어
+            "ヘイノア", "ねえノア", "ねえ ノア", "のあぼいす", "ノアボイス", "ノアさん",
+            "のあや", "ノアや", "のあ", "ノア"
+        )
+        raw.map { p -> p.filter { it.isLetterOrDigit() }.lowercase(Locale.ROOT) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sortedByDescending { it.length }
+    }
+
+    // ------------------------------------------------------------------ 0.6.5: 소음·유튜브 대화 차단 게이트
+
+    /** 0.6.5: 받아쓴 말 한 건을 소음 차단·호출어 규칙에 따라 분류한 결과 */
+    sealed class VoiceDecision {
+        /** 알려진 단일 명령 → 로컬 즉답 (AI 호출 없음) */
+        data class Command(val match: Match, val hadWakeWord: Boolean) : VoiceDecision()
+
+        /** 자유 발화·복합 명령 → AI 에게 그대로 전달 (호출어를 뗀 문장) */
+        data class Freeform(val text: String, val hadWakeWord: Boolean) : VoiceDecision()
+
+        /** 유튜브 대사·주변 잡음 → 조용히 무시 (AI 호출·말풍선·소리 없음) */
+        data class Ignore(val transcript: String, val reason: String) : VoiceDecision()
+    }
+
+    /**
+     * 0.6.5: 받아쓴 말(Whisper 결과)을 다음 순서로 분류합니다.
+     *
+     *  1) 맨 앞에 호출어가 있으면 떼어 내고 → 단일 명령이면 [VoiceDecision.Command], 아니면 [VoiceDecision.Freeform]
+     *  2) 호출어가 없어도 알려진 단일 명령(재생·일시정지·뒤로 가·스킵·다음 곡·이전 곡 …)이면 [VoiceDecision.Command]
+     *  3) (noiseIsolationOn && mediaActive) 또는 wakeWordOnlyOn 이면 → 나머지는 유튜브 대사·주변 잡음으로 보고 [VoiceDecision.Ignore]
+     *  4) 그 외(조용한 환경)에는 자유 발화·복합 명령을 [VoiceDecision.Freeform] 으로 AI 에게 그대로 넘깁니다.
+     */
+    fun classifyVoice(
+        rawText: String,
+        context: Context?,
+        mediaActive: Boolean,
+        noiseIsolationOn: Boolean,
+        wakeWordOnlyOn: Boolean
+    ): VoiceDecision {
+        val text = rawText.trim()
+        if (text.isEmpty()) return VoiceDecision.Ignore(text, "empty")
+
+        // 1) 호출어 → 떼어 내고 통과
+        val stripped = stripWakeWord(text)
+        if (stripped != null) {
+            val cmdText = stripped.trim()
+            if (cmdText.isEmpty()) return VoiceDecision.Ignore(text, "wake_only")
+            val cmd = match(cmdText, context)
+            if (cmd != null) return VoiceDecision.Command(cmd, hadWakeWord = true)
+            return VoiceDecision.Freeform(cmdText, hadWakeWord = true)
+        }
+
+        // 2) 호출어 없이도 알려진 단일 명령이면 즉시 실행 (유튜브 소리 위에서도 즉답)
+        val direct = match(text, context)
+        if (direct != null) return VoiceDecision.Command(direct, hadWakeWord = false)
+
+        // 3) 차단 게이트 — 미디어 재생 중이거나 호출어 전용이면 나머지는 조용히 무시
+        if (wakeWordOnlyOn) return VoiceDecision.Ignore(text, "wake-word-only")
+        if (noiseIsolationOn && mediaActive) return VoiceDecision.Ignore(text, "media-dialogue")
+
+        // 4) 조용한 환경 → 자유 발화·복합 명령을 AI 로
+        return VoiceDecision.Freeform(text, hadWakeWord = false)
+    }
+
     // ------------------------------------------------------------------ 정리(정규화)
 
     /** 소문자로 바꾸고 글자·숫자만 남깁니다. (공백·문장부호 제거) + Whisper 가 자주 틀리는 말 보정 */

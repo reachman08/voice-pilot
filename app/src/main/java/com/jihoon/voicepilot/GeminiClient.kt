@@ -95,7 +95,11 @@ object GeminiClient {
         /** 0.5.4: 이 답을 만든 모델 이름 */
         val model: String = "",
         /** 0.5.4: 왕복에 걸린 시간(ms) */
-        val latencyMs: Long = 0L
+        val latencyMs: Long = 0L,
+        /** 0.6.5: 소음·유튜브 대화 차단 센서가 "유튜브 대사·주변 잡음"으로 판단해 조용히 버린 응답 */
+        val silentIgnore: Boolean = false,
+        /** 0.6.5: 이미 Whisper 받아쓰기 단계에서 소음·호출어 게이트를 통과한 응답 (중복 차단 방지) */
+        val gateChecked: Boolean = false
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -562,6 +566,13 @@ Only include actions when the user explicitly wants something done on the phone.
             ""
         }
         if (wakeRule.isNotEmpty()) sb.append("\n\n").append(wakeRule)
+        // 0.6.5: 소음·유튜브 대화 차단 센서가 켜져 있으면 근접 발화만 반응하라는 지시를 덧붙입니다.
+        val noiseRule = try {
+            GeminiPrefs.noiseIsolationInstruction().trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (noiseRule.isNotEmpty()) sb.append("\n\n").append(noiseRule)
         return sb.toString()
     }
 

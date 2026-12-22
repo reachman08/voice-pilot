@@ -319,6 +319,13 @@ class GeminiLiveClient(
             ""
         }
         if (wakeRule.isNotEmpty()) sb.append("\n\n").append(wakeRule)
+        // 0.6.5: 소음·유튜브 대화 차단 센서가 켜져 있으면 근접 발화만 반응하라는 지시를 덧붙입니다.
+        val noiseRule = try {
+            GeminiPrefs.noiseIsolationInstruction(context).trim()
+        } catch (e: Exception) {
+            ""
+        }
+        if (noiseRule.isNotEmpty()) sb.append("\n\n").append(noiseRule)
         // 5.0: 실제 폰 화면 크기를 알려 좌표·비율 계산 오차를 줄입니다.
         try {
             val size = ActionExecutor(context).screenSize()
