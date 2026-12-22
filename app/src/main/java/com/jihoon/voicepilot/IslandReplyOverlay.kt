@@ -19,29 +19,29 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
- * NoahVoice 0.5.6: 화면 맨 위 가운데 **전면 카메라 펀치홀**에 최대한 붙어 내려오는
- * "다이나믹 아일랜드" 스타일의 응답 말풍선 창입니다.
+ * NoahVoice 0.6.1: 전면 카메라 펀치홀 **바로 아래에 붙는** 초슬림 아이폰 다이나믹 아일랜드 풍 응답 알약입니다.
  *
- * - [WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY] +
- *   [WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES] +
- *   `fitInsetsTypes = 0` + `FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS` 으로
- *   상태 표시줄·카메라 구멍 영역까지 덮는 최상단에 창을 놓습니다.
- * - 카메라 구멍 위치는 `currentWindowMetrics.windowInsets.displayCutout?.boundingRects` 에서
- *   가운데에 가장 가까운 컷아웃 사각형으로 구하고, 없으면 화면 가운데·위 8dp 로 안전하게 대체합니다.
- * - 알약 본체는 딥 매트 블랙(#F20A0A0A), 둥근 모서리(최대 28dp), 흐린 테두리(#2AFFFFFF)와
- *   은은한 그림자를 [PillView.onDraw] 에서 직접 그립니다. (텍스트·상태 점·제공자 라벨도 캔버스에 직접)
- * - 등장: 카메라 구멍 크기의 점에서 알약으로 **쏙 커지고**, 사라짐: 알약이 카메라 구멍 속으로
- *   **빨려 들어가듯** 줄어듭니다. 애니메이션 프레임마다 `requestLayout()` /
- *   `updateViewLayout()` 는 한 번도 부르지 않고 `invalidate()` 만 사용합니다.
+ * - 색: 순수 피치 블랙(#000000). 흐린 회색 기운 없이, 아주 옅은 헤어라인(#14FFFFFF, 0.75dp)만 두릅니다.
+ * - 모양: 위아래가 반원인 알약(단일 줄은 cornerRadius = 높이/2, 여러 줄은 min(24dp, 높이/2)).
+ * - 위치: `DisplayCutout.boundingRects` 의 전면 카메라 구멍 **아래 끝 + 2.5dp** 에서 시작해
+ *   렌즈를 가리지 않고 상태 표시줄 바로 밑에 납작하게 붙습니다. 컷아웃이 없으면 상태 표시줄 아래에 붙습니다.
+ * - 크기: 한 줄은 높이 30dp 안팎, 좌우 여백 12dp, 6dp 상태 점 + 아주 작은 한 글자 제공자 표시(G/Q) +
+ *   12sp 흰색 글자. 두세 줄이면 최대 화면 폭의 84%까지 부드럽게 넓어지고, 위아래 여백 6dp로 꽉 차게
+ *   (빈 공간 없이) 커집니다.
+ * - 등장: 카메라 구멍 크기의 점에서 알약으로 **쏙 커지고**, 사라짐: 알약이 카메라 구멍 쪽으로
+ *   **빨려 들어가듯** 줄어듭니다. 애니메이션 프레임마다 `requestLayout()` / `updateViewLayout()` 는 한 번도
+ *   부르지 않고 `postInvalidateOnAnimation()` 만 사용합니다.
  * - 8초(긴 글은 최대 12초) 뒤 자동으로 사라지고, 알약을 탭하면 바로 닫힙니다.
  */
 class IslandReplyOverlay(
@@ -55,14 +55,34 @@ class IslandReplyOverlay(
         const val COLOR_WARNING = 0xFFF59E0B.toInt()
         const val COLOR_STOPPED = 0xFFEF4444.toInt()
 
-        private const val FILL_COLOR = 0xF20A0A0A.toInt()
-        private const val STROKE_COLOR = 0x2AFFFFFF
-        private const val MAX_TEXT_LINES = 4
+        /** 0.6.1: 순수 피치 블랙 */
+        private const val FILL_COLOR = 0xFF000000.toInt()
+        /** 0.6.1: 눈에 띄지 않을 만큼 옅은 헤어라인 테두리 */
+        private const val HAIRLINE_COLOR = 0x14FFFFFF
+        private const val GLYPH_COLOR = 0x8CFFFFFF.toInt()
+        private const val TEXT_COLOR = 0xFFFFFFFF.toInt()
+
+        private const val MAX_TEXT_LINES = 3
         private const val BASE_SHOW_MS = 8_000L
         private const val MAX_SHOW_MS = 12_000L
-        private const val EMERGE_MS = 330L
-        private const val HIDE_MS = 250L
-        private const val RETARGET_MS = 190L
+        private const val EMERGE_MS = 300L
+        private const val HIDE_MS = 220L
+        private const val RETARGET_MS = 170L
+
+        private const val COMPACT_HEIGHT_DP = 30f
+        private const val PAD_H_DP = 12f
+        private const val PAD_V_DP = 6f
+        private const val DOT_DP = 6f
+        private const val DOT_GAP_DP = 6f
+        private const val GLYPH_GAP_DP = 4f
+        private const val TEXT_SP = 12f
+        private const val GLYPH_SP = 9.5f
+        private const val MAX_PILL_WIDTH_PERCENT = 0.84f
+        private const val MIN_PILL_WIDTH_DP = 64f
+        private const val MULTILINE_CORNER_DP = 24f
+        private const val LENS_GAP_DP = 2.5f
+        private const val HALO_DP = 3f
+        private const val FALLBACK_STATUS_BAR_DP = 24f
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -73,7 +93,6 @@ class IslandReplyOverlay(
     private var animator: ValueAnimator? = null
     private var hideRunnable: Runnable? = null
     private var currentMetrics: PillMetrics? = null
-    private var currentCorner: Float = 0f
 
     /** 지금 응답 알약이 화면에 떠 있는지 */
     val isShowing: Boolean get() = visible
@@ -124,17 +143,21 @@ class IslandReplyOverlay(
         context.resources.displayMetrics.widthPixels
     }
 
-    /** 컷아웃(전면 카메라 구멍)의 화면 좌표를 구합니다. 없으면 위쪽 가운데로 안전하게 대체합니다. */
+    /**
+     * 전면 카메라 구멍(컷아웃)의 화면 좌표를 구합니다.
+     * 컷아웃이 없으면 상태 표시줄 높이를 기준으로 위쪽 가운데에 안전하게 대체합니다.
+     */
     private fun readCutoutAnchor(screenW: Int): CutoutAnchor {
-        val fallbackCy = dp(22f)
-        return try {
-            val rects = windowManager.currentWindowMetrics.windowInsets.displayCutout?.boundingRects
+        val fallbackBase = dp(FALLBACK_STATUS_BAR_DP)
+        try {
+            val metrics = windowManager.currentWindowMetrics
+            val rects = metrics.windowInsets.displayCutout?.boundingRects
             val pick = rects
                 ?.filter { it.width() > 0 && it.height() > 0 && it.top < dp(80f) }
                 ?.minByOrNull { abs(it.centerX() - screenW / 2f) }
             if (pick != null) {
                 val d = max(pick.width(), pick.height()).toFloat().coerceIn(dp(8f), dp(30f))
-                CutoutAnchor(
+                return CutoutAnchor(
                     cx = pick.centerX().toFloat(),
                     cy = pick.centerY().toFloat(),
                     diameter = d,
@@ -142,11 +165,30 @@ class IslandReplyOverlay(
                     bottom = pick.bottom.toFloat(),
                     exists = true
                 )
-            } else {
-                CutoutAnchor(screenW / 2f, fallbackCy, dp(18f), dp(6f), dp(22f), false)
             }
+            val sbTop = try {
+                metrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
+            } catch (e: Exception) {
+                0
+            }
+            val base = if (sbTop > 0) sbTop.toFloat() else fallbackBase
+            return CutoutAnchor(
+                cx = screenW / 2f,
+                cy = base / 2f,
+                diameter = dp(10f),
+                top = base,
+                bottom = base,
+                exists = false
+            )
         } catch (e: Exception) {
-            CutoutAnchor(screenW / 2f, fallbackCy, dp(18f), dp(6f), dp(22f), false)
+            return CutoutAnchor(
+                cx = screenW / 2f,
+                cy = fallbackBase / 2f,
+                diameter = dp(10f),
+                top = fallbackBase,
+                bottom = fallbackBase,
+                exists = false
+            )
         }
     }
 
@@ -163,7 +205,7 @@ class IslandReplyOverlay(
      * 응답 글을 다이나믹 아일랜드 알약으로 띄웁니다. 이미 떠 있으면 내용만 바꾸고
      * 자동 닫힘 시간을 다시 셉니다.
      *
-     * @param text 본문 (필요하면 맨 앞의 "[Gemini] "/"[Groq] " 태그는 떼어 헤더에 표시합니다)
+     * @param text 본문 (앞의 "[Gemini] "/"[Groq] " 태그는 떼어 작은 한 글자 표시로 바꿉니다)
      * @param provider "Gemini" / "Groq" / null
      * @param statusColor 앞쪽 상태 점 색 (듣기=초록, 처리·응답=파랑, 경고=주황, 정지=빨강)
      */
@@ -176,7 +218,7 @@ class IslandReplyOverlay(
         updateAutoHide(metrics.autoHideMs)
 
         if (!visible) {
-            // 1) 새 창을 알약 크기(그림자 여유 포함)로 화면 맨 위 가운데에 겹쳐 놓습니다.
+            // 1) 새 창을 (카메라 구멍 + 알약)을 감싸는 크기로 화면 맨 위 가운데에 겹쳐 놓습니다.
             val lp = WindowManager.LayoutParams(
                 metrics.windowW,
                 metrics.windowH,
@@ -206,10 +248,10 @@ class IslandReplyOverlay(
             visible = true
             view.visibility = View.VISIBLE
 
-            // 2) 카메라 구멍 점 → 알약으로 쏙 커지는 등장 애니메이션
+            // 2) 카메라 구멍 점 → 알약으로 쏙 커지는 등장 애니메이션 (감속 스프링 느낌)
             val anim = ValueAnimator.ofFloat(0f, 1f)
             anim.duration = EMERGE_MS
-            anim.interpolator = PathInterpolator(0.2f, 0.9f, 0.25f, 1f)
+            anim.interpolator = PathInterpolator(0.16f, 1f, 0.3f, 1f)
             anim.addUpdateListener { va ->
                 if (!visible || currentMetrics !== metrics) return@addUpdateListener
                 val t = va.animatedValue as Float
@@ -221,7 +263,6 @@ class IslandReplyOverlay(
                     if (animator === animation) animator = null
                     if (visible && currentMetrics === metrics) {
                         view.applyRest(metrics)
-                        currentCorner = metrics.corner
                     }
                 }
             })
@@ -260,7 +301,7 @@ class IslandReplyOverlay(
             view.resetToRest(metrics, contentAlpha = 0.35f)
             val anim = ValueAnimator.ofFloat(0f, 1f)
             anim.duration = RETARGET_MS
-            anim.interpolator = PathInterpolator(0.2f, 0.8f, 0.25f, 1f)
+            anim.interpolator = PathInterpolator(0.2f, 1f, 0.3f, 1f)
             anim.addUpdateListener { va ->
                 if (!visible || currentMetrics !== metrics) return@addUpdateListener
                 val t = va.animatedValue as Float
@@ -275,7 +316,6 @@ class IslandReplyOverlay(
                     if (animator === animation) animator = null
                     if (visible && currentMetrics === metrics) {
                         view.applyRest(metrics)
-                        currentCorner = metrics.corner
                     }
                 }
             })
@@ -284,7 +324,6 @@ class IslandReplyOverlay(
         }
     }
 
-    // show() 안에서만 쓰는 임시 값 (실수로 필드처럼 보이지 않게 private)
     private fun updateAutoHide(ms: Long) {
         hideRunnable?.let { mainHandler.removeCallbacks(it) }
         val runnable = Runnable { hide(immediate = false) }
@@ -292,7 +331,7 @@ class IslandReplyOverlay(
         mainHandler.postDelayed(runnable, ms)
     }
 
-    /** 알약을 탭하거나 자동 시간이 되면 카메라 구멍 속으로 빨려 들어가듯 닫습니다. */
+    /** 알약을 탭하거나 자동 시간이 되면 카메라 구멍 쪽으로 빨려 들어가듯 닫습니다. */
     fun hide(immediate: Boolean = false) {
         hideRunnable?.let { mainHandler.removeCallbacks(it) }
         hideRunnable = null
@@ -336,7 +375,7 @@ class IslandReplyOverlay(
             val pillAlpha = if (f < 0.78f) 1f else (1f - ((f - 0.78f) / 0.22f)).coerceIn(0f, 1f)
             val contentFade = (1f - (f / 0.35f)).coerceIn(0f, 1f)
             val contentAlpha = startContentAlpha * contentFade
-            val contentScale = lerp(startContentScale, 0.72f, contentFade.let { 1f - it })
+            val contentScale = lerp(startContentScale, 0.78f, 1f - contentFade)
             view.applyMorph(left, top, right, bottom, radius, pillAlpha, contentAlpha, contentScale)
         }
         var cancelled = false
@@ -410,21 +449,22 @@ class IslandReplyOverlay(
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(1f)
+            strokeWidth = dp(0.75f)
         }
         private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 
-        private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xB8FFFFFF.toInt()
-            textSize = sp(10.5f)
+        /** 0.6.1: 아주 작은 한 글자 제공자 표시 (G / Q) */
+        private val glyphPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = GLYPH_COLOR
+            textSize = sp(GLYPH_SP)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            letterSpacing = 0.05f
+            letterSpacing = 0.02f
         }
         private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            textSize = sp(14f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            color = TEXT_COLOR
+            textSize = sp(TEXT_SP)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
 
         private val clipPath = Path()
@@ -439,20 +479,20 @@ class IslandReplyOverlay(
         private var shapeRadius = 0f
         private var shapeAlpha = 1f
 
-        // 내용
+        // 내용 (알약 기준 좌표)
         private var contentAlpha = 1f
         private var contentScale = 1f
         private var statusColor: Int = COLOR_PROCESSING
-        private var providerLabel: String? = null
+        private var providerGlyph: String? = null
         private var bodyLayout: StaticLayout? = null
-        private var contentLeft = 0f
-        private var contentTop = 0f
-        private var headerHeight = 0f
-        private var headerGap = 0f
-        private var textHeight = 0f
-        private var padH = 0f
+        private var textLeft = 0f
+        private var textTop = 0f
+        private var dotCx = 0f
+        private var dotCy = 0f
         private var dotRadius = 0f
-        private var contentBlockHeight = 0f
+        private var glyphX = 0f
+        private var glyphBaseline = 0f
+        private var hasGlyph = false
 
         init {
             isClickable = true
@@ -462,20 +502,40 @@ class IslandReplyOverlay(
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
 
+        /** 프레임마다 레이아웃 패스를 일으키지 않고 다음 프레임에 다시 그리기만 예약합니다. */
+        private fun requestRedraw() {
+            postInvalidateOnAnimation()
+        }
+
         /**
-         * 글자 크기·줄바꿈·카메라 구멍 위치를 재서 알약과 창의 최종 크기·위치를 정합니다.
+         * 글자 크기·줄바꿈·카메라 구멍 위치를 재서 초슬림 알약과 창의 최종 크기·위치를 정합니다.
          * 측정만 할 뿐 창을 만들거나 레이아웃 패스를 일으키지 않습니다.
          */
         fun prepare(text: String, provider: String?, status: Int, screenW: Int): PillMetrics {
             val anchor = readCutoutAnchor(screenW)
-            val maxPillW = min(screenW - dp(14f), screenW * 0.90f).coerceAtLeast(dp(120f))
-            val horizontalPad = dp(16f)
-            val textMaxW = (maxPillW - horizontalPad * 2f).coerceAtLeast(dp(80f))
+
+            val padH = dp(PAD_H_DP)
+            val padV = dp(PAD_V_DP)
+            val dotD = dp(DOT_DP)
+            val dotGap = dp(DOT_GAP_DP)
+            val glyphGap = dp(GLYPH_GAP_DP)
+
+            // 제공자 표시: 아주 작은 한 글자 (G / Q)만 옅게
+            val glyph = provider
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { it.substring(0, 1).uppercase(Locale.ROOT) }
+            val glyphW = if (glyph != null) glyphPaint.measureText(glyph) + glyphGap else 0f
+
+            val maxPillW = min(screenW * MAX_PILL_WIDTH_PERCENT, screenW - dp(16f))
+                .coerceAtLeast(dp(110f))
+            val innerLeft = padH + dotD + dotGap + glyphW
+            val textMaxW = (maxPillW - innerLeft - padH).coerceAtLeast(dp(60f))
 
             val layout = StaticLayout.Builder
                 .obtain(text, 0, text.length, bodyPaint, ceil(textMaxW).toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(0f, 1.16f)
+                .setLineSpacing(0f, 1.15f)
                 .setIncludePad(false)
                 .setMaxLines(MAX_TEXT_LINES)
                 .setEllipsize(TextUtils.TruncateAt.END)
@@ -486,55 +546,69 @@ class IslandReplyOverlay(
                 widest = max(widest, layout.getLineWidth(i))
             }
 
-            val dRadius = dp(3.6f)
-            val dotBox = dRadius * 1.8f * 2f
-            val labelW = if (provider.isNullOrEmpty()) 0f else labelPaint.measureText(provider)
-            val headerW = dotBox + if (provider.isNullOrEmpty()) 0f else dp(4f) + labelW
-            val headerH = max(dp(13f), dotBox)
-
-            val contentW = max(widest, headerW)
-            val minPillW = dp(150f)
-            val pillW = ceil((contentW + horizontalPad * 2f).coerceIn(minPillW, maxPillW))
+            val contentW = innerLeft + widest + padH
+            val pillW = ceil(
+                contentW.coerceIn(dp(MIN_PILL_WIDTH_DP), maxPillW)
+            )
             val textH = layout.height.toFloat()
-            val hGap = dp(3f)
-            val blockH = headerH + hGap + textH
-
-            // 카메라 구멍 아래로 글자가 가리지 않도록 위쪽 여백을 둡니다.
-            val pillTopScreen: Float
-            val localContentTop: Float
-            if (anchor.exists) {
-                pillTopScreen = max(0f, anchor.top - dp(4f))
-                localContentTop = max(dp(10f), anchor.bottom + dp(6f) - pillTopScreen)
+            val multiline = layout.lineCount > 1
+            // 한 줄은 슬림하게 30dp 안팎, 여러 줄은 위아래 6dp 여백만 남기고 꼭 필요한 만큼만
+            val pillH = if (multiline) {
+                ceil(textH + padV * 2f)
             } else {
-                pillTopScreen = dp(8f)
-                localContentTop = dp(12f)
+                ceil(max(dp(COMPACT_HEIGHT_DP), textH + padV * 2f))
             }
-            val bottomPad = dp(13f)
-            val pillH = ceil(localContentTop + blockH + bottomPad).coerceAtLeast(dp(44f))
-            val corner = min(dp(28f), pillH / 2f)
+            val corner = if (multiline) {
+                min(dp(MULTILINE_CORNER_DP), pillH / 2f)
+            } else {
+                pillH / 2f
+            }
 
-            // 은은한 그림자를 그릴 수 있게 사방 4dp 여유를 둔 창 안에 알약을 놓습니다.
-            val halo = dp(4f)
-            val centerLeftScreen = (screenW - pillW) / 2f
-            val windowX = kotlin.math.floor(centerLeftScreen - halo).toInt().coerceAtLeast(0)
-            val windowY = kotlin.math.floor(pillTopScreen - halo).toInt().coerceAtLeast(0)
-            val pillLeft = centerLeftScreen - windowX
+            // 카메라 구멍 바로 아래에 바짝 붙입니다. (렌즈를 덮지 않음)
+            val pillTopScreen = max(dp(1f), anchor.bottom + dp(LENS_GAP_DP))
+            val centerX = screenW / 2f
+            val pillLeftScreen = (centerX - pillW / 2f)
+                .coerceIn(dp(4f), max(dp(4f), screenW - pillW - dp(4f)))
+
+            // 창은 (카메라 구멍 점 ∪ 알약) + 아주 얇은 여유(그림자·헤어라인)만 감쌉니다.
+            val halo = dp(HALO_DP)
+            val dotCxScreen = if (anchor.exists) anchor.cx else centerX
+            val dotCyScreen = if (anchor.exists) anchor.cy else pillTopScreen
+            val holeD = if (anchor.exists) {
+                anchor.diameter.coerceIn(dp(8f), dp(30f))
+            } else {
+                dp(10f)
+            }
+            val minX = min(pillLeftScreen, dotCxScreen - holeD / 2f) - halo
+            val maxX = max(pillLeftScreen + pillW, dotCxScreen + holeD / 2f) + halo
+            val minY = min(pillTopScreen, dotCyScreen - holeD / 2f) - halo
+            val maxY = max(pillTopScreen + pillH, dotCyScreen + holeD / 2f) + halo
+
+            val windowX = floor(max(0f, minX)).toInt()
+            val windowY = floor(max(0f, minY)).toInt()
+            val windowRight = ceil(min(screenW.toFloat(), maxX)).toInt()
+            val windowBottom = ceil(maxY).toInt()
+            val windowW = (windowRight - windowX).coerceAtLeast(1)
+            val windowH = (windowBottom - windowY).coerceAtLeast(1)
+
+            val pillLeft = pillLeftScreen - windowX
             val pillTop = pillTopScreen - windowY
-            val windowW = ceil(pillLeft + pillW + halo).toInt().coerceAtLeast(1)
-            val windowH = ceil(pillTop + pillH + halo).toInt().coerceAtLeast(1)
 
-            // 내용 상태 저장 (알약 기준 좌표)
-            providerLabel = provider
+            // 내용 위치 (알약 기준 좌표)
+            val lineCenterY = (layout.getLineTop(0) + layout.getLineBottom(0)) / 2f
+            val textTopLocal = (pillH - textH) / 2f
+
+            providerGlyph = glyph
+            hasGlyph = glyph != null
             statusColor = status
             bodyLayout = layout
-            contentLeft = max(horizontalPad, (pillW - contentW) / 2f)
-            contentTop = localContentTop
-            headerHeight = headerH
-            headerGap = hGap
-            textHeight = textH
-            padH = horizontalPad
-            dotRadius = dRadius
-            contentBlockHeight = blockH
+            textLeft = innerLeft
+            textTop = textTopLocal
+            dotRadius = dotD / 2f
+            dotCx = padH + dotD / 2f
+            dotCy = textTopLocal + lineCenterY
+            glyphX = padH + dotD + dotGap
+            glyphBaseline = textTopLocal + lineCenterY - (glyphPaint.ascent() + glyphPaint.descent()) / 2f
 
             val autoHide = (BASE_SHOW_MS + (text.length - 20).coerceAtLeast(0) * 55L)
                 .coerceAtMost(MAX_SHOW_MS)
@@ -548,9 +622,9 @@ class IslandReplyOverlay(
                 pillW = pillW,
                 pillH = pillH,
                 corner = corner,
-                camLocalX = anchor.cx - windowX,
-                camLocalY = anchor.cy - windowY,
-                dotDiameter = anchor.diameter.coerceIn(dp(8f), dp(30f)),
+                camLocalX = dotCxScreen - windowX,
+                camLocalY = dotCyScreen - windowY,
+                dotDiameter = holeD,
                 autoHideMs = autoHide
             )
         }
@@ -566,8 +640,8 @@ class IslandReplyOverlay(
             shapeRadius = dot / 2f
             shapeAlpha = 1f
             contentAlpha = 0f
-            contentScale = 0.86f
-            invalidate()
+            contentScale = 0.9f
+            requestRedraw()
         }
 
         fun resetToRest(m: PillMetrics, contentAlpha: Float = 1f) {
@@ -579,7 +653,7 @@ class IslandReplyOverlay(
             shapeAlpha = 1f
             this.contentAlpha = contentAlpha
             contentScale = 1f
-            invalidate()
+            requestRedraw()
         }
 
         fun applyRest(m: PillMetrics) {
@@ -600,10 +674,10 @@ class IslandReplyOverlay(
             shapeBottom = lerp(startBottom, m.pillTop + m.pillH, t)
             shapeRadius = lerp(dot / 2f, m.corner, t)
             shapeAlpha = 1f
-            val c = ((f - 0.32f) / 0.60f).coerceIn(0f, 1f)
+            val c = ((f - 0.28f) / 0.62f).coerceIn(0f, 1f)
             contentAlpha = c
-            contentScale = lerp(0.86f, 1f, c)
-            invalidate()
+            contentScale = lerp(0.9f, 1f, c)
+            requestRedraw()
         }
 
         fun applyRetarget(
@@ -623,7 +697,7 @@ class IslandReplyOverlay(
             shapeAlpha = 1f
             contentAlpha = 0.35f + 0.65f * t
             contentScale = 1f
-            invalidate()
+            requestRedraw()
         }
 
         fun applyMorph(
@@ -644,7 +718,7 @@ class IslandReplyOverlay(
             shapeAlpha = alpha
             contentAlpha = cAlpha
             contentScale = cScale
-            invalidate()
+            requestRedraw()
         }
 
         fun snapshot(): RectSnapshot = RectSnapshot(
@@ -659,68 +733,56 @@ class IslandReplyOverlay(
             val r = shapeRadius.coerceIn(0f, min(w, h) / 2f)
             pillRect.set(shapeLeft, shapeTop, shapeRight, shapeBottom)
 
-            // 1) 은은한 그림자 (알약 뒤로 살짝 퍼지는 두 겹)
-            val shadow1 = dp(2.5f)
-            haloPaint.color = blackWithAlpha(0.30f * shapeAlpha)
+            // 1) 아주 옅은 부드러운 그림자 (아이폰 아일랜드처럼 가볍게만)
+            val shadow = dp(1.6f)
+            haloPaint.color = blackWithAlpha(0.20f * shapeAlpha)
             canvas.drawRoundRect(
-                pillRect.left - shadow1, pillRect.top - shadow1 * 0.4f,
-                pillRect.right + shadow1, pillRect.bottom + shadow1 * 1.4f,
-                r + shadow1, r + shadow1, haloPaint
-            )
-            val shadow2 = dp(1f)
-            haloPaint.color = blackWithAlpha(0.22f * shapeAlpha)
-            canvas.drawRoundRect(
-                pillRect.left - shadow2, pillRect.top - shadow2 * 0.3f,
-                pillRect.right + shadow2, pillRect.bottom + shadow2,
-                r + shadow2, r + shadow2, haloPaint
+                pillRect.left - shadow, pillRect.top - shadow * 0.3f,
+                pillRect.right + shadow, pillRect.bottom + shadow * 1.2f,
+                r + shadow, r + shadow, haloPaint
             )
 
-            // 2) 딥 매트 블랙 알약 채우기 (#F20A0A0A)
+            // 2) 순수 피치 블랙 알약 채우기 (#000000)
             fillPaint.color = withAlpha(FILL_COLOR, shapeAlpha)
             canvas.drawRoundRect(pillRect, r, r, fillPaint)
 
-            // 3) 알약 모양으로 클리핑한 뒤 내용(상태 점·제공자·글자)을 그립니다.
+            // 3) 알약 모양으로 클리핑한 뒤 내용(상태 점·한 글자 표시·글자)을 그립니다.
             val saved = canvas.save()
             clipPath.reset()
             clipPath.addRoundRect(pillRect, r, r, Path.Direction.CW)
             canvas.clipPath(clipPath)
 
             val layout = bodyLayout
-            if (layout != null && contentAlpha > 0.01f) {
-                val baseLeft = currentMetrics?.pillLeft ?: shapeLeft
-                val baseTop = currentMetrics?.pillTop ?: shapeTop
-                val blockW = currentMetrics?.pillW ?: w
-                val pivotX = baseLeft + blockW / 2f
-                val pivotY = baseTop + contentTop + contentBlockHeight / 2f
+            val m = currentMetrics
+            if (layout != null && m != null && contentAlpha > 0.01f) {
+                val pivotX = m.pillLeft + m.pillW / 2f
+                val pivotY = m.pillTop + m.pillH / 2f
                 val blockSaved = canvas.save()
                 canvas.scale(contentScale, contentScale, pivotX, pivotY)
 
-                val originX = baseLeft + contentLeft
-                val originY = baseTop + contentTop
-                val headerCy = originY + headerHeight / 2f
-                val glowRadius = dotRadius * 1.8f
-                val dotBox = glowRadius * 2f
-                val dotCx = originX + glowRadius
+                val baseLeft = m.pillLeft
+                val baseTop = m.pillTop
                 val a = contentAlpha.coerceIn(0f, 1f)
 
-                // 상태 점: 흐린 빛무리 + 또렷한 점
-                dotPaint.color = withAlpha(statusColor, 0.26f * a)
-                canvas.drawCircle(dotCx, headerCy, glowRadius, dotPaint)
+                // 상태 점: 아주 옅은 빛무리 + 또렷한 6dp 점
+                val cx = baseLeft + dotCx
+                val cy = baseTop + dotCy
+                dotPaint.color = withAlpha(statusColor, 0.22f * a)
+                canvas.drawCircle(cx, cy, dotRadius * 1.7f, dotPaint)
                 dotPaint.color = withAlpha(statusColor, a)
-                canvas.drawCircle(dotCx, headerCy, dotRadius, dotPaint)
+                canvas.drawCircle(cx, cy, dotRadius, dotPaint)
 
-                // 제공자 라벨 [Gemini] / [Groq]
-                val label = providerLabel
-                if (!label.isNullOrEmpty()) {
-                    labelPaint.color = withAlpha(0xB8FFFFFF.toInt(), a)
-                    val baseline = headerCy - (labelPaint.ascent() + labelPaint.descent()) / 2f
-                    canvas.drawText(label, originX + dotBox + dp(4f), baseline, labelPaint)
+                // 제공자 한 글자 표시 (G / Q)
+                val glyph = providerGlyph
+                if (hasGlyph && !glyph.isNullOrEmpty()) {
+                    glyphPaint.color = withAlpha(GLYPH_COLOR, a)
+                    canvas.drawText(glyph, baseLeft + glyphX, baseTop + glyphBaseline, glyphPaint)
                 }
 
-                // 본문 글자 (최대 4줄, 말줄임)
-                bodyPaint.color = withAlpha(0xFFFFFFFF.toInt(), a)
+                // 본문 글자 (12sp 흰색, 최대 3줄, 말줄임)
+                bodyPaint.color = withAlpha(TEXT_COLOR, a)
                 val bodySaved = canvas.save()
-                canvas.translate(originX, originY + headerHeight + headerGap)
+                canvas.translate(baseLeft + textLeft, baseTop + textTop)
                 layout.draw(canvas)
                 canvas.restoreToCount(bodySaved)
 
@@ -728,7 +790,7 @@ class IslandReplyOverlay(
             }
             canvas.restoreToCount(saved)
 
-            // 4) 얇은 테두리 (#2AFFFFFF)
+            // 4) 눈에 띄지 않을 만큼 옅은 헤어라인 테두리 (#14FFFFFF)
             val sw = strokePaint.strokeWidth
             if (w > sw && h > sw) {
                 val inset = sw / 2f
@@ -737,7 +799,7 @@ class IslandReplyOverlay(
                     pillRect.right - inset, pillRect.bottom - inset
                 )
                 val sr = (r - inset).coerceAtLeast(0f)
-                strokePaint.color = withAlpha(STROKE_COLOR, shapeAlpha)
+                strokePaint.color = withAlpha(HAIRLINE_COLOR, shapeAlpha)
                 canvas.drawRoundRect(strokeRect, sr, sr, strokePaint)
             }
         }

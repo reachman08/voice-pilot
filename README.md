@@ -1,6 +1,8 @@
-# NoahVoice · 0.6.0 (Joyride 업그레이드 · 다국어 음성 · 카메라 가게/맛집 확인 · 감성 사진·영상 편집 · 새 보이스 오브 아이콘)
+# NoahVoice · 0.6.1 (슬림 다이나믹 아일랜드 · 카메라 펀치홀 바로 아래 초슬림 블랙 응답 알약)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.1에서는 화면 맨 위 응답 말풍선인 **다이나믹 아일랜드 알약을 아이폰처럼 초슬림**으로 다듬었습니다. 순수 피치 블랙(#000000) 몸통에 눈에 띄지 않을 만큼 옅은 헤어라인(#14FFFFFF)만 남기고, 전면 카메라 펀치홀 **바로 아래(구멍 아래 끝 + 2.5dp)**에 상태 표시줄과 나란히 바짝 붙입니다. 한 줄 답변은 높이 30dp 안팎의 납작한 반원 알약(좌우 여백 12dp · 6dp 상태 점 · 아주 작은 한 글자 제공자 표시 G/Q · 12sp 흰색 글자)이고, 두세 줄 답변은 화면 폭 84%까지 부드럽게 넓어지며 위아래 6dp 여백만 남기고 꼭 필요한 만큼만 커집니다(최대 3줄). 카메라 구멍 점에서 알약으로 감속 스프링처럼 쏙 커지고, 닫힐 때는 카메라 구멍 쪽으로 빨려 들어갑니다(프레임마다 레이아웃 갱신 없이 다시 그리기만).
+
 0.6.0에서는 오브시디언→미드나이트 인디고 유리 배경에 아이스 화이트→시안→틸(#38BDF8→#2DD4BF)의 **빛나는 보이스 오브 링 + 음성 파형 리본**을 올린 새 적응형 런처 아이콘으로 완전히 바꾸고, 명령 언어 auto 일 때 Whisper 가 **한국어·일본어·영어·중국어·스페인어 등 어떤 언어든 자동 감지**해 그 언어 그대로 받아쓰고 답하게 했습니다(유튜브 재생 중에도 다른 언어·섞인 말 명령을 실행, 발화 중 미디어 duck 은 20초 자동 해제). 카메라로 비춘 **간판·메뉴·가게가 맛집인지 확인**(`check_place` Google Search 그라운딩 → 다이나믹 아일랜드 말풍선에 '가게명 · 평점/평판 요약', 실패 시 `search_map` 으로 Google Maps 자동 대체, `search_map` 은 geo: 인텐트 → 웹 지도 → 구글 검색 폴백)하고, 자율 재확인 루프를 **3턴→6턴**으로 늘려 Joyride 식 다단계 흐름(카메라→간판→지도→가게 확인 / 편집→필터→보정→저장 / 새 프로젝트→최근 영상 불러오기→자막 추가→잘라내기→재생)을 끝까지 마칩니다. 새 미세 조작 액션 `drag_pct`(350ms 정규화 좌표 드래그), `pinch_zoom`(두 손가락 핀치 인/아웃), `clipboard_copy`/`clipboard_paste`, `split_screen`, `screen_capture`, `open_camera`, `take_photo`, `open_gallery`, `open_map` 과 로컬 즉답 명령(분할 화면·화면 캡처·카메라 열어·구글 맵 열어·복사해·붙여넣어·줌인·줌아웃)을 추가했습니다.
 
 0.5.8에서는 유튜브에서 영상을 지나치지 않도록 **조금만 내리고 조금만 올리는 스크롤**(`scroll_down_small`·`scroll_up_small`, 화면 높이의 약 30%를 360ms 동안 천천히)을 더했고, 유튜브에서 **광고를 피해 일반 영상만 클릭**하도록 UI 트리의 스폰서 카드에 `[AD-SKIP]` 표시를 붙이고 Gemini·Groq 규칙을 강화했습니다. 앱 아이콘도 깊은 차콜 바탕에 에메랄드 점 행렬 이퀄라이저와 상태 점이 빛나는 적응형 벡터 아이콘으로 바꿨습니다.
@@ -22,10 +24,23 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 17 / versionName 0.6.0**
+- 버전: **versionCode 18 / versionName 0.6.1**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.6.1 변경 사항 (슬림 다이나믹 아일랜드 · 카메라 펀치홀 바로 아래 초슬림 블랙 응답 알약)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 순수 블랙 초슬림 알약 | `IslandReplyOverlay.kt` | 몸통 색을 매트 블랙(#F20A0A0A)에서 **순수 피치 블랙(#000000)**으로 바꾸고 두꺼운 테두리(#2AFFFFFF 1dp)를 **옅은 헤어라인(#14FFFFFF 0.75dp)**으로 줄였습니다. 양 끝은 반원(한 줄 cornerRadius = 높이/2, 여러 줄은 min(24dp, 높이/2))입니다. |
+| 카메라 구멍 바로 아래 배치 | `IslandReplyOverlay.kt` | `DisplayCutout.boundingRects` 의 전면 카메라 구멍 **아래 끝 + 2.5dp**에서 알약이 시작합니다. 렌즈를 가리지 않고 상태 표시줄 바로 밑에 바짝 붙으며 아래로 처지지 않습니다. 컷아웃이 없는 기기는 상태 표시줄 아래에 붙습니다. |
+| 슬림 크기·글자 | `IslandReplyOverlay.kt` | 한 줄은 높이 **30dp 안팎**, 좌우 여백 **12dp**, **6dp 상태 점** + 아주 작은 한 글자 제공자 표시(**G/Q**, 9.5sp 옅은 흰색) + **12sp 흰색 글자**(sans-serif-medium, 줄 간격 1.15). 두세 줄은 최대 **화면 폭 84%**까지 넓어지고 위아래 **6dp** 여백만 남기고 꼭 필요한 만큼만 커집니다(최대 **3줄**, 말줄임). |
+| 모프 애니메이션 | `IslandReplyOverlay.kt` | 카메라 구멍 점 → 알약으로 감속 스프링 느낌(`PathInterpolator(0.16, 1, 0.3, 1)`, 300ms)으로 쏙 커지고, 닫힘은 카메라 구멍 쪽으로 빨려 들어가듯 220ms, 내용 교체는 170ms 모프입니다. 프레임마다 `postInvalidateOnAnimation()` 만 사용하고 `requestLayout()`/`updateViewLayout()` 는 창 크기가 바뀔 때 한 번만 부릅니다. |
+| 닫기 | `IslandReplyOverlay.kt` | 탭으로 바로 닫기, 자동 닫힘 8초(긴 글 최대 12초) 유지. |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 18`, `versionName "0.6.1"`. v0.6.0과 같은 로컬 디버그 서명 키라 그대로 덮어쓰기 설치됩니다. `vadSilenceMs` 750 등 원격 설정은 유지. |
 
 ---
 
@@ -389,7 +404,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.8, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.6.1, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
@@ -408,8 +423,8 @@ android-voice-pilot/
       │  ├─ LocalCommandMatcher.kt              ← 0.5.7~0.5.8: 한국어·영어·일본어 단순 명령 로컬 즉답(일반·조금만 스크롤·재생/일시정지·볼륨·앱 열기·내비게이션)
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree, 0.5.8 유튜브 광고 카드 [AD-SKIP] 표시) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
-      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
-      │  ├─ IslandReplyOverlay.kt               ← 0.5.6: 화면 맨 위 카메라 펀치홀 다이나믹 아일랜드 알약(등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6/0.6.1 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
+      │  ├─ IslandReplyOverlay.kt               ← 0.5.6→0.6.1: 카메라 펀치홀 바로 아래 초슬림 순수 블랙(#000000) 다이나믹 아일랜드 알약(12sp·최대 3줄·G/Q 한 글자 표시·감속 모프 등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
       │  ├─ EqualizerBadgeView.kt               ← 0.5.6: 15열 세로 점 행렬 이퀄라이저(위 8줄·아래 6줄 반사, 듣기/생각/대기 모드)
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
