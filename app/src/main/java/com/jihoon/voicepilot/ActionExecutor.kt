@@ -1,6 +1,7 @@
 package com.jihoon.voicepilot
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -14,6 +15,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
@@ -430,16 +432,53 @@ class ActionExecutor(
             AppContextProfile.GENERAL_APP
         }
 
-    private fun mediaPlayPause(kind: MediaKeyKind): Boolean {
-        val svc = service
-        val profile = currentProfile(svc)
-        if (svc != null && profile.isVerticalFeed) {
-            return tapFeedCenter(profile)
+    /**
+     * 0.6.3: 화면이 꺼져 있거나 잠금 화면인지 확인합니다.
+     * 이 상태에서는 접근성 화면 탭·스와이프(숏폼 가운데 탭, 위/아래 스와이프 등)를 절대 시도하지 않고
+     * OS 미디어 키(AudioManager.dispatchMediaKeyEvent)만 보냅니다. (잠금 화면에는 앱 화면이 없습니다)
+     */
+    internal fun isScreenLockedOrOff(): Boolean {
+        return try {
+            val pm = appContext.getSystemService(PowerManager::class.java)
+            val km = appContext.getSystemService(KeyguardManager::class.java)
+            val screenOff = pm != null && !pm.isInteractive
+            val locked = km != null && km.isKeyguardLocked
+            screenOff || locked
+        } catch (e: Exception) {
+            false
         }
+    }
+
+    /** 0.6.3: 로그에 남길 미디어 키 이름 */
+    private fun mediaKeyName(keyCode: Int): String = when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_PLAY -> "KEYCODE_MEDIA_PLAY"
+        KeyEvent.KEYCODE_MEDIA_PAUSE -> "KEYCODE_MEDIA_PAUSE"
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "KEYCODE_MEDIA_PLAY_PAUSE"
+        KeyEvent.KEYCODE_MEDIA_NEXT -> "KEYCODE_MEDIA_NEXT"
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "KEYCODE_MEDIA_PREVIOUS"
+        else -> "KEYCODE_$keyCode"
+    }
+
+    /** 0.6.3: 잠금·화면 꺼짐 상태에서 OS 미디어 키로 보낸 사실을 로그에 남깁니다. */
+    private fun logLockedMediaKey(keyCode: Int) {
+        VoicePilotLog.add(appContext.getString(R.string.log_media_locked_os_key, mediaKeyName(keyCode)))
+    }
+
+    private fun mediaPlayPause(kind: MediaKeyKind): Boolean {
         val keyCode = when (kind) {
             MediaKeyKind.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
             MediaKeyKind.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
             MediaKeyKind.TOGGLE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        // 0.6.3: 잠금·화면 꺼짐이면 프로필과 상관없이 항상 OS 미디어 키만 보냅니다.
+        if (isScreenLockedOrOff()) {
+            logLockedMediaKey(keyCode)
+            return dispatchMediaKey(keyCode)
+        }
+        val svc = service
+        val profile = currentProfile(svc)
+        if (svc != null && profile.isVerticalFeed) {
+            return tapFeedCenter(profile)
         }
         return dispatchMediaKey(keyCode)
     }
@@ -469,16 +508,34 @@ class ActionExecutor(
         return sent
     }
 
-    /** 4.3 · 0.6.2: 다음 곡 / 다음 영상 — 숏폼 피드는 위로 스와이프, 그 외는 KEYCODE_MEDIA_NEXT */
+    /**
+     * 4.3 · 0.6.2 · 0.6.3: 다음 곡 / 다음 영상
+     * - 잠금·화면 꺼짐: 항상 KEYCODE_MEDIA_NEXT (화면 스와이프 금지)
+     * - 잠금 해제 + 숏폼 피드(쇼츠·릴스·틱톡): 위로 스와이프 → 다음 영상
+     * - 그 외(음악 앱·일반 YouTube·PIP): KEYCODE_MEDIA_NEXT
+     */
     fun mediaNext(): Boolean {
+        if (isScreenLockedOrOff()) {
+            logLockedMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+        }
         val svc = service
         val profile = currentProfile(svc)
         if (svc != null && profile.isVerticalFeed) return swipeFeed(profile, toNext = true)
         return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
     }
 
-    /** 4.3 · 0.6.2: 이전 곡 / 이전 영상 — 숏폼 피드는 아래로 스와이프, 그 외는 KEYCODE_MEDIA_PREVIOUS */
+    /**
+     * 4.3 · 0.6.2 · 0.6.3: 이전 곡 / 이전 영상
+     * - 잠금·화면 꺼짐: 항상 KEYCODE_MEDIA_PREVIOUS (음악 플레이어·YouTube PIP 모두 OS 미디어 키)
+     * - 잠금 해제 + 숏폼 피드(쇼츠·릴스·틱톡): 아래로 스와이프 → 이전 영상
+     * - 그 외(음악 앱·일반 YouTube·PIP): KEYCODE_MEDIA_PREVIOUS
+     */
     fun mediaPrevious(): Boolean {
+        if (isScreenLockedOrOff()) {
+            logLockedMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        }
         val svc = service
         val profile = currentProfile(svc)
         if (svc != null && profile.isVerticalFeed) return swipeFeed(profile, toNext = false)
@@ -493,6 +550,11 @@ class ActionExecutor(
      *   · 그 밖 → 다음 미디어 키(KEYCODE_MEDIA_NEXT)
      */
     fun skipAd(): Boolean {
+        // 0.6.3: 잠금·화면 꺼짐에서는 화면의 버튼을 찾거나 두 번 탭할 수 없으므로 OS 미디어 키로 대체합니다.
+        if (isScreenLockedOrOff()) {
+            logLockedMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+        }
         val svc = service
         if (svc != null) {
             for (label in SKIP_BUTTON_LABELS) {
@@ -523,7 +585,9 @@ class ActionExecutor(
     }
 
     /**
-     * 4.3: 미디어 음량을 조절합니다. 화면이 꺼져 있어도 STREAM_MUSIC 을 바로 바꿉니다.
+     * 4.3: 미디어 음량을 조절합니다. 화면이 꺼져 있어도·잠겨 있어도 STREAM_MUSIC 을 바로 바꿉니다.
+     * 0.6.3: 음량은 원래부터 OS AudioManager.adjustStreamVolume 만 쓰므로 잠금 화면에서도
+     *        접근성 화면 조작 없이 항상 이 경로로 동작합니다.
      * [direction] 은 AudioManager.ADJUST_RAISE / ADJUST_LOWER / ADJUST_TOGGLE_MUTE.
      */
     private fun adjustMediaVolume(direction: Int): Boolean {
@@ -1328,7 +1392,8 @@ class ActionExecutor(
                         launchAppByNameOrPackage(query).success
                     }
                 }
-                // 4.3: 화면 잠금 없이 OS 수준에서 바로 동작하는 미디어·음량 액션
+                // 4.3 · 0.6.3: 화면 잠금·꺼짐 상태에서도 OS 수준에서 바로 동작하는 미디어·음량 액션
+                //   (잠금·화면 꺼짐이면 media_* 는 프로필과 상관없이 OS 미디어 키만 보냅니다)
                 "media_play", "mediaplay", "play_media", "media_resume", "resume_media" -> mediaPlay()
                 "media_pause", "mediapause", "pause_media" -> mediaPause()
                 "media_toggle", "mediatoggle", "play_pause", "toggle_media", "media_play_pause" -> mediaToggle()

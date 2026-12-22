@@ -458,6 +458,11 @@
     <string name="log_feed_prev">[%1$s] Swipe down → previous video</string>
     <string name="log_skip_ad_button_ok">Skip ad: tapped &quot;%1$s&quot;</string>
     <string name="log_skip_ad_fallback">Skip ad: no Skip button found — fallback (%1$s)</string>
+    <!-- 0.6.3 · OS media-key-only routing while locked/screen off, and staying alive across screen transitions -->
+    <string name="log_media_locked_os_key">Locked / screen off → sent OS media key (%1$s)</string>
+    <string name="log_hf_screen_off_keep">Screen off — hands-free stays active (wake lock kept, media commands continue)</string>
+    <string name="log_hf_screen_on">Screen on — hands-free continues</string>
+    <string name="log_hf_user_present">Unlocked — hands-free continues</string>
 
     <!-- 4.3 · Wake-word mode ("Noah") -->
     <string name="label_wake_word_mode">Wake-word mode (react only when \'Noah\' comes first)</string>

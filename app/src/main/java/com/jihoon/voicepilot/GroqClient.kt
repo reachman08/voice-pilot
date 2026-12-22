@@ -43,28 +43,34 @@ object GroqClient {
     private const val WHISPER_PROMPT_KO =
         "유튜브, 유튜브 열어, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
             "조금만 내려, 조금만 올려, 살짝 내려, 살짝 올려, 광고 빼고, " +
-            "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 이전 영상, 볼륨 올려, 볼륨 내려, 음소거, " +
-            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인, " +
+            "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 다음 곡, 다음 노래, 이전 영상, 이전 곡, 이전 노래, 넘겨, " +
+            "볼륨 올려, 볼륨 내려, 음소거, " +
+            "뒤로, 뒤로 가, 뒤로가, 뒤로가기, 뒤로 가기, 뒤로 돌아가, 이전 화면, 전 화면, " +
+            "홈, 알림창, 설정, 카카오톡, 라인, " +
             "카메라 열어, 사진 찍어, 분할 화면, 화면 캡처, 복사해, 붙여넣어, " +
             "맛집이야, 맛집인지 확인해줘, 간판 무슨 뜻이야, 보정해줘, 필름 느낌, 자막 추가, 여기 잘라줘."
 
     private const val WHISPER_PROMPT_JA =
         "ユーチューブ, 再生, 一時停止, 止めて, 少し下に, 少し上に, スクロール, 全画面, " +
-            "次の動画, 前の動画, 音量を上げて, 音量を下げて, ミュート, 戻る, ホーム, 通知, 設定, " +
+            "次の動画, 前の動画, 次の曲, 前の曲, 音量を上げて, 音量を下げて, ミュート, " +
+            "戻って, 戻る, 前の画面, ひとつ戻る, ホーム, 通知, 設定, " +
             "カメラ開いて, 写真を撮って, 画面分割, スクリーンショット, コピーして, 貼り付けて, " +
             "この店は人気, 看板, 補正して, フィルム風, 字幕を追加, ここで切って."
 
     private const val WHISPER_PROMPT_EN =
         "YouTube, play, pause, scroll down, scroll up, scroll down a little, scroll up a little, skip the ad, " +
-            "fullscreen, next video, previous video, volume up, volume down, mute, back, home, notifications, " +
+            "fullscreen, next video, next song, previous video, previous song, " +
+            "volume up, volume down, mute, back, go back, home, notifications, " +
             "settings, open camera, take a photo, split screen, screenshot, copy, paste, " +
             "is this restaurant good, read the sign, edit photo, film look, add caption, cut here."
 
     private const val WHISPER_PROMPT_AUTO =
         "Transcribe exactly what is spoken, word for word, in whatever language it is — Korean, Japanese, English, " +
             "Chinese, Spanish, French, German, etc. — and NEVER translate or change the language. " +
-            "Common voice commands in any language: YouTube, play, pause, scroll down, scroll up, " +
-            "일시정지, 아래로 내려, 위로 올려, 再生, 一時停止, 少し下に, open camera, 카메라 열어, " +
+            "Common voice commands in any language: YouTube, play, pause, scroll down, scroll up, back, go back, " +
+            "next song, previous song, " +
+            "일시정지, 재생, 멈춰, 아래로 내려, 위로 올려, 뒤로 가, 뒤로가기, 이전 화면, 다음 곡, 이전 곡, " +
+            "再生, 一時停止, 少し下に, 戻って, 前の曲, 次の曲, open camera, 카메라 열어, " +
             "split screen, 분할 화면, screenshot, 화면 캡처, 맛집, 人気, sign, 看板, edit photo, caption, subtitle."
 
     private fun whisperPrompt(languageHint: String): String = when (normalizeLanguageHint(languageHint)) {
@@ -537,5 +543,9 @@ object GroqClient {
             "- New 0.6.0 actions: drag_pct(x1_pct,y1_pct,x2_pct,y2_pct,duration_ms 350 default; tiny nudge = delta 60-80), pinch_zoom(direction in/out), clipboard_copy(text), clipboard_paste, split_screen, screen_capture, open_camera, take_photo, open_gallery, search_map(query), check_place(query).\n" +
             "- PHOTO / VIDEO EDITING: for \"인스타 감성으로 보정해줘\" / \"따뜻하게\" / \"필름 느낌\" guide step by step (click_text 편집/Edit → 필터/자동/보정 → drag_pct on 밝기/대비/따뜻함/채도 sliders → 저장/완료). For video editing (CapCut/Edits/InShot/Samsung Studio): 새 프로젝트, 최근 영상 불러오기, 자막 추가, 잘라줘/분할, 재생 — one step per turn with continue_loop true when the screen must change. For \"조금만 아래로/위로/오른쪽으로/왼쪽으로\" while a caption/sticker is selected use a short drag_pct nudge of 60-80.\n" +
             "- 0.6.2 APP PROFILES + SKIP_AD: the prompt contains an [AppProfile: …] line for the current app. For ad-skip requests (\"광고 건너뛰기\", \"광고 스킵\", \"스킵\", \"건너뛰기\", \"skip ad\", \"skip\", \"スキップ\", \"広告をスキップ\") always use {\"type\":\"skip_ad\"} — the app taps the visible Skip / 건너뛰기 button first, otherwise falls back by profile. On vertical feeds (YOUTUBE_SHORTS / INSTAGRAM_REELS / TIKTOK) pause/play is media_pause / media_play (app taps the video center), next is media_next (app swipes up), previous is media_previous (swipes down). On regular YouTube (YOUTUBE_VIDEO) use media_pause / media_play (OS media keys). On music apps (MUSIC_AUDIO) use media_pause / media_play / media_next / media_previous.\n" +
+            "- 0.6.3 BACK vs PREVIOUS (strict): \"뒤로\", \"뒤로 가\", \"뒤로가\", \"뒤로가기\", \"뒤로 가기\", \"뒤로 돌아가\", \"이전 화면\", \"전 화면\", \"이전으로\", \"back\", \"go back\", \"戻って\", \"戻る\", \"前の画面\", \"ひとつ戻る\" → {\"type\":\"back\"} (go to the previous SCREEN). " +
+            "\"이전 곡\", \"이전 노래\", \"이전 음악\", \"이전 영상\", \"전 곡\", \"전 영상\", \"previous\", \"previous song\", \"previous video\", \"prev\", \"前の曲\", \"前の動画\" → {\"type\":\"media_previous\"} (previous track/video — NEVER back). " +
+            "\"다음 곡\", \"다음 노래\", \"다음 음악\", \"다음 영상\", \"넘겨\", \"next\", \"next song\", \"next video\" → {\"type\":\"media_next\"}. " +
+            "While the screen is off or locked, media_play / media_pause / media_next / media_previous are always sent as OS media keys (never screen taps).\n" +
             "- Multi-step loop: up to 6 turns total (turn 1..6); on the final turn set continue_loop false and give the short final speech."
 }

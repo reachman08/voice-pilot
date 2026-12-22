@@ -3,7 +3,10 @@ package com.jihoon.voicepilot
 import android.annotation.SuppressLint
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -153,6 +156,8 @@ class HandsFreeSessionManager(
         listener.onLog(context.getString(R.string.log_hf_started))
         // 4.3: 화면이 꺼져도 CPU·마이크가 멈추지 않고 계속 대기하도록 PARTIAL_WAKE_LOCK 을 잡습니다.
         acquireWakeLock()
+        // 0.6.3: 화면 꺼짐·잠금 전환을 감시해 세션과 WAKE_LOCK 을 계속 유지합니다.
+        registerScreenReceiver()
         // 0.5.4: Groq 전용이거나 자동 번갈아 모드(Groq 키 있음)면 VAD 경로에서 턴마다 제공자를 골라 씁니다.
         if (AiRouter.shouldUseGeminiLive(context)) {
             listener.onStatus(context.getString(R.string.hf_status_connecting_live))
@@ -177,6 +182,7 @@ class HandsFreeSessionManager(
         mainHandler.removeCallbacksAndMessages(null)
         // 4.3: 세션이 끝나면 화면 꺼짐 대기용 WAKE_LOCK 을 즉시 반환합니다.
         releaseWakeLock()
+        unregisterScreenReceiver()
 
         try {
             liveClient?.stop()
@@ -244,6 +250,73 @@ class HandsFreeSessionManager(
             listener.onLog(context.getString(R.string.log_hf_wake_lock_released))
         } catch (e: Exception) {
             // 이미 반환되었거나 화면이 사라진 경우 등은 무시합니다.
+        }
+    }
+
+    // ---- 0.6.3: 화면 꺼짐·잠금 전환 감시 ----
+    // 화면이 꺼지거나 잠겨도 핸즈프리 세션·VAD·미디어 명령을 멈추지 않고,
+    // PARTIAL_WAKE_LOCK 이 풀려 있으면(시간 초과 등) 다시 잡아 둡니다.
+    private var screenReceiver: BroadcastReceiver? = null
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+            if (!running) return
+            try {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        // 화면이 꺼져도 세션은 그대로 대기합니다. (미디어 명령은 OS 미디어 키로 계속 동작)
+                        listener.onLog(context.getString(R.string.log_hf_screen_off_keep))
+                        ensureWakeLockHeld()
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        ensureWakeLockHeld()
+                        listener.onLog(context.getString(R.string.log_hf_screen_on))
+                    }
+                    Intent.ACTION_USER_PRESENT -> {
+                        ensureWakeLockHeld()
+                        listener.onLog(context.getString(R.string.log_hf_user_present))
+                    }
+                }
+            } catch (e: Exception) {
+                // 화면 전환 알림을 처리하는 중 오류가 나도 세션은 계속 진행합니다.
+            }
+        }
+    }
+
+    private fun registerScreenReceiver() {
+        if (screenReceiver != null) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+            context.registerReceiver(screenStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            screenReceiver = screenStateReceiver
+        } catch (e: Exception) {
+            // 등록에 실패해도 세션·미디어 명령은 계속 진행합니다.
+        }
+    }
+
+    private fun unregisterScreenReceiver() {
+        val receiver = screenReceiver ?: return
+        screenReceiver = null
+        try {
+            context.unregisterReceiver(receiver)
+        } catch (e: Exception) {
+            // 이미 해지되었거나 화면이 사라진 경우는 무시합니다.
+        }
+    }
+
+    /** 0.6.3: 핸즈프리 중에 PARTIAL_WAKE_LOCK 이 풀려 있으면 다시 잡습니다. */
+    private fun ensureWakeLockHeld() {
+        if (!running) return
+        try {
+            val lock = wakeLock
+            if (lock != null && lock.isHeld) return
+            acquireWakeLock()
+        } catch (e: Exception) {
+            // 무시합니다.
         }
     }
 

@@ -454,6 +454,11 @@
     <string name="log_feed_prev">[%1$s] 아래로 스와이프 → 이전 영상</string>
     <string name="log_skip_ad_button_ok">광고 건너뛰기: &quot;%1$s&quot; 버튼을 눌렀어요</string>
     <string name="log_skip_ad_fallback">광고 건너뛰기: 건너뛰기 버튼이 없어 대체 동작(%1$s)</string>
+    <!-- 0.6.3 · 화면 꺼짐·잠금 상태의 OS 미디어 키 전용 라우팅과 화면 전환 유지 -->
+    <string name="log_media_locked_os_key">잠금·화면 꺼짐 상태 → OS 미디어 키(%1$s)로 보냄</string>
+    <string name="log_hf_screen_off_keep">화면이 꺼졌지만 핸즈프리 계속 유지 (WAKE_LOCK 유지, 미디어 명령 계속)</string>
+    <string name="log_hf_screen_on">화면 켜짐 — 핸즈프리 계속</string>
+    <string name="log_hf_user_present">잠금 해제됨 — 핸즈프리 계속</string>
 
     <!-- 4.3 · 호출어 모드 ("노아") -->
     <string name="label_wake_word_mode">호출어 모드 (말 앞에 \'노아\' 붙일 때만 반응)</string>

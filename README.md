@@ -1,6 +1,8 @@
-# NoahVoice · 0.6.2 (앱별 맞춤 동작 · 쇼츠·릴스·틱톡 일시정지/스킵 · Whisper 우선 즉답 · 더 얇아진 다이나믹 아일랜드)
+# NoahVoice · 0.6.3 (잠금화면 미디어 제어 보장 · "뒤로 가" 음성 인식 강화 · 이전 곡/영상 구분)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.3에서는 **휴대폰이 잠겨 있거나 화면이 꺼져 있어도** 유튜브 PIP·음악 플레이어를 말로 조작할 수 있도록 `KeyguardManager.isKeyguardLocked` / `PowerManager.isInteractive` 를 먼저 확인합니다. 잠금·화면 꺼짐 상태에서는 앱 프로필(쇼츠·릴스·틱톡 가운데 탭, 위/아래 스와이프 등)과 상관없이 **항상 OS 미디어 키**(`AudioManager.dispatchMediaKeyEvent`)와 OS 음량(`AudioManager.adjustStreamVolume`)만 보내고, 잠금 화면에서 화면 탭·스와이프는 절대 시도하지 않습니다. 핸즈프리 중에는 화면 꺼짐·잠금 해제 알림을 감시해 `PARTIAL_WAKE_LOCK` 을 계속 유지합니다. 또한 **"뒤로 가" 음성 인식**을 강화해 `뒤로`, `뒤로 가`, `뒤로가`, `뒤로 가줘`, `뒤로 가기`, `뒤로가기`, `뒤로 돌아가`, `이전 화면`, `전 화면`, `이전으로`, `back`, `go back`, `back please`, `戻って`, `戻る`, `前の画面`, `ひとつ戻る` 를 모두 `{"type":"back"}`(이전 화면)으로 즉답하고, `이전 곡·이전 노래·이전 음악·이전 영상·전 곡·전 영상·previous·prev·前の曲·前の動画` 는 `{"type":"media_previous"}`(이전 곡/영상), `다음 곡·다음 노래·다음 음악·다음 영상·넘겨·next·next song·next video` 는 `{"type":"media_next"}` 로 분명하게 나눕니다. Groq Whisper 힌트(ko·auto·ja)와 Gemini·Groq 프롬프트에도 같은 구분 규칙을 넣었습니다. 참고로 YouTube 의 PIP·백그라운드 재생 자체는 YouTube Premium(또는 YouTube 백그라운드 재생 허용)이 필요하며, NoahVoice 는 잠금 상태에서도 OS 재생/일시정지/다음/이전 명령을 깨끗하게 보냅니다.
+
 0.6.2에서는 **앱마다 특성에 맞게 동작**하도록 `AppContextProfile` 이 지금 화면의 앱을 자동으로 분류합니다. **YouTube Shorts·Instagram Reels·TikTok**(세로 숏폼 피드)에서는 "일시정지"·"재생"이 영상 가운데를 직접 탭하고(누르는 자리에 커서 표시), "다음 영상"은 위로 스와이프, "이전 영상"은 아래로 스와이프하며, "광고 건너뛰기"는 화면의 건너뛰기/Skip 버튼을 먼저 찾아 누릅니다. **일반 YouTube 동영상**은 OS 미디어 키로 재생/일시정지하고 광고 건너뛰기는 "건너뛰기·Skip·スキップ" 버튼을 먼저 찾아 누르며(없으면 10초 빨리감기), **Spotify·YouTube Music·Apple Music·Samsung Music·MelOn·Genie·LINE Music·팟캐스트**는 OS 미디어 키로 재생/일시정지·다음/이전을 하고(화면 꺼짐도 동작), 그 밖의 앱은 화면에 맞는 일반 동작을 하며 AI 프롬프트에 `[AppProfile: GENERAL_APP]` 안내를 붙입니다. 또한 Gemini·Groq 모드와 상관없이 **Groq Whisper 로 먼저 받아써** "일시정지"·"쇼츠 멈춰"·"스킵" 같은 단순 명령을 0.5초 안팎에 즉시 실행하고(받아쓴 말이 명령이 아니면 Gemini/Groq 로 그대로 전달), 다이나믹 아일랜드 응답 알약은 한 줄 **24dp** · 화면 폭 **88%** · **11sp** · 최대 **2줄** · 순수 피치 블랙(#000000) · 카메라 구멍 아래 끝 + 2dp 로 더 얇아졌습니다. 앱·알림·접근성 서비스 이름은 모두 **NoahVoice** 이고, APK 파일 이름도 `NoahVoice-app-debug.apk` 로 제공합니다(기존 `VoicePilot-app-debug.apk` 링크도 계속 유효).
 0.6.1에서는 화면 맨 위 응답 말풍선인 **다이나믹 아일랜드 알약을 아이폰처럼 초슬림**으로 다듬었습니다. 순수 피치 블랙(#000000) 몸통에 눈에 띄지 않을 만큼 옅은 헤어라인(#14FFFFFF)만 남기고, 전면 카메라 펀치홀 **바로 아래(구멍 아래 끝 + 2.5dp)**에 상태 표시줄과 나란히 바짝 붙입니다. 한 줄 답변은 높이 30dp 안팎의 납작한 반원 알약(좌우 여백 12dp · 6dp 상태 점 · 아주 작은 한 글자 제공자 표시 G/Q · 12sp 흰색 글자)이고, 두세 줄 답변은 화면 폭 84%까지 부드럽게 넓어지며 위아래 6dp 여백만 남기고 꼭 필요한 만큼만 커집니다(최대 3줄). 카메라 구멍 점에서 알약으로 감속 스프링처럼 쏙 커지고, 닫힐 때는 카메라 구멍 쪽으로 빨려 들어갑니다(프레임마다 레이아웃 갱신 없이 다시 그리기만).
 
@@ -25,10 +27,25 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 19 / versionName 0.6.2**
+- 버전: **versionCode 20 / versionName 0.6.3**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/NoahVoice-app-debug.apk` 와 `releases/VoicePilot-app-debug.apk` 둘 다 같은 파일로 제공)
 - 최신 APK 바로 받기: [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.6.3 변경 사항 (잠금화면 미디어 제어 보장 · "뒤로 가" 음성 인식 강화 · 이전 곡/영상 구분)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 잠금·화면 꺼짐 감지 | `ActionExecutor.kt` | `isScreenLockedOrOff()` — `KeyguardManager.isKeyguardLocked` 또는 `PowerManager.isInteractive == false` 이면 잠금·화면 꺼짐으로 판단합니다. |
+| OS 미디어 키 전용 라우팅 | `ActionExecutor.kt` | `media_play` / `media_pause` / `media_toggle` / `media_next` / `media_previous` 는 **잠금·화면 꺼짐일 때 `AppContextProfile` 과 상관없이 항상 `AudioManager.dispatchMediaKeyEvent()`** 로 보냅니다(쇼츠·릴스·틱톡 가운데 탭·스와이프 금지). 잠금 해제 상태에서는 기존 프로필별 똑똑한 라우팅(숏폼 가운데 탭, YouTube skip 버튼, 음악 앱 OS 키)을 그대로 유지합니다. `skip_ad` 도 잠금·화면 꺼짐이면 버튼 찾기·두 번 탭 없이 `KEYCODE_MEDIA_NEXT` 로 대체합니다. 음량(`volume_up`/`volume_down`/`volume_mute`)은 원래부터 `AudioManager.adjustStreamVolume` 만 써서 잠금 상태에서도 화면 조작 없이 동작합니다. |
+| 화면 꺼짐·잠금 전환 유지 | `HandsFreeSessionManager.kt` | 핸즈프리 시작 시 `ACTION_SCREEN_OFF` / `ACTION_SCREEN_ON` / `ACTION_USER_PRESENT` 수신기를 등록(`Context.RECEIVER_NOT_EXPORTED`)하고, 화면이 꺼지거나 잠겨도 세션·VAD·미디어 명령을 멈추지 않으며 `PARTIAL_WAKE_LOCK` 이 풀려 있으면 다시 잡습니다(`ensureWakeLockHeld()`). 세션 종료 시 수신기를 해지합니다. |
+| "뒤로 가" 로컬 즉답 확장 | `LocalCommandMatcher.kt` | BACK: `뒤로`, `뒤로 가`, `뒤로가`, `뒤로 가줘`, `뒤로가줘`, `뒤로 가기`, `뒤로가기`, `뒤로 돌아가`, `뒤로 돌아가줘`, `이전 화면`, `이전화면`, `이전 화면으로`, `이전으로`, `전 화면`, `back`, `go back`, `back please`, `戻って`, `戻る`, `前の画面`, `ひとつ戻る` 등 → `{"type":"back"}`. MEDIA_PREV: `이전 곡`, `이전 노래`, `이전 음악`, `이전 영상`, `전 곡`, `전 영상`, `previous`, `previous song`, `previous video`, `prev`, `前の曲`, `前の動画` 등 → `{"type":"media_previous"}`. MEDIA_NEXT: `다음 곡`, `다음 노래`, `다음 음악`, `다음 영상`, `넘겨`, `넘겨줘`, `next`, `next song`, `next video` 등 → `{"type":"media_next"}`. (공백을 지우는 정규화 덕분에 `뒤로 가`·`뒤로가`·`뒤로 가기`·`뒤로가기` 가 모두 같은 키로 잡힙니다.) |
+| Whisper 힌트·AI 규칙 | `GroqClient.kt`, `GeminiClient.kt`, `releases/config.json` | Whisper 받아쓰기 힌트(ko·ja·en·auto)에 `뒤로 가, 뒤로가기, 이전 화면, 다음 곡, 이전 곡, 재생, 일시정지, 멈춰` 와 `戻って, 前の曲, 次の曲, go back` 등을 추가했습니다(auto 는 다국어 자동 감지를 깨지 않도록 중립 문구 유지). Groq 보충 규칙·Gemini 시스템 프롬프트·원격 `extraPromptRules` 에 "뒤로 가 = back(화면 이동), 이전 곡/영상 = media_previous, 다음 곡/영상 = media_next, 잠금·화면 꺼짐에서는 항상 OS 미디어 키" 규칙을 추가했습니다. |
+| 문자열 | `values*/strings.xml` | `log_media_locked_os_key`, `log_hf_screen_off_keep`, `log_hf_screen_on`, `log_hf_user_present` 를 en/ko/ja 에 추가. |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 20`, `versionName "0.6.3"`. v0.6.2와 같은 로컬 디버그 서명 키라 그대로 덮어쓰기 설치됩니다. `vadSilenceMs` 750·`fallbackModels` 유지, `releaseNotes`·`extraPromptRules` 에 0.6.3 규칙 추가. |
+| 참고 | — | YouTube PIP·백그라운드 재생 자체는 YouTube Premium(또는 YouTube 백그라운드 재생 허용)이 필요합니다. NoahVoice 는 잠금 상태에서도 OS 재생/일시정지/다음/이전 명령을 깨끗하게 보냅니다. |
 
 ---
 
@@ -421,7 +438,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.6.1, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.6.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/

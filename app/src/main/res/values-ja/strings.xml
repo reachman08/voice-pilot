@@ -454,6 +454,11 @@
     <string name="log_feed_prev">[%1$s] 下にスワイプ → 前の動画</string>
     <string name="log_skip_ad_button_ok">広告スキップ：&quot;%1$s&quot; ボタンを押しました</string>
     <string name="log_skip_ad_fallback">広告スキップ：スキップボタンがないため代わりの動作（%1$s）</string>
+    <!-- 0.6.3 · 画面オフ・ロック中の OS メディアキー優先と画面切り替えの維持 -->
+    <string name="log_media_locked_os_key">ロック・画面オフ中 → OS メディアキー（%1$s）で送信</string>
+    <string name="log_hf_screen_off_keep">画面が消えてもハンズフリーを継続（WAKE_LOCK 維持、メディア操作も継続）</string>
+    <string name="log_hf_screen_on">画面オン — ハンズフリー継続</string>
+    <string name="log_hf_user_present">ロック解除 — ハンズフリー継続</string>
 
     <!-- 4.3 · 呼び出しワードモード（「ノア」） -->
     <string name="label_wake_word_mode">呼び出しワードモード（文の前に「ノア」を付けたときだけ反応）</string>
