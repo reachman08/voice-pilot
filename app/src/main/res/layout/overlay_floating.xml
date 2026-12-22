@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   2단계 플로팅 오버레이.
-  - 접힌 상태: 작은 원형 VP 버블 (상태 점 색으로 마이크·소리 감지 표시)
+  - 접힌 상태: 미색 둥근 사각형 버블 + 점 행렬 이퀄라이저 (상태 점 색으로 상태 표시)
   - 펼친 상태: 박수 스크롤 토글, 스크롤 ↓/↑, UI 스캔, 접기, 정지 버튼이 있는 컴팩트 패널
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -10,29 +10,17 @@
 
     <FrameLayout
         android:id="@+id/overlayBubble"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="66dp"
+        android:layout_height="58dp"
         android:background="@drawable/bg_overlay_bubble"
-        android:contentDescription="@string/overlay_bubble_desc">
+        android:contentDescription="@string/overlay_bubble_desc"
+        android:elevation="6dp">
 
-        <TextView
-            android:id="@+id/tvBubbleLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/overlay_bubble_label"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <View
-            android:id="@+id/viewStatusDot"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="6dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_status_dot" />
+        <!-- 0.5.4: 가운데 점 행렬 초록 이퀄라이저 (아래에 흐린 반사) -->
+        <com.jihoon.voicepilot.EqualizerBadgeView
+            android:id="@+id/viewEqualizerBadge"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
     <LinearLayout

@@ -96,6 +96,15 @@
                 android:inputType="textPassword"
                 android:maxLines="1" />
 
+            <!-- 0.5.4: API 키 보기 (Gemini·Groq 키 입력칸을 평문으로 잠깐 보여 줌) -->
+            <CheckBox
+                android:id="@+id/cbShowApiKeys"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/label_show_api_keys"
+                android:textSize="13sp" />
+
             <TextView
                 style="@style/FieldLabel"
                 android:text="@string/label_gemini_model" />
@@ -130,6 +139,116 @@
                 android:id="@+id/tvGeminiStatus"
                 style="@style/StatusText"
                 android:text="@string/gemini_status_empty" />
+        </LinearLayout>
+
+        <!-- 0.5.4: Groq API 설정 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/groq_api_title" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_groq_key" />
+
+            <EditText
+                android:id="@+id/etGroqKey"
+                style="@style/InputField"
+                android:hint="@string/hint_groq_key"
+                android:importantForAutofill="no"
+                android:inputType="textPassword"
+                android:maxLines="1" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/label_groq_model" />
+
+            <EditText
+                android:id="@+id/etGroqModel"
+                style="@style/InputField"
+                android:hint="@string/hint_groq_model"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:maxLines="1" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/groq_api_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnGroqSave"
+                style="@style/ActionButton"
+                android:text="@string/btn_groq_save" />
+
+            <Button
+                android:id="@+id/btnGroqTest"
+                style="@style/ActionButton"
+                android:text="@string/btn_groq_test" />
+
+            <TextView
+                android:id="@+id/tvGroqStatus"
+                style="@style/StatusText"
+                android:text="@string/groq_status_empty" />
+        </LinearLayout>
+
+        <!-- 0.5.4: AI 제공자 번갈아 쓰기 (Gemini · Groq) -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/provider_mode_title" />
+
+            <TextView
+                android:id="@+id/tvProviderModeStatus"
+                style="@style/StatusText"
+                android:text="@string/placeholder_checking" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnModeAlternate"
+                    style="@style/HalfButton"
+                    android:text="@string/provider_mode_alternate" />
+
+                <Button
+                    android:id="@+id/btnModeFailover"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/provider_mode_failover" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnModeGeminiOnly"
+                    style="@style/HalfButton"
+                    android:text="@string/provider_mode_gemini_only" />
+
+                <Button
+                    android:id="@+id/btnModeGroqOnly"
+                    style="@style/HalfButton"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/provider_mode_groq_only" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/provider_mode_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- 4단계: 버튼 없는 핸즈프리 모드 -->

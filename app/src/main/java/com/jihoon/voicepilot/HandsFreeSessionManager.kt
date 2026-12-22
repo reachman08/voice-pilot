@@ -1,5 +1,7 @@
 package com.jihoon.voicepilot
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -104,7 +106,7 @@ class HandsFreeSessionManager(
 
     fun start(): Boolean {
         if (running) return true
-        if (GeminiPrefs.getApiKey(context).isEmpty()) {
+        if (!AiRouter.hasAnyKey(context)) {
             val msg = context.getString(R.string.overlay_ai_no_key)
             listener.onLog(context.getString(R.string.log_gemini_no_key))
             listener.onStatus(msg)
@@ -139,10 +141,15 @@ class HandsFreeSessionManager(
         mainHandler.postDelayed(guardRunnable, GUARD_TICK_MS)
 
         listener.onLog(context.getString(R.string.log_hf_started))
-        listener.onStatus(context.getString(R.string.hf_status_connecting_live))
         // 4.3: 화면이 꺼져도 CPU·마이크가 멈추지 않고 계속 대기하도록 PARTIAL_WAKE_LOCK 을 잡습니다.
         acquireWakeLock()
-        startLive()
+        // 0.5.4: Groq 전용이거나 자동 번갈아 모드(Groq 키 있음)면 VAD 경로에서 턴마다 제공자를 골라 씁니다.
+        if (AiRouter.shouldUseGeminiLive(context)) {
+            listener.onStatus(context.getString(R.string.hf_status_connecting_live))
+            startLive()
+        } else {
+            switchToVad(context.getString(R.string.hf_reason_rotate_vad), direct = true)
+        }
         return true
     }
 
@@ -156,6 +163,7 @@ class HandsFreeSessionManager(
     fun stop(reason: String, announceAfter: String? = null) {
         if (!running && !HandsFreeSessionManager.isActive) return
         running = false
+        liveInputLevel = 0f
         mainHandler.removeCallbacksAndMessages(null)
         // 4.3: 세션이 끝나면 화면 꺼짐 대기용 WAKE_LOCK 을 즉시 반환합니다.
         releaseWakeLock()
@@ -514,7 +522,7 @@ class HandsFreeSessionManager(
         }
     }
 
-    private fun switchToVad(reason: String) {
+    private fun switchToVad(reason: String, direct: Boolean = false) {
         if (!running || switchedToVad || engine == Engine.VAD) return
         switchedToVad = true
         mainHandler.removeCallbacks(liveSetupTimeout)
@@ -527,7 +535,12 @@ class HandsFreeSessionManager(
         }
         liveClient = null
 
-        listener.onLog(context.getString(R.string.log_hf_fallback_fmt, reason))
+        if (direct) {
+            // 0.5.4: Live 를 거치지 않고 VAD 모드로 바로 시작합니다. (Groq 전용 · 자동 번갈아 모드)
+            listener.onLog(context.getString(R.string.log_hf_vad_direct_fmt, reason))
+        } else {
+            listener.onLog(context.getString(R.string.log_hf_fallback_fmt, reason))
+        }
         engine = Engine.VAD
         HandsFreeSessionManager.currentEngine = Engine.VAD
         listener.onEngineChanged(Engine.VAD)
@@ -620,6 +633,8 @@ class HandsFreeSessionManager(
          * 너무 강해서 보통 거리 목소리가 MIN_SPEECH_RMS 를 넘지 못하고 VAD 가 계속 주황색만 깜빡였습니다.
          * 음성 인식용 VOICE_RECOGNITION 을 1순위로 쓰고, 초기화에 실패하면 일반 MIC 로 폴백합니다.
          */
+        // 권한은 이 함수를 부르기 전(start())에 이미 확인합니다. (lint MissingPermission 오탐 방지)
+        @SuppressLint("MissingPermission")
         private fun createAudioRecord(bufferSize: Int): AudioRecord? {
             val sources = intArrayOf(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -758,6 +773,8 @@ class HandsFreeSessionManager(
                     val now = SystemClock.elapsedRealtime()
                     val gated = paused || processing || TtsSpeaker.isSpeaking || !alive || !running
                     if (gated) {
+                        // 0.5.4: 이퀄라이저가 잠잠해지도록 입력 크기를 0 으로 내립니다.
+                        liveInputLevel = 0f
                         if (recording) {
                             recording = false
                             forcedRecording = false
@@ -781,6 +798,9 @@ class HandsFreeSessionManager(
                         sum += s.toDouble() * s.toDouble()
                     }
                     val rms = sqrt(sum / read)
+                    // 0.5.4: 떠 있는 이퀄라이저가 실시간으로 움직이도록 마이크 크기(0..1)를 매 프레임(약 30ms) 올려 보냅니다.
+                    val levelNorm = sqrt((rms / 2500.0).coerceIn(0.0, 1.0)).toFloat()
+                    liveInputLevel = liveInputLevel * 0.45f + levelNorm * 0.55f
 
                     // 4.2: 더블탭 강제 듣기 — 캘리브레이션·임계값을 건너뛰고 바로 녹음을 시작합니다.
                     //       (미디어는 이미 AUDIOFOCUS_GAIN_TRANSIENT 로 멈춰 있는 상태)
@@ -1050,8 +1070,7 @@ class HandsFreeSessionManager(
             if (pausedForSensitive) releaseMediaFocus()
             return
         }
-        val apiKey = GeminiPrefs.getApiKey(context)
-        if (apiKey.isEmpty()) {
+        if (!AiRouter.hasAnyKey(context)) {
             val msg = context.getString(R.string.overlay_ai_no_key)
             listener.onStatus(msg)
             notifySubtitle(msg)
@@ -1059,10 +1078,10 @@ class HandsFreeSessionManager(
             finishVadAfter(ERROR_RESUME_DELAY_MS)
             return
         }
-        val model = GeminiPrefs.getModel(context)
+        val modeLabel = context.getString(R.string.log_hf_vad_sending_fmt, wav.size / 1024, currentProviderHint(context))
         setState(State.THINKING, force = true)
         listener.onStatus(context.getString(R.string.hf_status_thinking))
-        listener.onLog(context.getString(R.string.log_hf_vad_sending_fmt, wav.size / 1024, model))
+        listener.onLog(modeLabel)
 
         val thread = Thread({
             val shot = if (!pausedForSensitive && ScreenCaptureService.isSessionActive()) {
@@ -1086,8 +1105,7 @@ class HandsFreeSessionManager(
             }
             listener.onLog(
                 context.getString(
-                    R.string.log_gemini_request_fmt,
-                    model,
+                    R.string.log_ai_request_fmt,
                     context.getString(R.string.common_on),
                     context.getString(if (shot != null) R.string.common_on else R.string.common_off),
                     uiTree.length
@@ -1096,10 +1114,10 @@ class HandsFreeSessionManager(
             if (shot != null) {
                 listener.onLog(context.getString(R.string.log_gemini_screenshot_fmt, shot.size / 1024))
             }
-            GeminiClient.ask(
+            // 0.5.4: 선택한 제공자 모드에 따라 Gemini 또는 Groq 로 보냅니다. (Groq 차례면 Whisper 받아쓰기 후 채팅)
+            AiRouter.ask(
+                context,
                 GeminiClient.Query(
-                    apiKey = apiKey,
-                    model = model,
                     audioWav = wav,
                     screenshotJpeg = shot,
                     uiTree = uiTree,
@@ -1158,7 +1176,7 @@ class HandsFreeSessionManager(
         if (turn <= 1 && (reply.stop || containsStopWord(said))) {
             val reason = context.getString(R.string.hf_stopped_by_voice)
             listener.onStatus(reason)
-            notifySubtitle(GeminiClient.formatWithHeard(said, if (speech.isNotEmpty()) speech else reason))
+            notifySubtitle(GeminiClient.formatWithHeard(said, if (speech.isNotEmpty()) speech else reason, reply.provider))
             listener.onLog(context.getString(R.string.log_hf_stop_by_voice_fmt, said.ifEmpty { "stop" }))
             stop(reason, announceAfter = speech.ifEmpty { null })
             return
@@ -1171,7 +1189,7 @@ class HandsFreeSessionManager(
                 //        조용히 넘기지 않고 짧게 다시 말해 달라고 안내합니다.
                 val unclear = context.getString(R.string.hf_unclear_reply)
                 listener.onLog(context.getString(R.string.log_hf_unclear_heard_fmt, said))
-                notifySubtitle(GeminiClient.formatWithHeard(said, unclear))
+                notifySubtitle(GeminiClient.formatWithHeard(said, unclear, reply.provider))
                 TtsSpeaker.speak(unclear, Locale.getDefault().language)
                 setState(State.SPEAKING, force = true)
                 val thread = Thread({
@@ -1220,7 +1238,7 @@ class HandsFreeSessionManager(
         if (wantsContinue) {
             // 중간 턴: 완료 멘트를 읽지 않고, 액션 실행 → 450ms 뒤 새 화면으로 다시 확인합니다.
             if (speech.isNotEmpty()) {
-                notifySubtitle(GeminiClient.formatWithHeard(said, speech))
+                notifySubtitle(GeminiClient.formatWithHeard(said, speech, reply.provider))
             }
             runActionsInBackground(actions) { _, summary ->
                 continueVadLoop(turn + 1, originalHeard, (actionSummary + " " + summary).trim())
@@ -1231,17 +1249,17 @@ class HandsFreeSessionManager(
         // 마지막 턴: 최종 답을 말하고 액션을 실행한 뒤 대기 상태로 복귀합니다.
         listener.onLog(context.getString(R.string.log_gemini_reply_fmt, reply.lang.ifEmpty { "?" }, speech))
         if (speech.isNotEmpty()) {
-            notifySubtitle(GeminiClient.formatWithHeard(said, speech))
+            notifySubtitle(GeminiClient.formatWithHeard(said, speech, reply.provider))
             TtsSpeaker.speak(speech, reply.lang)
             setState(State.SPEAKING, force = true)
         } else if (actions.isEmpty()) {
-            notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply)))
+            notifySubtitle(GeminiClient.formatWithHeard(said, context.getString(R.string.overlay_ai_empty_reply), reply.provider))
         }
 
         // TtsSpeaker 발화가 완전히 끝날 때까지 마이크 입력을 게이트(에코 방지)한 뒤 자동 대기 복귀
         val thread = Thread({
             if (actions.isNotEmpty()) {
-                executeActionsInBackground(actions, said, speech)
+                executeActionsInBackground(actions, said, speech, reply.provider)
             }
             if (speech.isNotEmpty()) {
                 TtsSpeaker.waitUntilDone(TTS_WAIT_MAX_MS)
@@ -1276,7 +1294,7 @@ class HandsFreeSessionManager(
      * 5.0: 최종 턴의 액션 목록을 백그라운드 스레드에서 순서대로 실행합니다.
      * 각 액션 결과는 로그·상태·자막에 남깁니다. (메인 스레드가 아닌 곳에서 호출)
      */
-    private fun executeActionsInBackground(actions: List<String>, said: String, speech: String): Boolean {
+    private fun executeActionsInBackground(actions: List<String>, said: String, speech: String, provider: String): Boolean {
         if (actions.isEmpty()) return true
         val executor = ActionExecutor(context)
         var allOk = true
@@ -1298,7 +1316,7 @@ class HandsFreeSessionManager(
                 }
                 listener.onStatus(msg)
                 notifySubtitle(
-                    GeminiClient.formatWithHeard(said, (if (speech.isNotEmpty()) "$speech\n" else "") + msg)
+                    GeminiClient.formatWithHeard(said, (if (speech.isNotEmpty()) "$speech\n" else "") + msg, provider)
                 )
             }
         }
@@ -1355,8 +1373,7 @@ class HandsFreeSessionManager(
             finishVadAfter(0L)
             return
         }
-        val apiKey = GeminiPrefs.getApiKey(context)
-        if (apiKey.isEmpty()) {
+        if (!AiRouter.hasAnyKey(context)) {
             val msg = context.getString(R.string.overlay_ai_no_key)
             listener.onStatus(msg)
             notifySubtitle(msg)
@@ -1364,7 +1381,6 @@ class HandsFreeSessionManager(
             finishVadAfter(ERROR_RESUME_DELAY_MS)
             return
         }
-        val model = GeminiPrefs.getModel(context)
         listener.onLog(
             context.getString(
                 R.string.log_autoloop_recheck_fmt,
@@ -1404,10 +1420,9 @@ class HandsFreeSessionManager(
             } catch (e: Exception) {
                 null
             }
-            GeminiClient.ask(
+            AiRouter.ask(
+                context,
                 GeminiClient.Query(
-                    apiKey = apiKey,
-                    model = model,
                     audioWav = null,
                     screenshotJpeg = shot,
                     uiTree = uiTree,
@@ -1428,6 +1443,17 @@ class HandsFreeSessionManager(
         }, "VoicePilotVadRecheck")
         thread.isDaemon = true
         thread.start()
+    }
+
+    /** 0.5.4: 로그에 남길 이번 턴 제공자 안내 (예: "Gemini/Groq 자동 번갈아") */
+    private fun currentProviderHint(ctx: Context): String {
+        val mode = GeminiPrefs.getProviderMode(ctx)
+        return when (mode) {
+            GeminiPrefs.MODE_GEMINI_ONLY -> "Gemini"
+            GeminiPrefs.MODE_GROQ_ONLY -> "Groq"
+            GeminiPrefs.MODE_FAILOVER_GEMINI_FIRST -> "Gemini→Groq"
+            else -> if (GeminiPrefs.hasGroqApiKey(ctx)) "Gemini/Groq" else "Gemini"
+        }
     }
 
     private fun finishVadAfter(delayMs: Long) {
@@ -1458,6 +1484,13 @@ class HandsFreeSessionManager(
         @Volatile
         var isActive: Boolean = false
             private set
+
+        /**
+         * 0.5.4: 지금 마이크에 들어오는 목소리 크기 (0..1, RMS 를 부드럽게 정규화한 값).
+         * 떠 있는 버블의 점 행렬 이퀄라이저가 이 값을 읽어 실시간으로 출렁입니다.
+         */
+        @Volatile
+        var liveInputLevel: Float = 0f
 
         /** 지금 사용 중인 엔진 (NONE / LIVE / VAD) — 메인 화면에 Live WebSocket / VAD 연속 모드 로 표시 */
         @Volatile
@@ -1514,6 +1547,7 @@ class HandsFreeSessionManager(
         private const val VAD_HEALTHY_FRAMES = 10 // 30ms × 10 = 약 0.3초 동안 정상으로 읽히면 복구 성공으로 간주
         // 5.0: 다중 스텝 자율 루프
         private const val MAX_AUTONOMOUS_TURNS = 3
+
         private const val MAX_ACTIONS_PER_TURN = 5
         private const val RECHECK_DELAY_MS = 450L
 
@@ -1529,20 +1563,22 @@ class HandsFreeSessionManager(
         )
 
         /**
+         * 0.5.4: 이름을 NoahVoice 로 바꿨습니다. "노아보이스 꺼/종료", "noah voice off", "ノアボイス終了" 와
+         *       예전 이름("보이스파일럿 꺼/종료", "quit voicepilot") 둘 다 인정합니다.
          * 0.5.1: 말로 핸즈프리를 끄는 것은 '핸즈프리/보이스파일럿 자체를 끄는' 명확한 표현만 인정합니다.
-         * 예) "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼",
-         *     "stop hands free", "quit voicepilot", "ハンズフリー終了".
+         * 예) "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼",
+         *     "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了".
          * "정지", "그만", "스톱", "stop", "영상 정지", "그만해" 같은 짧은 단어나 미디어·동작 정지 명령은
          * 더 이상 핸즈프리를 끄지 않습니다. (유튜브 대사에 섞여도 세션이 꺼지지 않게)
          */
         private val STOP_PHRASE_REGEX = Regex(
             "(?i)(" +
-                "(?:핸즈프리|핸드프리|보이스\\s*파일럿|voice\\s*pilot|hands?[\\s-]*free|ハンズフリー|ボイス\\s*パイロット)" +
+                "(?:핸즈프리|핸드프리|노아\\s*보이스|noah\\s*voice|보이스\\s*파일럿|voice\\s*pilot|hands?[\\s-]*free|ハンズフリー|ノア\\s*ボイス|ボイス\\s*パイロット)" +
                 "(?:\\s*(?:모드|mode))?" +
                 "(?:\\s*(?:를|을|を))?" +
                 "\\s*(?:종료|정지|중지|그만|꺼|끄|해제|멈춰|stop|quit|exit|end|off|disable|終了|停止|やめ|止め|オフ)" +
                 "|" +
-                "(?:stop|quit|exit|end|turn\\s+off|disable)\\s+(?:the\\s+)?(?:hands?[\\s-]*free|voice\\s*pilot)" +
+                "(?:stop|quit|exit|end|turn\\s+off|disable)\\s+(?:the\\s+)?(?:hands?[\\s-]*free|noah\\s*voice|voice\\s*pilot)" +
                 ")"
         )
 
@@ -1555,7 +1591,7 @@ class HandsFreeSessionManager(
         }
 
         /**
-         * 0.5.1: 사용자가 핸즈프리·VoicePilot 자체를 끄라고 명확히 말했는지 확인합니다.
+         * 0.5.1: 사용자가 핸즈프리·NoahVoice(예전 이름 VoicePilot) 자체를 끄라고 명확히 말했는지 확인합니다.
          * 짧은 단어("정지", "그만", "스톱", "stop")만으로는 false 를 돌려줍니다.
          */
         fun containsStopWord(text: String): Boolean {

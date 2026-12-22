@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 11,
-  "latestVersionName": "0.5.3",
+  "latestVersionCode": 12,
+  "latestVersionName": "0.5.4",
   "apkUrl": "https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk",
-  "releaseNotes": "v0.5.3 — 핸즈프리 VAD 모드에서 마이크가 사용자 목소리를 못 잡던 문제를 고쳤습니다: 통화용 VOICE_COMMUNICATION(강한 하드웨어 노이즈 억제) 대신 음성 인식용 VOICE_RECOGNITION을 1순위로 쓰고 초기화 실패 시 MIC로 폴백하며 통화용 에코캔슬러를 제거 · VAD 감도를 현실화(보통 MIN_SPEECH_RMS 120, 높음 70, 낮음 280, SPEECH_NOISE_FACTOR 1.65·높음 1.45·낮음 2.2, MAX_NOISE_FLOOR 600, MIN_ACTIVE_MS 180, MIN_UTTERANCE_MS 300) · 상태 점이 VAD 대기 주황 → 말을 시작하면 보라(듣는 중) → 처리 중 노랑으로 바로 바뀝니다 · Gemini가 한국어 등 사용자 언어 발화를 빈 응답으로 조용히 무시하던 LANGUAGE RULE을 완화해 들린 말은 heard에 적고, 불명확하면 \"잘 못 들었어요, 한 번만 다시 말씀해 주세요\"처럼 짧게 반응합니다 · 🎤 Ask AI 녹음(VoiceQueryRecorder)도 VOICE_RECOGNITION 우선 + MIC 폴백으로 통일",
+  "releaseNotes": "v0.5.4 — 앱 이름을 NoahVoice로 바꿨습니다(패키지·업데이트 주소는 그대로) · 접어 둔 떠 있는 버튼이 흰 둥근 사각형(스쿼클) 안에 15줄 점 행렬 초록 이퀄라이저로 바뀌었습니다: 말하는 동안 점들이 목소리 크기에 맞춰 실시간으로 움직이고 아래에 흐린 반사가 비칩니다 · 오른쪽 위 상태 점: 초록=음성 인식·듣는 중, 파랑=생각·처리·말하는 중, 빨강=정지, 주황=주의·일시정지 · 설정에서 Gemini API와 Groq API의 키·모델을 각각 저장하고 테스트할 수 있으며, Gemini 테스트와 Groq 테스트 버튼은 누르면 입력한 값을 자동 저장한 뒤 OK 핑으로 연결과 왕복 시간(ms)을 보여 줍니다 · AI 제공자 모드(자동 번갈아 / Gemini 먼저(폴백) / Gemini만 / Groq만)를 추가했습니다. 자동 번갈아는 요청마다 Gemini → Groq → Gemini 순서로 쓰고 키가 없거나 실패하면 다른 쪽으로 대체합니다. Groq 차례의 음성은 Groq Whisper(whisper-large-v3-turbo)로 받아쓰며, 실행 로그와 말풍선에 [Gemini]/[Groq]가 표시됩니다 · 말로 끄기: \"노아보이스 꺼/종료\", \"quit noahvoice\", \"ノアボイス終了\" 를 추가하고 예전 \"보이스파일럿 꺼/종료\"도 계속 인식합니다 · 이 버전은 새 서명 키(로컬 빌드)로 만들어져 이전 버전 위에 덮어쓰기가 되지 않습니다. 이전 앱을 한 번 삭제한 뒤 새 APK를 설치해 주세요(접근성·화면 위 표시 권한은 다시 켜야 합니다).",
   "fallbackModels": [
     "gemini-3.6-flash",
     "gemini-3.1-flash-lite",

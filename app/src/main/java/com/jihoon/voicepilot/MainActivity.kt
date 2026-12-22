@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.Switch
@@ -51,6 +52,21 @@ class MainActivity : Activity() {
     private lateinit var etGeminiModel: EditText
     private lateinit var tvGeminiStatus: TextView
     private lateinit var btnGeminiTest: Button
+    // 0.5.4: Groq API 설정 · 테스트 · AI 제공자 번갈아 쓰기
+    private lateinit var etGroqKey: EditText
+    private lateinit var etGroqModel: EditText
+    private lateinit var tvGroqStatus: TextView
+    private lateinit var btnGroqTest: Button
+    private lateinit var cbShowApiKeys: CheckBox
+    private lateinit var btnModeAlternate: Button
+    private lateinit var btnModeFailover: Button
+    private lateinit var btnModeGeminiOnly: Button
+    private lateinit var btnModeGroqOnly: Button
+    private lateinit var tvProviderModeStatus: TextView
+    private var groqStatusOverride: String? = null
+    private var groqStatusOk: Boolean? = null
+    private var geminiTesting = false
+    private var groqTesting = false
     private lateinit var tvCaptureSessionStatus: TextView
     private lateinit var etGeminiQuestion: EditText
     private lateinit var btnGeminiAskText: Button
@@ -140,9 +156,30 @@ class MainActivity : Activity() {
         btnGeminiAskText = findViewById(R.id.btnGeminiAskText)
         tvGeminiAnswer = findViewById(R.id.tvGeminiAnswer)
 
-        // 저장된 API 키(마스킹된 입력칸)와 모델을 채워 둡니다.
+        // 저장된 API 키와 모델을 채워 둡니다. (마스킹된 비밀번호 입력칸)
         etGeminiKey.setText(GeminiPrefs.getApiKey(this))
         etGeminiModel.setText(GeminiPrefs.getModel(this))
+
+        // 0.5.4: Groq API 설정 · AI 제공자 모드
+        etGroqKey = findViewById(R.id.etGroqKey)
+        etGroqModel = findViewById(R.id.etGroqModel)
+        tvGroqStatus = findViewById(R.id.tvGroqStatus)
+        btnGroqTest = findViewById(R.id.btnGroqTest)
+        cbShowApiKeys = findViewById(R.id.cbShowApiKeys)
+        btnModeAlternate = findViewById(R.id.btnModeAlternate)
+        btnModeFailover = findViewById(R.id.btnModeFailover)
+        btnModeGeminiOnly = findViewById(R.id.btnModeGeminiOnly)
+        btnModeGroqOnly = findViewById(R.id.btnModeGroqOnly)
+        tvProviderModeStatus = findViewById(R.id.tvProviderModeStatus)
+        etGroqKey.setText(GeminiPrefs.getGroqApiKey(this))
+        etGroqModel.setText(GeminiPrefs.getGroqModel(this))
+        findViewById<Button>(R.id.btnGroqSave).setOnClickListener { saveGroqFromFields() }
+        btnGroqTest.setOnClickListener { testGroqConnection() }
+        cbShowApiKeys.setOnCheckedChangeListener { _, checked -> applyKeyVisibility(checked) }
+        btnModeAlternate.setOnClickListener { onProviderModeClicked(GeminiPrefs.MODE_AUTO_ALTERNATE) }
+        btnModeFailover.setOnClickListener { onProviderModeClicked(GeminiPrefs.MODE_FAILOVER_GEMINI_FIRST) }
+        btnModeGeminiOnly.setOnClickListener { onProviderModeClicked(GeminiPrefs.MODE_GEMINI_ONLY) }
+        btnModeGroqOnly.setOnClickListener { onProviderModeClicked(GeminiPrefs.MODE_GROQ_ONLY) }
 
         // 4단계: Live 모델 선택칸 + 핸즈프리 바로 시작 버튼
         etGeminiLiveModel = findViewById(R.id.etGeminiLiveModel)
@@ -262,6 +299,7 @@ class MainActivity : Activity() {
         refreshCommandLanguageUi()
         refreshWakeWordUi()
         refreshBatteryOptimizationUi()
+        refreshProviderModeUi()
         checkRemoteAndUpdate(manual = false)
     }
 
@@ -274,6 +312,7 @@ class MainActivity : Activity() {
         refreshCommandLanguageUi()
         refreshWakeWordUi()
         refreshBatteryOptimizationUi()
+        refreshProviderModeUi()
         continuePendingInstall()
         mainHandler.removeCallbacks(audioStatusTicker)
         mainHandler.post(audioStatusTicker)
@@ -318,8 +357,10 @@ class MainActivity : Activity() {
         // 2단계: 마이크 감지 상태 · 박수 토글 버튼
         refreshAudioStatus()
 
-        // 3단계: Gemini 설정 상태 · 화면 캡처 세션 상태
+        // 3단계: Gemini·Groq 설정 상태 · AI 제공자 모드 · 화면 캡처 세션 상태
         updateGeminiStatus()
+        updateGroqStatus()
+        refreshProviderModeUi()
         updateCaptureSessionStatus()
         // 4단계: 핸즈프리 현재 엔진 상태
         refreshHandsFreeStatus()
@@ -406,10 +447,14 @@ class MainActivity : Activity() {
         VoicePilotLog.add(getString(R.string.log_gemini_key_saved, model))
         Toast.makeText(this, R.string.toast_gemini_key_saved, Toast.LENGTH_SHORT).show()
         updateGeminiStatus()
+        refreshProviderModeUi()
         return true
     }
 
-    /** API 키·모델·인터넷 연결이 되는지 Gemini 에 아주 짧은 질문으로 확인합니다. */
+    /**
+     * 0.5.4: 입력칸에 적힌 키·모델을 먼저 저장한 뒤, Gemini 에 "OK" 만 묻는 경량 핑으로
+     * 연결과 왕복 시간(ms)을 확인합니다. 버튼은 테스트 중 비활성화되고, 결과는 초록/빨강으로 표시됩니다.
+     */
     private fun testGeminiConnection() {
         val key = etGeminiKey.text.toString().trim()
         if (key.isEmpty()) {
@@ -417,36 +462,203 @@ class MainActivity : Activity() {
             VoicePilotLog.add(getString(R.string.log_gemini_key_empty))
             return
         }
-        if (aiBusy) {
-            Toast.makeText(this, R.string.toast_gemini_busy, Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (geminiTesting) return
         val model = etGeminiModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_MODEL }
-        aiBusy = true
+        // 저장을 잊어도 바로 테스트되도록 입력칸 값을 자동으로 저장합니다.
+        GeminiPrefs.save(this, key, model)
+        etGeminiModel.setText(model)
+        GeminiPrefs.saveLiveModel(this, etGeminiLiveModel.text.toString())
+        etGeminiLiveModel.setText(GeminiPrefs.getLiveModel(this))
+        geminiTesting = true
         btnGeminiTest.isEnabled = false
+        btnGeminiTest.text = getString(R.string.gemini_status_testing)
         geminiStatusOverride = getString(R.string.gemini_status_testing)
         geminiStatusOk = null
         updateGeminiStatus()
         VoicePilotLog.add(getString(R.string.log_gemini_test_start, model))
 
-        GeminiClient.testConnection(key, model) { reply ->
-            aiBusy = false
+        GeminiClient.testPing(key, model) { result ->
+            geminiTesting = false
             btnGeminiTest.isEnabled = true
-            if (reply.ok) {
-                val sample = reply.speech.trim().take(30)
-                geminiStatusOverride = getString(R.string.gemini_status_ok_fmt, model, sample)
+            btnGeminiTest.text = getString(R.string.btn_gemini_test)
+            if (result.ok) {
+                geminiStatusOverride = getString(R.string.ai_test_ok_fmt, result.model, result.latencyMs)
                 geminiStatusOk = true
-                Toast.makeText(this, getString(R.string.toast_gemini_test_ok_fmt, model), Toast.LENGTH_LONG).show()
-                VoicePilotLog.add(getString(R.string.log_gemini_test_ok_fmt, model, reply.speech.trim()))
+                Toast.makeText(this, geminiStatusOverride, Toast.LENGTH_LONG).show()
+                VoicePilotLog.add(
+                    getString(R.string.log_gemini_test_ok_fmt, result.model, result.replyText.ifEmpty { "OK" })
+                )
             } else {
-                val err = reply.error ?: "unknown"
+                val err = result.error ?: "unknown"
                 geminiStatusOverride = getString(R.string.gemini_status_fail_fmt, err)
                 geminiStatusOk = false
                 Toast.makeText(this, R.string.toast_gemini_test_fail, Toast.LENGTH_LONG).show()
                 VoicePilotLog.add(getString(R.string.log_gemini_test_fail_fmt, err))
             }
             updateGeminiStatus()
+            refreshProviderModeUi()
         }
+    }
+
+    // ---------------------------------------------------------------- 0.5.4: Groq API · 제공자 모드
+
+    /** Groq 상태 문구를 그리거나(테스트 결과), 저장된 키·모델을 보여 줍니다. */
+    private fun updateGroqStatus() {
+        val override = groqStatusOverride
+        if (override != null) {
+            tvGroqStatus.text = override
+            tvGroqStatus.setTextColor(
+                getColor(
+                    when (groqStatusOk) {
+                        true -> R.color.ok
+                        false -> R.color.bad
+                        else -> R.color.text_secondary
+                    }
+                )
+            )
+            return
+        }
+        if (GeminiPrefs.hasGroqApiKey(this)) {
+            tvGroqStatus.text = getString(
+                R.string.groq_status_saved_fmt,
+                GeminiPrefs.maskedGroqKey(this),
+                GeminiPrefs.getGroqModel(this)
+            )
+            tvGroqStatus.setTextColor(getColor(R.color.ok))
+        } else {
+            tvGroqStatus.text = getString(R.string.groq_status_empty)
+            tvGroqStatus.setTextColor(getColor(R.color.text_secondary))
+        }
+    }
+
+    /** Groq API 키 입력칸과 모델 칸의 내용을 이 기기의 SharedPreferences 에 저장합니다. */
+    private fun saveGroqFromFields(): Boolean {
+        val key = etGroqKey.text.toString().trim()
+        if (key.isEmpty()) {
+            Toast.makeText(this, R.string.toast_groq_key_empty, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.toast_groq_key_empty))
+            return false
+        }
+        val model = etGroqModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_GROQ_MODEL }
+        GeminiPrefs.saveGroq(this, key, model)
+        etGroqModel.setText(model)
+        groqStatusOverride = null
+        groqStatusOk = null
+        VoicePilotLog.add(getString(R.string.log_groq_key_saved, model))
+        Toast.makeText(this, R.string.toast_groq_key_saved, Toast.LENGTH_SHORT).show()
+        updateGroqStatus()
+        refreshProviderModeUi()
+        return true
+    }
+
+    /**
+     * 0.5.4: 입력칸에 적힌 Groq 키·모델을 먼저 저장한 뒤, "Reply with exactly: OK" 로
+     * 연결과 왕복 시간(ms)을 확인합니다.
+     */
+    private fun testGroqConnection() {
+        val key = etGroqKey.text.toString().trim()
+        if (key.isEmpty()) {
+            Toast.makeText(this, R.string.toast_groq_key_empty, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.toast_groq_key_empty))
+            return
+        }
+        if (groqTesting) return
+        val model = etGroqModel.text.toString().trim().ifEmpty { GeminiPrefs.DEFAULT_GROQ_MODEL }
+        // 저장을 잊어도 바로 테스트되도록 입력칸 값을 자동으로 저장합니다.
+        GeminiPrefs.saveGroq(this, key, model)
+        etGroqModel.setText(model)
+        groqTesting = true
+        btnGroqTest.isEnabled = false
+        btnGroqTest.text = getString(R.string.groq_status_testing)
+        groqStatusOverride = getString(R.string.groq_status_testing)
+        groqStatusOk = null
+        updateGroqStatus()
+        VoicePilotLog.add(getString(R.string.log_groq_test_start, model))
+
+        GroqClient.testConnection(key, model) { result ->
+            groqTesting = false
+            btnGroqTest.isEnabled = true
+            btnGroqTest.text = getString(R.string.btn_groq_test)
+            if (result.ok) {
+                groqStatusOverride = getString(R.string.ai_test_ok_fmt, result.model, result.latencyMs)
+                groqStatusOk = true
+                Toast.makeText(this, groqStatusOverride, Toast.LENGTH_LONG).show()
+                VoicePilotLog.add(
+                    getString(R.string.log_groq_test_ok_fmt, result.model, result.replyText.ifEmpty { "OK" })
+                )
+            } else {
+                val err = result.error ?: "unknown"
+                groqStatusOverride = getString(R.string.gemini_status_fail_fmt, err)
+                groqStatusOk = false
+                Toast.makeText(this, R.string.toast_groq_test_fail, Toast.LENGTH_LONG).show()
+                VoicePilotLog.add(getString(R.string.log_groq_test_fail_fmt, err))
+            }
+            updateGroqStatus()
+            refreshProviderModeUi()
+        }
+    }
+
+    /** 0.5.4: API 키 입력칸 두 개를 평문(보기) ↔ 비밀번호(가림)로 바꿉니다. */
+    private fun applyKeyVisibility(show: Boolean) {
+        val masked = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val plain = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        etGeminiKey.inputType = if (show) plain else masked
+        etGroqKey.inputType = if (show) plain else masked
+        try {
+            etGeminiKey.setSelection(etGeminiKey.text.length)
+            etGroqKey.setSelection(etGroqKey.text.length)
+        } catch (e: Exception) {
+            // 커서 위치 조정 실패는 무시합니다.
+        }
+    }
+
+    private fun onProviderModeClicked(mode: String) {
+        GeminiPrefs.setProviderMode(this, mode)
+        refreshProviderModeUi()
+        val message = getString(R.string.log_provider_mode_set_fmt, providerModeLabel(mode))
+        VoicePilotLog.add(message)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun providerModeLabel(mode: String): String = when (mode) {
+        GeminiPrefs.MODE_FAILOVER_GEMINI_FIRST -> getString(R.string.provider_mode_failover)
+        GeminiPrefs.MODE_GEMINI_ONLY -> getString(R.string.provider_mode_gemini_only)
+        GeminiPrefs.MODE_GROQ_ONLY -> getString(R.string.provider_mode_groq_only)
+        else -> getString(R.string.provider_mode_alternate)
+    }
+
+    private fun refreshProviderModeUi() {
+        val current = GeminiPrefs.getProviderMode(this)
+        val selectedId = when (current) {
+            GeminiPrefs.MODE_FAILOVER_GEMINI_FIRST -> R.id.btnModeFailover
+            GeminiPrefs.MODE_GEMINI_ONLY -> R.id.btnModeGeminiOnly
+            GeminiPrefs.MODE_GROQ_ONLY -> R.id.btnModeGroqOnly
+            else -> R.id.btnModeAlternate
+        }
+        for ((id, button) in listOf(
+            R.id.btnModeAlternate to btnModeAlternate,
+            R.id.btnModeFailover to btnModeFailover,
+            R.id.btnModeGeminiOnly to btnModeGeminiOnly,
+            R.id.btnModeGroqOnly to btnModeGroqOnly
+        )) {
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (id == selectedId) R.color.ok else R.color.primary)
+            )
+        }
+        val geminiKey = getString(if (GeminiPrefs.hasApiKey(this)) R.string.key_set else R.string.key_missing)
+        val groqKey = getString(if (GeminiPrefs.hasGroqApiKey(this)) R.string.key_set else R.string.key_missing)
+        tvProviderModeStatus.text = getString(
+            R.string.provider_mode_status_fmt,
+            providerModeLabel(current),
+            geminiKey,
+            groqKey
+        )
+        tvProviderModeStatus.setTextColor(
+            getColor(if (GeminiPrefs.hasAnyKey(this)) R.color.ok else R.color.text_secondary)
+        )
+        updateGeminiStatus()
+        updateGroqStatus()
     }
 
     /** 화면 캡처 세션(세션 유지) 시작: 동의를 받은 뒤 ScreenCaptureService 를 세션 모드로 시작합니다. */
@@ -466,8 +678,7 @@ class MainActivity : Activity() {
             VoicePilotLog.add(getString(R.string.log_gemini_question_empty))
             return
         }
-        val apiKey = GeminiPrefs.getApiKey(this)
-        if (apiKey.isEmpty()) {
+        if (!AiRouter.hasAnyKey(this)) {
             Toast.makeText(this, R.string.toast_gemini_no_key, Toast.LENGTH_LONG).show()
             VoicePilotLog.add(getString(R.string.log_gemini_no_key))
             return
@@ -481,13 +692,11 @@ class MainActivity : Activity() {
         btnGeminiAskText.isEnabled = false
         tvGeminiAnswer.text = getString(R.string.gemini_answer_thinking)
 
-        val model = GeminiPrefs.getModel(this)
         val uiTree = VoicePilotAccessibilityService.dumpCurrentUi(this)
         val captureActive = ScreenCaptureService.isSessionActive()
         VoicePilotLog.add(
             getString(
-                R.string.log_gemini_request_fmt,
-                model,
+                R.string.log_ai_request_fmt,
                 getString(R.string.common_off),
                 getString(if (captureActive) R.string.common_on else R.string.common_off),
                 uiTree.length
@@ -507,10 +716,10 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 null
             }
-            GeminiClient.ask(
+            // 0.5.4: 선택한 제공자 모드(번갈아 쓰기·폴백·전용)에 따라 Gemini 또는 Groq 로 보냅니다.
+            AiRouter.ask(
+                this,
                 GeminiClient.Query(
-                    apiKey = apiKey,
-                    model = model,
                     questionText = question,
                     screenshotJpeg = shot,
                     uiTree = uiTree,
@@ -546,7 +755,7 @@ class MainActivity : Activity() {
         }
 
         val sb = StringBuilder(
-            GeminiClient.formatWithHeard(heard, speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) })
+            GeminiClient.formatWithHeard(heard, speech.ifEmpty { getString(R.string.overlay_ai_empty_reply) }, reply.provider)
         )
         val actions = reply.actionsJson
         if (actions.isNotEmpty()) {
@@ -779,7 +988,7 @@ class MainActivity : Activity() {
         // Live 모델 칸의 내용을 먼저 저장합니다.
         GeminiPrefs.saveLiveModel(this, etGeminiLiveModel.text.toString())
         etGeminiLiveModel.setText(GeminiPrefs.getLiveModel(this))
-        if (!GeminiPrefs.hasApiKey(this)) {
+        if (!AiRouter.hasAnyKey(this)) {
             Toast.makeText(this, R.string.toast_gemini_no_key, Toast.LENGTH_LONG).show()
             VoicePilotLog.add(getString(R.string.log_gemini_no_key))
             return

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 한국어 (기기 언어가 한국어일 때 자동 사용) -->
 <resources>
-    <string name="app_name">VoicePilot</string>
-    <string name="accessibility_service_label">VoicePilot 화면 읽기·터치</string>
-    <string name="accessibility_service_description">VoicePilot이 현재 화면의 버튼·글자를 읽고, 대신 터치·스와이프·스크롤·입력·앱 열기를 할 수 있게 합니다. (4단계: 화면 읽기·로컬 동작·Gemini AI 질문·핸즈프리 음성 조작)</string>
+    <string name="app_name">NoahVoice</string>
+    <string name="accessibility_service_label">NoahVoice 화면 읽기·터치</string>
+    <string name="accessibility_service_description">NoahVoice가 현재 화면의 버튼·글자를 읽고, 대신 터치·스와이프·스크롤·입력·앱 열기를 할 수 있게 합니다. (4단계: 화면 읽기·로컬 동작·Gemini AI 질문·핸즈프리 음성 조작)</string>
 
     <!-- 메인 화면 -->
-    <string name="main_title">VoicePilot · 4단계</string>
+    <string name="main_title">NoahVoice · 4단계</string>
     <string name="main_subtitle">말로 폰을 조작하는 비서 앱입니다. 아래 권한을 켜고 Gemini API 키를 저장한 뒤, 4단계의 버튼 없는 핸즈프리 모드를 시작하거나 3단계 카드에서 말·텍스트로 물어보세요.</string>
 
     <string name="section1_title">1. 다른 앱 위에 표시 (플로팅 버튼)</string>
     <string name="btn_open_overlay_settings">다른 앱 위에 표시 설정 열기</string>
 
     <string name="section2_title">2. 접근성 서비스 (화면 읽기·터치)</string>
-    <string name="section2_hint">설정 목록에서 VoicePilot 화면 읽기·터치를 찾아 켜 주세요.</string>
+    <string name="section2_hint">설정 목록에서 NoahVoice 화면 읽기·터치를 찾아 켜 주세요.</string>
     <string name="btn_open_accessibility_settings">접근성 설정 열기</string>
 
     <string name="section3_title">3. 마이크 · 알림 권한</string>
@@ -23,13 +23,13 @@
     <string name="section4_hint">누르면 화면 공유 동의 창이 뜹니다. 지금 시작을 누르면 화면을 1장 캡처해 크기만 확인하고 바로 끝납니다.</string>
     <string name="btn_capture_test">화면 캡처 1회 테스트</string>
 
-    <string name="section5_title">플로팅 컨트롤러 (다른 앱 위의 작은 VP 버블)</string>
+    <string name="section5_title">플로팅 컨트롤러 (다른 앱 위의 작은 NV 버블)</string>
     <string name="btn_floating_start">플로팅 컨트롤러 시작</string>
     <string name="btn_floating_stop">플로팅 컨트롤러 중지</string>
 
     <string name="section6_title">접근성 UI 트리 읽기 테스트</string>
     <string name="btn_ui_scan_test">지금 화면 UI 읽기</string>
-    <string name="section6_hint">팁: 다른 앱을 연 상태에서 VP 버블을 눌러 패널을 펼치고 UI 스캔 버튼을 누르면 그 앱 화면을 읽습니다. 결과는 아래 로그에도 남습니다.</string>
+    <string name="section6_hint">팁: 다른 앱을 연 상태에서 NV 버블을 눌러 패널을 펼치고 UI 스캔 버튼을 누르면 그 앱 화면을 읽습니다. 결과는 아래 로그에도 남습니다.</string>
 
     <!-- 2단계 로컬 동작 테스트 -->
     <string name="step2_section_title">2단계 로컬 동작 테스트 (박수·스크롤·앱 열기·입력)</string>
@@ -45,7 +45,7 @@
     <string name="label_type_test">입력 테스트 (결과 칸을 먼저 눌러 커서를 두세요)</string>
     <string name="hint_type_source">입력할 글자</string>
     <string name="hint_type_target">여기를 눌러 커서를 둔 뒤 입력 테스트를 누르세요</string>
-    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="type_test_default_text">Hello NoahVoice 123</string>
     <string name="btn_type_test">입력 테스트</string>
 
     <string name="section7_title">실행 로그</string>
@@ -60,7 +60,7 @@
     <string name="status_permissions_fmt">마이크: %1$s   알림: %2$s</string>
     <string name="permission_granted">허용 ✅</string>
     <string name="permission_denied">안 됨 ❌</string>
-    <string name="status_floating_on">상태: 실행 중 ✅ (VP 버블을 누르면 펼쳐지고, 끌면 이동합니다)</string>
+    <string name="status_floating_on">상태: 실행 중 ✅ (NV 버블을 누르면 펼쳐지고, 끌면 이동합니다)</string>
     <string name="status_floating_off">상태: 중지됨</string>
     <string name="status_floating_starting">상태: 시작 중…</string>
     <string name="placeholder_audio_idle">마이크 감지: 꺼짐</string>
@@ -70,9 +70,9 @@
     <string name="audio_status_sound_fmt">마이크 감지: 소리 감지 중 🟢 (레벨 %1$d%%)</string>
 
     <!-- 플로팅 버블·패널 -->
-    <string name="overlay_bubble_label">VP</string>
-    <string name="overlay_bubble_desc">VoicePilot 미니 버블. 눌러서 펼치고, 끌어서 옮기세요.</string>
-    <string name="overlay_drag_handle">⠿ VoicePilot  (끌어서 이동)</string>
+    <string name="overlay_bubble_label">NV</string>
+    <string name="overlay_bubble_desc">NoahVoice 미니 버블. 눌러서 펼치고, 끌어서 옮기세요.</string>
+    <string name="overlay_drag_handle">⠿ NoahVoice  (끌어서 이동)</string>
     <string name="overlay_ready">대기 중</string>
     <string name="overlay_scanning">화면 읽는 중…</string>
     <string name="btn_scan_short">UI 스캔</string>
@@ -89,21 +89,21 @@
     <string name="overlay_action_failed">실행 실패 (접근성 서비스를 켜 주세요)</string>
     <string name="overlay_clap_scrolled">박수 감지 → 아래로 스크롤 ↓</string>
     <string name="overlay_clap_scroll_failed">박수 감지 (스크롤 실패: 접근성 서비스 확인)</string>
-    <string name="overlay_channel_name">VoicePilot 플로팅 컨트롤러</string>
+    <string name="overlay_channel_name">NoahVoice 플로팅 컨트롤러</string>
     <string name="overlay_channel_desc">플로팅 버블과 마이크 감지 상태 표시</string>
-    <string name="overlay_notification_title">VoicePilot 플로팅 컨트롤러</string>
+    <string name="overlay_notification_title">NoahVoice 플로팅 컨트롤러</string>
     <string name="overlay_notification_text">플로팅 버튼이 화면에 떠 있습니다.</string>
     <string name="overlay_notification_text_mic">플로팅 버튼과 마이크 소리 감지가 켜져 있습니다. 녹음은 저장하지 않습니다.</string>
 
     <!-- 화면 캡처 서비스 -->
-    <string name="capture_channel_name">VoicePilot 화면 캡처</string>
+    <string name="capture_channel_name">NoahVoice 화면 캡처</string>
     <string name="capture_channel_desc">화면 캡처 테스트 상태 표시</string>
-    <string name="capture_notification_title">VoicePilot 화면 캡처</string>
+    <string name="capture_notification_title">NoahVoice 화면 캡처</string>
     <string name="capture_notification_preparing">화면 캡처 준비 중…</string>
     <string name="capture_notification_waiting">화면 캡처 중… (첫 프레임을 기다리는 중)</string>
 
     <!-- 토스트 -->
-    <string name="toast_accessibility_hint">목록에서 VoicePilot 화면 읽기·터치를 찾아 켜 주세요.</string>
+    <string name="toast_accessibility_hint">목록에서 NoahVoice 화면 읽기·터치를 찾아 켜 주세요.</string>
     <string name="toast_permissions_already">마이크와 알림 권한이 이미 허용되어 있습니다.</string>
     <string name="toast_overlay_first">먼저 다른 앱 위에 표시 권한을 켜 주세요.</string>
     <string name="toast_floating_already_running">이미 플로팅 컨트롤러가 떠 있습니다.</string>
@@ -180,19 +180,62 @@
     <string name="common_off">꺼짐</string>
 
     <!-- Step 3 · Gemini API settings -->
-    <string name="step3_api_title">3단계 · Gemini API 설정</string>
+    <string name="step3_api_title">Gemini API 설정</string>
     <string name="label_gemini_key">Gemini API 키 (이 폰에만 저장됩니다)</string>
     <string name="hint_gemini_key">Gemini API 키 붙여넣기 (AIza…)</string>
     <string name="label_gemini_model">모델 (기본: gemini-3.5-flash-lite)</string>
     <string name="hint_gemini_model">gemini-3.5-flash-lite</string>
     <string name="step3_api_hint">키는 앱 코드에 적지 않으며 이 폰의 비공개 저장소에만 저장됩니다. 질문할 때만 화면 이미지와 음성 질문이 Google Gemini API 로 전송됩니다.</string>
-    <string name="btn_gemini_save">API 키 저장</string>
-    <string name="btn_gemini_test">API 연결 테스트</string>
-    <string name="gemini_status_empty">아직 저장된 API 키가 없습니다.</string>
+    <string name="btn_gemini_save">Gemini 키 저장</string>
+    <string name="btn_gemini_test">Gemini 테스트</string>
+    <string name="gemini_status_empty">아직 저장된 Gemini API 키가 없습니다.</string>
     <string name="gemini_status_saved_fmt">API 키 저장됨: %1$s   모델: %2$s</string>
-    <string name="gemini_status_testing">연결 테스트 중…</string>
+    <string name="gemini_status_testing">Gemini 테스트 중…</string>
     <string name="gemini_status_ok_fmt">연결 성공 ✅ (모델: %1$s, 답: %2$s)</string>
     <string name="gemini_status_fail_fmt">연결 실패 ❌ %1$s</string>
+
+    <!-- 0.5.4: Groq API 설정 · AI 제공자 번갈아 쓰기 · 연결 테스트 -->
+    <string name="groq_api_title">Groq API 설정</string>
+    <string name="label_groq_key">Groq API 키 (이 폰에만 저장)</string>
+    <string name="hint_groq_key">Groq API 키 붙여넣기 (gsk_…)</string>
+    <string name="label_groq_model">Groq 모델 (기본: openai/gpt-oss-120b)</string>
+    <string name="hint_groq_model">openai/gpt-oss-120b</string>
+    <string name="groq_api_hint">키는 이 폰의 비공개 저장소에만 저장됩니다. Groq 차례에는 음성을 Groq Whisper(whisper-large-v3-turbo)로 받아쓰고 화면 UI 글자로 답합니다 — 스크린샷은 Gemini에만 보냅니다.</string>
+    <string name="btn_groq_save">Groq 키 저장</string>
+    <string name="btn_groq_test">Groq 테스트</string>
+    <string name="groq_status_empty">아직 저장된 Groq API 키가 없습니다.</string>
+    <string name="groq_status_saved_fmt">Groq API 키 저장됨: %1$s   모델: %2$s</string>
+    <string name="groq_status_testing">Groq 테스트 중…</string>
+    <string name="toast_groq_key_empty">Groq API 키를 먼저 입력하세요.</string>
+    <string name="toast_groq_key_saved">Groq API 키 저장됨</string>
+    <string name="toast_groq_test_fail">Groq 연결 실패 — 상태와 로그를 확인하세요</string>
+    <string name="log_groq_key_saved">Groq API 키 저장됨 (모델: %1$s)</string>
+    <string name="log_groq_test_start">Groq API 연결 테스트 중 (모델: %1$s)…</string>
+    <string name="log_groq_test_ok_fmt">Groq API 연결 성공 (모델: %1$s, 답: %2$s)</string>
+    <string name="log_groq_test_fail_fmt">Groq API 연결 실패: %1$s</string>
+    <string name="label_show_api_keys">API 키 보기</string>
+    <string name="ai_test_ok_fmt">OK · %1$s · %2$dms</string>
+    <string name="provider_mode_title">AI 제공자 번갈아 쓰기</string>
+    <string name="provider_mode_alternate">자동 번갈아</string>
+    <string name="provider_mode_failover">Gemini 먼저(폴백)</string>
+    <string name="provider_mode_gemini_only">Gemini만</string>
+    <string name="provider_mode_groq_only">Groq만</string>
+    <string name="provider_mode_hint">자동 번갈아: 요청마다 Gemini → Groq → Gemini 순서로 번갈아 쓰고, 키가 없거나 실패(503·429·408·시간초과)하면 다른 제공자로 자동 대체합니다. Gemini 먼저: Gemini를 먼저 쓰고 오류가 나면 Groq로 넘어갑니다. Groq 차례의 음성 명령은 Groq Whisper로 먼저 받아씁니다. 실행 로그와 말풍선에 [Gemini] 또는 [Groq]로 어느 쪽이 답했는지 표시됩니다.</string>
+    <string name="provider_mode_status_fmt">현재 모드: %1$s · Gemini 키 %2$s · Groq 키 %3$s</string>
+    <string name="key_set">저장됨 ✅</string>
+    <string name="key_missing">없음 ❌</string>
+    <string name="log_provider_mode_set_fmt">AI 제공자 모드: %1$s</string>
+    <string name="log_ai_request_fmt">AI 질문 · 음성 오디오: %1$s · 스크린샷: %2$s · UI 트리: %3$d자</string>
+    <string name="log_ai_turn_fmt">AI 응답 · [%1$s] %2$s · %3$dms</string>
+    <string name="log_ai_failover_fmt">[%1$s] 실패(%2$s) → [%3$s] 시도</string>
+    <string name="log_groq_transcribe_fmt">[Groq] Whisper 받아쓰기: %1$d자 · %2$dms</string>
+    <string name="log_groq_transcribe_fail_fmt">[Groq] Whisper 받아쓰기 실패: %1$s</string>
+    <string name="ai_error_missing_gemini_key">Gemini API 키가 없습니다</string>
+    <string name="ai_error_missing_groq_key">Groq API 키가 없습니다</string>
+    <string name="ai_error_groq_transcribe_fmt">Groq 음성 받아쓰기 실패: %1$s</string>
+    <string name="ai_error_unknown">알 수 없는 오류</string>
+    <string name="hf_reason_rotate_vad">제공자 번갈아 쓰기용 VAD 모드</string>
+    <string name="log_hf_vad_direct_fmt">VAD 연속 모드를 바로 시작합니다 (%1$s)</string>
 
     <!-- Step 3 · Gemini test (text question + screen capture session) -->
     <string name="step3_section_title">3단계 Gemini 테스트 (텍스트 질문 + 화면)</string>
@@ -214,8 +257,8 @@
     <string name="overlay_recording_progress_fmt">녹음 중… %1$.1f초 (다시 누르면 전송)</string>
     <string name="overlay_recording_stopped_auto">8초가 되어 녹음을 마치고 Gemini 로 보냅니다</string>
     <string name="overlay_recording_too_short">녹음이 너무 짧습니다. Ask AI 를 누르고 조금 더 길게 말해 주세요.</string>
-    <string name="overlay_thinking_status">생각 중… (Gemini 에 묻는 중)</string>
-    <string name="overlay_ai_no_key">Gemini API 키가 없습니다 (앱의 Gemini 설정 카드에서 저장하세요)</string>
+    <string name="overlay_thinking_status">생각 중… (AI에게 묻는 중)</string>
+    <string name="overlay_ai_no_key">Gemini 또는 Groq API 키가 없습니다 (앱 설정에서 저장하세요)</string>
     <string name="overlay_ai_mic_needed">말로 묻으려면 마이크 권한이 필요합니다</string>
     <string name="overlay_ai_error_fmt">AI 오류: %1$s</string>
     <string name="overlay_ai_empty_reply">(Gemini 가 빈 답변을 보냈습니다)</string>
@@ -237,7 +280,7 @@
     <string name="toast_gemini_test_fail">API 연결 실패 — 상태와 로그를 확인하세요</string>
     <string name="toast_gemini_busy">지금 답을 기다리는 중입니다. 잠시 후 다시 시도하세요.</string>
     <string name="toast_gemini_question_empty">먼저 질문을 입력해 주세요.</string>
-    <string name="toast_gemini_no_key">먼저 Gemini API 키를 저장해 주세요.</string>
+    <string name="toast_gemini_no_key">먼저 Gemini 또는 Groq API 키를 저장해 주세요.</string>
 
     <!-- Step 3 · Gemini / voice recorder / TTS logs -->
     <string name="log_gemini_key_empty">먼저 Gemini API 키를 입력해 주세요.</string>
@@ -245,7 +288,7 @@
     <string name="log_gemini_test_start">Gemini API 연결 테스트 중 (모델: %1$s)…</string>
     <string name="log_gemini_test_ok_fmt">Gemini API 연결 성공 (모델: %1$s, 답: %2$s)</string>
     <string name="log_gemini_test_fail_fmt">Gemini API 연결 실패: %1$s</string>
-    <string name="log_gemini_no_key">Gemini API 키가 없습니다. 앱의 Gemini API 설정 카드에서 저장하세요.</string>
+    <string name="log_gemini_no_key">Gemini 또는 Groq API 키가 없습니다. 앱의 AI 설정 카드에서 저장하세요.</string>
     <string name="log_gemini_question_empty">먼저 질문을 입력해 주세요.</string>
     <string name="log_gemini_request_fmt">Gemini 질문 (%1$s) · 음성 오디오: %2$s · 스크린샷: %3$s · UI 트리: %4$d자</string>
     <string name="log_gemini_reply_fmt">Gemini 답변 [%1$s]: %2$s</string>
@@ -263,8 +306,8 @@
 
     <!-- Step 4 · Button-free hands-free mode -->
     <string name="step4_section_title">4단계 · 버튼 없는 핸즈프리 모드</string>
-    <string name="step4_section_hint">핸즈프리 모드를 한 번 켜 두면 버튼을 누르지 않고 말만 하면 됩니다. VoicePilot이 듣고, 화면을 보고, 폰을 조작(터치·스크롤·입력·앱 실행·뒤로·홈)하며 말로 대답합니다. 10분이 지나면 스스로 꺼집니다.</string>
-    <string name="step4_section_hint2">안전장치: 10분 후 자동 종료 · 은행·결제·비밀번호 앱이 앞에 있으면 화면 전송과 조작을 자동으로 멈춤 · VP 버블을 길게 누르거나 정지를 누르면 언제든 즉시 종료.</string>
+    <string name="step4_section_hint">핸즈프리 모드를 한 번 켜 두면 버튼을 누르지 않고 말만 하면 됩니다. NoahVoice가 듣고, 화면을 보고, 폰을 조작(터치·스크롤·입력·앱 실행·뒤로·홈)하며 말로 대답합니다. 10분이 지나면 스스로 꺼집니다.</string>
+    <string name="step4_section_hint2">안전장치: 10분 후 자동 종료 · 은행·결제·비밀번호 앱이 앞에 있으면 화면 전송과 조작을 자동으로 멈춤 · NV 버블을 길게 누르거나 정지를 누르면 언제든 즉시 종료.</string>
     <string name="label_live_model">Live 모델 (WebSocket, 기본: gemini-2.5-flash-native-audio-preview-09-2025)</string>
     <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
     <string name="step4_live_model_hint">Live 연결이 안 되거나 4초 안에 응답이 없으면 자동으로 VAD 연속 모드(위 3단계 모델 사용)로 전환합니다.</string>
@@ -310,7 +353,7 @@
     <string name="log_hf_live_screen_fmt">Live 화면 전송 시작: JPEG %1$d KB (1초마다)</string>
     <string name="log_hf_fallback_fmt">Live 사용 불가(%1$s) → VAD 연속 모드로 자동 전환</string>
     <string name="log_hf_vad_started">VAD 연속 모드 시작 (버튼 없이 말소리 감지 대기)</string>
-    <string name="log_hf_vad_sending_fmt">VAD 발화 감지 → Gemini 로 전송 (WAV %1$d KB, 모델: %2$s)</string>
+    <string name="log_hf_vad_sending_fmt">VAD 음성 감지 → AI로 전송 (WAV %1$d KB, 대상: %2$s)</string>
     <string name="log_hf_heard_fmt">들린 말: %1$s</string>
     <string name="log_hf_stop_by_voice_fmt">정지 명령 감지(%1$s) → 핸즈프리 종료</string>
     <string name="log_hf_barge_in">사용자 목소리 감지 → 모델 목소리 끊기 (Barge-in)</string>
@@ -338,7 +381,7 @@
     <string name="update_status_downloading_unknown">내려받는 중…</string>
     <string name="update_status_downloaded">내려받기 완료 — 설치 화면을 엽니다</string>
     <string name="update_status_download_failed_fmt">내려받기 실패: %1$s</string>
-    <string name="update_status_need_install_permission">설치 권한이 필요합니다 — 설정에서 VoicePilot의 \'출처를 알 수 없는 앱 설치\'를 허용한 뒤 돌아와 주세요.</string>
+    <string name="update_status_need_install_permission">설치 권한이 필요합니다 — 설정에서 NoahVoice의 \'출처를 알 수 없는 앱 설치\'를 허용한 뒤 돌아와 주세요.</string>
     <string name="update_status_install_failed">설치 화면을 열지 못했습니다</string>
     <string name="update_rules_fmt">원격 규칙 적용됨 — 앱 별칭 %1$d개 · 추가 규칙 %2$d자</string>
     <string name="update_rules_offline_fmt">저장된 규칙 사용 중 (%1$s)</string>
@@ -375,7 +418,7 @@
     <string name="log_hf_focus_duck">발화 감지 → 미디어 소리 줄임 (오디오 포커스 duck)</string>
     <string name="log_hf_focus_pause">1회 듣기를 위해 미디어 일시정지 (오디오 포커스 transient)</string>
     <string name="log_hf_focus_release">대기 복귀 → 미디어 포커스 해제 (소리 복구)</string>
-    <string name="overlay_handsfree_doubletap_hint">팁: 핸즈프리 중 VP 버블을 두 번 톡톡 → 유튜브 소리를 줄이고 바로 듣기</string>
+    <string name="overlay_handsfree_doubletap_hint">팁: 핸즈프리 중 NV 버블을 두 번 톡톡 → 유튜브 소리를 줄이고 바로 듣기</string>
 
     <!-- 4.2 · 내 명령 언어 -->
     <string name="label_command_language">내 명령 언어</string>
@@ -396,7 +439,7 @@
     <string name="battery_opt_status_on">배터리 제한 없음: 허용됨 ✅ — 화면이 꺼져도 계속 대기합니다</string>
     <string name="battery_opt_status_off">배터리 제한 없음: 아직 허용 안 됨 — 화면이 꺼지면 멈출 수 있습니다</string>
     <string name="btn_open_battery_settings">배터리 제한 없음 설정 열기</string>
-    <string name="screen_off_keep_hint">핸즈프리 중에는 화면이 꺼져도 CPU와 마이크가 계속 깨어 있도록 유지합니다. 이 버튼을 눌러 목록에서 VoicePilot을 찾아 \'제한 없음(배터리 최적화 제외)\'으로 바꿔 주세요. 삼성: 설정 → 배터리 → 백그라운드 사용 제한 → 절대 절전 앱에서 제외</string>
+    <string name="screen_off_keep_hint">핸즈프리 중에는 화면이 꺼져도 CPU와 마이크가 계속 깨어 있도록 유지합니다. 이 버튼을 눌러 목록에서 NoahVoice를 찾아 \'제한 없음(배터리 최적화 제외)\'으로 바꿔 주세요. 삼성: 설정 → 배터리 → 백그라운드 사용 제한 → 절대 절전 앱에서 제외</string>
     <string name="battery_settings_open_failed">설정 화면을 열지 못했습니다. 설정 앱에서 배터리 → 백그라운드 사용 제한을 직접 찾아 주세요.</string>
     <string name="log_battery_settings_opened">배터리 최적화 제외 설정 화면 열기</string>
 

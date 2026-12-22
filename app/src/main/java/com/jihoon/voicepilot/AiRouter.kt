@@ -1,0 +1,206 @@
+package com.jihoon.voicepilot
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * NoahVoice 0.5.4: Gemini 와 Groq 를 번갈아 쓰거나 자동으로 대체하는 라우터.
+ *
+ * 모드 (GeminiPrefs.getProviderMode):
+ *  - AUTO_ALTERNATE (기본): 턴마다 Gemini → Groq → Gemini … 번갈아 쓰고,
+ *    키가 없거나 실패하면 다른 제공자로 자동 대체합니다.
+ *  - FAILOVER_GEMINI_FIRST: Gemini 를 먼저 쓰고 오류(503·429·시간초과 등)면 Groq 로 넘어갑니다.
+ *  - GEMINI_ONLY: Gemini 만 사용합니다.
+ *  - GROQ_ONLY: Groq 만 사용합니다. (음성은 Groq Whisper 로 먼저 받아쓰기)
+ *
+ * Groq 차례에 음성이 들어오면 Groq Whisper(whisper-large-v3-turbo)로 받아쓴 뒤
+ * 받아쓴 글자 + UI 트리를 Groq 채팅으로 보냅니다. 받아쓰기에 실패하면 다음 제공자(Gemini)로 넘어갑니다.
+ */
+object AiRouter {
+
+    const val PROVIDER_GEMINI = "gemini"
+    const val PROVIDER_GROQ = "groq"
+
+    /** 연결 테스트 결과 (Gemini · Groq 공통) */
+    data class TestResult(
+        val ok: Boolean,
+        val model: String,
+        val latencyMs: Long,
+        val replyText: String = "",
+        val error: String? = null
+    )
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Gemini 또는 Groq API 키가 하나라도 저장되어 있는지 */
+    fun hasAnyKey(context: Context): Boolean = GeminiPrefs.hasAnyKey(context)
+
+    /**
+     * 핸즈프리 시작 때 Gemini Live WebSocket(엔진 A)을 시도할지 결정합니다.
+     * - Groq 전용 모드이거나 Gemini 키가 없으면 VAD 경로에서 라우터를 씁니다.
+     * - 자동 번갈아 모드에서 Groq 키까지 있으면 턴마다 번갈아 쓰기 위해 VAD 경로를 씁니다.
+     */
+    fun shouldUseGeminiLive(context: Context): Boolean {
+        if (!GeminiPrefs.hasApiKey(context)) return false
+        val mode = GeminiPrefs.getProviderMode(context)
+        if (mode == GeminiPrefs.MODE_GROQ_ONLY) return false
+        if (mode == GeminiPrefs.MODE_AUTO_ALTERNATE && GeminiPrefs.hasGroqApiKey(context)) return false
+        return true
+    }
+
+    /** 이번 턴에 시도할 제공자 순서. 첫 번째가 주 제공자이고 나머지는 실패 시 폴백입니다. */
+    fun providersForTurn(context: Context): List<String> {
+        val hasGemini = GeminiPrefs.hasApiKey(context)
+        val hasGroq = GeminiPrefs.hasGroqApiKey(context)
+        return when (GeminiPrefs.getProviderMode(context)) {
+            GeminiPrefs.MODE_GEMINI_ONLY -> listOf(PROVIDER_GEMINI)
+            GeminiPrefs.MODE_GROQ_ONLY -> listOf(PROVIDER_GROQ)
+            GeminiPrefs.MODE_FAILOVER_GEMINI_FIRST -> when {
+                hasGemini && hasGroq -> listOf(PROVIDER_GEMINI, PROVIDER_GROQ)
+                hasGemini -> listOf(PROVIDER_GEMINI)
+                hasGroq -> listOf(PROVIDER_GROQ)
+                else -> listOf(PROVIDER_GEMINI)
+            }
+            else -> { // MODE_AUTO_ALTERNATE
+                when {
+                    hasGemini && hasGroq -> {
+                        // 첫 턴은 Gemini, 다음 턴은 Groq … (턴마다 카운터를 하나씩 올립니다)
+                        if (GeminiPrefs.consumeAlternateStartsGroq(context)) {
+                            listOf(PROVIDER_GROQ, PROVIDER_GEMINI)
+                        } else {
+                            listOf(PROVIDER_GEMINI, PROVIDER_GROQ)
+                        }
+                    }
+                    hasGemini -> listOf(PROVIDER_GEMINI)
+                    hasGroq -> listOf(PROVIDER_GROQ)
+                    else -> listOf(PROVIDER_GEMINI)
+                }
+            }
+        }
+    }
+
+    /**
+     * 질문 한 건을 백그라운드 스레드에서 처리하고 메인 스레드의 [callback] 으로 돌려줍니다.
+     * query.apiKey / query.model 은 무시하고 지금 설정된 제공자 키·모델을 사용합니다.
+     */
+    fun ask(context: Context, query: GeminiClient.Query, callback: (GeminiClient.Reply) -> Unit) {
+        val appContext = context.applicationContext
+        val thread = Thread({
+            val reply = try {
+                routeBlocking(appContext, query)
+            } catch (e: Exception) {
+                GeminiClient.Reply(false, error = e.message ?: e.javaClass.simpleName)
+            }
+            mainHandler.post { callback(reply) }
+        }, "NoahVoiceAiRouter")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun routeBlocking(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
+        val order = providersForTurn(context)
+        var lastError = context.getString(R.string.ai_error_unknown)
+        var lastProvider = order.firstOrNull() ?: PROVIDER_GEMINI
+        var lastModel = ""
+        for ((index, provider) in order.withIndex()) {
+            val started = System.nanoTime()
+            val result = when (provider) {
+                PROVIDER_GROQ -> askGroq(context, query)
+                else -> askGemini(context, query)
+            }
+            val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+            if (result.ok) {
+                val tagged = result.copy(provider = provider, latencyMs = elapsedMs)
+                VoicePilotLog.add(
+                    context.getString(
+                        R.string.log_ai_turn_fmt,
+                        providerLabel(provider),
+                        tagged.model.ifEmpty { providerLabel(provider) },
+                        elapsedMs
+                    )
+                )
+                return tagged
+            }
+            lastError = result.error ?: context.getString(R.string.ai_error_unknown)
+            lastProvider = provider
+            lastModel = result.model
+            val next = order.getOrNull(index + 1)
+            if (next != null) {
+                VoicePilotLog.add(
+                    context.getString(
+                        R.string.log_ai_failover_fmt,
+                        providerLabel(provider),
+                        lastError,
+                        providerLabel(next)
+                    )
+                )
+            }
+        }
+        return GeminiClient.Reply(false, error = lastError, provider = lastProvider, model = lastModel)
+    }
+
+    fun providerLabel(provider: String): String = when (provider) {
+        PROVIDER_GROQ -> "Groq"
+        else -> "Gemini"
+    }
+
+    // ------------------------------------------------------------------ 제공자별 실행
+
+    private fun askGemini(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
+        val apiKey = GeminiPrefs.getApiKey(context)
+        if (apiKey.isEmpty()) {
+            return GeminiClient.Reply(false, error = context.getString(R.string.ai_error_missing_gemini_key))
+        }
+        val model = GeminiPrefs.getModel(context)
+        val reply = GeminiClient.askSync(query.copy(apiKey = apiKey, model = model))
+        return if (reply.ok) reply.copy(model = model) else reply.copy(model = model)
+    }
+
+    private fun askGroq(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
+        val apiKey = GeminiPrefs.getGroqApiKey(context)
+        if (apiKey.isEmpty()) {
+            return GeminiClient.Reply(false, error = context.getString(R.string.ai_error_missing_groq_key))
+        }
+        val model = GeminiPrefs.getGroqModel(context)
+        var effectiveQuery = query
+        var transcriptForHeard: String? = null
+        val audio = query.audioWav
+        if (audio != null && audio.isNotEmpty()) {
+            val started = System.nanoTime()
+            val tr = GroqClient.transcribe(apiKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL)
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            if (!tr.ok || tr.text.isBlank()) {
+                val err = tr.error ?: context.getString(R.string.ai_error_unknown)
+                VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fail_fmt, err))
+                return GeminiClient.Reply(
+                    false,
+                    error = context.getString(R.string.ai_error_groq_transcribe_fmt, err),
+                    model = model
+                )
+            }
+            val transcript = tr.text.trim()
+            transcriptForHeard = transcript
+            VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, ms))
+            // 오디오 대신 받아쓴 글자를 질문 텍스트로 넣고 Groq 채팅으로 보냅니다.
+            val spokenPrompt = "The user's spoken words, transcribed from audio by speech recognition:\n\"$transcript\"\n" +
+                "Use this as the user's question and put the transcribed words in \"heard\"."
+            effectiveQuery = query.copy(
+                audioWav = null,
+                questionText = if (query.questionText.isNullOrBlank()) {
+                    spokenPrompt
+                } else {
+                    query.questionText + "\n" + spokenPrompt
+                }
+            )
+        }
+        val reply = GroqClient.chatSync(effectiveQuery, apiKey, model)
+        if (!reply.ok) return reply.copy(model = model)
+        var out = reply.copy(model = model)
+        // 모델이 heard 를 비워 두었으면 받아쓴 말을 heard 로 채웁니다. (정지 명령 감지·자막 표시에 필요)
+        if (out.heard.isBlank() && transcriptForHeard != null) {
+            out = out.copy(heard = transcriptForHeard.take(200))
+        }
+        return out
+    }
+}

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 日本語（端末の言語が日本語のときに自動で使われます） -->
 <resources>
-    <string name="app_name">VoicePilot</string>
-    <string name="accessibility_service_label">VoicePilot 画面読み取り・タップ</string>
-    <string name="accessibility_service_description">VoicePilot が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ4：画面読み取り・ローカル操作・Gemini AI 質問・ハンズフリー音声操作）</string>
+    <string name="app_name">NoahVoice</string>
+    <string name="accessibility_service_label">NoahVoice 画面読み取り・タップ</string>
+    <string name="accessibility_service_description">NoahVoice が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ4：画面読み取り・ローカル操作・Gemini AI 質問・ハンズフリー音声操作）</string>
 
     <!-- メイン画面 -->
-    <string name="main_title">VoicePilot · ステップ4</string>
+    <string name="main_title">NoahVoice · ステップ4</string>
     <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の権限をオンにして Gemini API キーを保存し、ステップ4のボタン不要ハンズフリーモードを開始するか、ステップ3カードで声や文字で聞いてみましょう。</string>
 
     <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
     <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
 
     <string name="section2_title">2. ユーザー補助サービス（画面の読み取り・タップ）</string>
-    <string name="section2_hint">設定の一覧で「VoicePilot 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="section2_hint">設定の一覧で「NoahVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
     <string name="btn_open_accessibility_settings">ユーザー補助設定を開く</string>
 
     <string name="section3_title">3. マイク・通知の権限</string>
@@ -23,13 +23,13 @@
     <string name="section4_hint">押すと画面共有の同意ダイアログが開きます。「今すぐ開始」を押すと、画面を1枚キャプチャしてサイズだけ確認し、すぐに終了します。</string>
     <string name="btn_capture_test">画面キャプチャを1回テスト</string>
 
-    <string name="section5_title">フローティングコントローラー（他のアプリの上の小さな VP バブル）</string>
+    <string name="section5_title">フローティングコントローラー（他のアプリの上の小さな NV バブル）</string>
     <string name="btn_floating_start">フローティングコントローラーを開始</string>
     <string name="btn_floating_stop">フローティングコントローラーを停止</string>
 
     <string name="section6_title">ユーザー補助 UI ツリー読み取りテスト</string>
     <string name="btn_ui_scan_test">今の画面の UI を読み取る</string>
-    <string name="section6_hint">ヒント：他のアプリを開いた状態で VP バブルを押してパネルを開き、「UI スキャン」を押すと、そのアプリの画面を読み取ります。結果は下のログにも残ります。</string>
+    <string name="section6_hint">ヒント：他のアプリを開いた状態で NV バブルを押してパネルを開き、「UI スキャン」を押すと、そのアプリの画面を読み取ります。結果は下のログにも残ります。</string>
 
     <!-- ステップ2 ローカル動作テスト -->
     <string name="step2_section_title">ステップ2 ローカル動作テスト（拍手・スクロール・アプリ起動・入力）</string>
@@ -45,7 +45,7 @@
     <string name="label_type_test">入力テスト（先に結果欄を押してカーソルを置いてください）</string>
     <string name="hint_type_source">入力する文字</string>
     <string name="hint_type_target">ここを押してカーソルを置き、「入力テスト」を押してください</string>
-    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="type_test_default_text">Hello NoahVoice 123</string>
     <string name="btn_type_test">入力テスト</string>
 
     <string name="section7_title">実行ログ</string>
@@ -60,7 +60,7 @@
     <string name="status_permissions_fmt">マイク：%1$s　通知：%2$s</string>
     <string name="permission_granted">許可 ✅</string>
     <string name="permission_denied">未許可 ❌</string>
-    <string name="status_floating_on">状態：実行中 ✅（VP バブルを押すと開き、ドラッグで移動）</string>
+    <string name="status_floating_on">状態：実行中 ✅（NV バブルを押すと開き、ドラッグで移動）</string>
     <string name="status_floating_off">状態：停止中</string>
     <string name="status_floating_starting">状態：開始中…</string>
     <string name="placeholder_audio_idle">マイク検知：オフ</string>
@@ -70,9 +70,9 @@
     <string name="audio_status_sound_fmt">マイク検知：音を検知中 🟢（レベル %1$d%%）</string>
 
     <!-- フローティングバブル・パネル -->
-    <string name="overlay_bubble_label">VP</string>
-    <string name="overlay_bubble_desc">VoicePilot ミニバブル。押して開き、ドラッグで移動します。</string>
-    <string name="overlay_drag_handle">⠿ VoicePilot（ドラッグで移動）</string>
+    <string name="overlay_bubble_label">NV</string>
+    <string name="overlay_bubble_desc">NoahVoice ミニバブル。押して開き、ドラッグで移動します。</string>
+    <string name="overlay_drag_handle">⠿ NoahVoice（ドラッグで移動）</string>
     <string name="overlay_ready">待機中</string>
     <string name="overlay_scanning">画面を読み取り中…</string>
     <string name="btn_scan_short">UI スキャン</string>
@@ -89,21 +89,21 @@
     <string name="overlay_action_failed">実行できません（ユーザー補助サービスをオンにしてください）</string>
     <string name="overlay_clap_scrolled">拍手を検知 → 下へスクロール ↓</string>
     <string name="overlay_clap_scroll_failed">拍手を検知（スクロール失敗：ユーザー補助サービスを確認）</string>
-    <string name="overlay_channel_name">VoicePilot フローティングコントローラー</string>
+    <string name="overlay_channel_name">NoahVoice フローティングコントローラー</string>
     <string name="overlay_channel_desc">フローティングバブルとマイク検知の状態表示</string>
-    <string name="overlay_notification_title">VoicePilot フローティングコントローラー</string>
+    <string name="overlay_notification_title">NoahVoice フローティングコントローラー</string>
     <string name="overlay_notification_text">フローティングボタンが画面に表示されています。</string>
     <string name="overlay_notification_text_mic">フローティングボタンとマイクの音検知がオンです。録音は保存されません。</string>
 
     <!-- 画面キャプチャサービス -->
-    <string name="capture_channel_name">VoicePilot 画面キャプチャ</string>
+    <string name="capture_channel_name">NoahVoice 画面キャプチャ</string>
     <string name="capture_channel_desc">画面キャプチャテストの状態表示</string>
-    <string name="capture_notification_title">VoicePilot 画面キャプチャ</string>
+    <string name="capture_notification_title">NoahVoice 画面キャプチャ</string>
     <string name="capture_notification_preparing">画面キャプチャを準備中…</string>
     <string name="capture_notification_waiting">画面をキャプチャ中…（最初のフレームを待っています）</string>
 
     <!-- トースト -->
-    <string name="toast_accessibility_hint">一覧で「VoicePilot 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="toast_accessibility_hint">一覧で「NoahVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
     <string name="toast_permissions_already">マイクと通知の権限はすでに許可されています。</string>
     <string name="toast_overlay_first">先に「他のアプリの上に表示」の権限をオンにしてください。</string>
     <string name="toast_floating_already_running">フローティングコントローラーはすでに表示されています。</string>
@@ -180,19 +180,62 @@
     <string name="common_off">オフ</string>
 
     <!-- Step 3 · Gemini API settings -->
-    <string name="step3_api_title">ステップ3 · Gemini API 設定</string>
+    <string name="step3_api_title">Gemini API 設定</string>
     <string name="label_gemini_key">Gemini API キー（この端末にのみ保存）</string>
     <string name="hint_gemini_key">Gemini API キーを貼り付け（AIza…）</string>
     <string name="label_gemini_model">モデル（既定：gemini-3.5-flash-lite）</string>
     <string name="hint_gemini_model">gemini-3.5-flash-lite</string>
     <string name="step3_api_hint">キーはアプリのコードには書かれず、この端末の非公開ストレージにのみ保存されます。質問したときだけ、画面画像と音声の質問が Google の Gemini API に送信されます。</string>
-    <string name="btn_gemini_save">API キーを保存</string>
-    <string name="btn_gemini_test">API 接続テスト</string>
-    <string name="gemini_status_empty">保存された API キーはまだありません。</string>
+    <string name="btn_gemini_save">Gemini キーを保存</string>
+    <string name="btn_gemini_test">Gemini テスト</string>
+    <string name="gemini_status_empty">Gemini API キーはまだ保存されていません。</string>
     <string name="gemini_status_saved_fmt">API キー保存済み：%1$s　モデル：%2$s</string>
-    <string name="gemini_status_testing">接続をテスト中…</string>
+    <string name="gemini_status_testing">Gemini テスト中…</string>
     <string name="gemini_status_ok_fmt">接続成功 ✅（モデル：%1$s、返答：%2$s）</string>
     <string name="gemini_status_fail_fmt">接続失敗 ❌ %1$s</string>
+
+    <!-- 0.5.4: Groq API 設定 · AI プロバイダー切り替え · 接続テスト -->
+    <string name="groq_api_title">Groq API 設定</string>
+    <string name="label_groq_key">Groq API キー（このスマホにのみ保存）</string>
+    <string name="hint_groq_key">Groq API キーを貼り付け (gsk_…)</string>
+    <string name="label_groq_model">Groq モデル（既定: openai/gpt-oss-120b）</string>
+    <string name="hint_groq_model">openai/gpt-oss-120b</string>
+    <string name="groq_api_hint">キーはこのスマホの非公開ストレージにのみ保存されます。Groq のターンでは音声を Groq Whisper（whisper-large-v3-turbo）で文字起こしし、画面の UI テキストで答えます — スクリーンショットは Gemini にのみ送信します。</string>
+    <string name="btn_groq_save">Groq キーを保存</string>
+    <string name="btn_groq_test">Groq テスト</string>
+    <string name="groq_status_empty">Groq API キーはまだ保存されていません。</string>
+    <string name="groq_status_saved_fmt">Groq API キー保存済み: %1$s   モデル: %2$s</string>
+    <string name="groq_status_testing">Groq をテスト中…</string>
+    <string name="toast_groq_key_empty">先に Groq API キーを入力してください。</string>
+    <string name="toast_groq_key_saved">Groq API キーを保存しました</string>
+    <string name="toast_groq_test_fail">Groq の接続に失敗しました — 状態とログを確認してください</string>
+    <string name="log_groq_key_saved">Groq API キーを保存しました（モデル: %1$s）</string>
+    <string name="log_groq_test_start">Groq API 接続をテスト中（モデル: %1$s）…</string>
+    <string name="log_groq_test_ok_fmt">Groq API 接続成功（モデル: %1$s、返答: %2$s）</string>
+    <string name="log_groq_test_fail_fmt">Groq API 接続失敗: %1$s</string>
+    <string name="label_show_api_keys">API キーを表示</string>
+    <string name="ai_test_ok_fmt">OK · %1$s · %2$dms</string>
+    <string name="provider_mode_title">AI プロバイダーの切り替え</string>
+    <string name="provider_mode_alternate">自動交互</string>
+    <string name="provider_mode_failover">Gemini 優先（フォールバック）</string>
+    <string name="provider_mode_gemini_only">Gemini のみ</string>
+    <string name="provider_mode_groq_only">Groq のみ</string>
+    <string name="provider_mode_hint">自動交互：ターンごとに Gemini → Groq → Gemini の順で交互に使い、キーがない場合や失敗時（503・429・408・タイムアウト）はもう一方へ自動で切り替えます。Gemini 優先：まず Gemini を使い、エラー時に Groq へ切り替えます。Groq のターンの音声は Groq Whisper で先に文字起こしします。実行ログと吹き出しに [Gemini] または [Groq] と表示されます。</string>
+    <string name="provider_mode_status_fmt">現在のモード：%1$s · Gemini キー %2$s · Groq キー %3$s</string>
+    <string name="key_set">保存済み ✅</string>
+    <string name="key_missing">なし ❌</string>
+    <string name="log_provider_mode_set_fmt">AI プロバイダーモード：%1$s</string>
+    <string name="log_ai_request_fmt">AI への質問 · 音声オーディオ: %1$s · スクリーンショット: %2$s · UI ツリー: %3$d 文字</string>
+    <string name="log_ai_turn_fmt">AI 応答 · [%1$s] %2$s · %3$dms</string>
+    <string name="log_ai_failover_fmt">[%1$s] 失敗（%2$s）→ [%3$s] を試行</string>
+    <string name="log_groq_transcribe_fmt">[Groq] Whisper 文字起こし：%1$d 文字 · %2$dms</string>
+    <string name="log_groq_transcribe_fail_fmt">[Groq] Whisper 文字起こし失敗: %1$s</string>
+    <string name="ai_error_missing_gemini_key">Gemini API キーがありません</string>
+    <string name="ai_error_missing_groq_key">Groq API キーがありません</string>
+    <string name="ai_error_groq_transcribe_fmt">Groq 音声文字起こし失敗: %1$s</string>
+    <string name="ai_error_unknown">不明なエラー</string>
+    <string name="hf_reason_rotate_vad">プロバイダー切り替え用 VAD モード</string>
+    <string name="log_hf_vad_direct_fmt">VAD 連続モードを直接開始します（%1$s）</string>
 
     <!-- Step 3 · Gemini test (text question + screen capture session) -->
     <string name="step3_section_title">ステップ3 Gemini テスト（文字の質問＋画面）</string>
@@ -214,8 +257,8 @@
     <string name="overlay_recording_progress_fmt">録音中… %1$.1f秒（もう一度押すと送信）</string>
     <string name="overlay_recording_stopped_auto">8秒たったので録音を終えて Gemini に送信します</string>
     <string name="overlay_recording_too_short">録音が短すぎます。Ask AI を押して、もう少し長く話してください。</string>
-    <string name="overlay_thinking_status">考え中…（Gemini に質問中）</string>
-    <string name="overlay_ai_no_key">Gemini API キーがありません（アプリの Gemini 設定カードで保存してください）</string>
+    <string name="overlay_thinking_status">考え中…（AI に質問中）</string>
+    <string name="overlay_ai_no_key">Gemini または Groq の API キーがありません（アプリの設定で保存してください）</string>
     <string name="overlay_ai_mic_needed">声で聞くにはマイクの権限が必要です</string>
     <string name="overlay_ai_error_fmt">AI エラー：%1$s</string>
     <string name="overlay_ai_empty_reply">（Gemini から空の回答が届きました）</string>
@@ -237,7 +280,7 @@
     <string name="toast_gemini_test_fail">API 接続失敗 — 状態とログを確認してください</string>
     <string name="toast_gemini_busy">今の回答を待っています。少し待ってからもう一度お試しください。</string>
     <string name="toast_gemini_question_empty">先に質問を入力してください。</string>
-    <string name="toast_gemini_no_key">先に Gemini API キーを保存してください。</string>
+    <string name="toast_gemini_no_key">先に Gemini または Groq の API キーを保存してください。</string>
 
     <!-- Step 3 · Gemini / voice recorder / TTS logs -->
     <string name="log_gemini_key_empty">先に Gemini API キーを入力してください。</string>
@@ -245,7 +288,7 @@
     <string name="log_gemini_test_start">Gemini API 接続テスト中（モデル：%1$s）…</string>
     <string name="log_gemini_test_ok_fmt">Gemini API 接続成功（モデル：%1$s、返答：%2$s）</string>
     <string name="log_gemini_test_fail_fmt">Gemini API 接続失敗：%1$s</string>
-    <string name="log_gemini_no_key">Gemini API キーがありません。アプリの Gemini API 設定カードで保存してください。</string>
+    <string name="log_gemini_no_key">Gemini または Groq の API キーがありません。アプリの AI 設定カードで保存してください。</string>
     <string name="log_gemini_question_empty">先に質問を入力してください。</string>
     <string name="log_gemini_request_fmt">Gemini に質問（%1$s）・音声オーディオ：%2$s・スクリーンショット：%3$s・UI ツリー：%4$d 文字</string>
     <string name="log_gemini_reply_fmt">Gemini の返答 [%1$s]：%2$s</string>
@@ -263,8 +306,8 @@
 
     <!-- Step 4 · Button-free hands-free mode -->
     <string name="step4_section_title">ステップ4 · ボタン不要のハンズフリーモード</string>
-    <string name="step4_section_hint">ハンズフリーモードを一度オンにすれば、ボタンを押さずに話すだけ。VoicePilot が聞いて、画面を見て、スマホを操作（タップ・スクロール・入力・アプリ起動・戻る・ホーム）し、声で答えます。10分たつと自動で終了します。</string>
-    <string name="step4_section_hint2">安全装置：10分後に自動終了・銀行・決済・パスワードアプリが前面にあると画面送信と操作を自動で停止・VP バブルを長押しするか停止を押すといつでも即終了。</string>
+    <string name="step4_section_hint">ハンズフリーモードを一度オンにすれば、ボタンを押さずに話すだけ。NoahVoice が聞いて、画面を見て、スマホを操作（タップ・スクロール・入力・アプリ起動・戻る・ホーム）し、声で答えます。10分たつと自動で終了します。</string>
+    <string name="step4_section_hint2">安全装置：10分後に自動終了・銀行・決済・パスワードアプリが前面にあると画面送信と操作を自動で停止・NV バブルを長押しするか停止を押すといつでも即終了。</string>
     <string name="label_live_model">Live モデル（WebSocket、既定：gemini-2.5-flash-native-audio-preview-09-2025）</string>
     <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
     <string name="step4_live_model_hint">Live 接続に失敗した場合や4秒以内に応答がない場合は、自動的に VAD 連続モード（上のステップ3モデルを使用）に切り替わります。</string>
@@ -310,7 +353,7 @@
     <string name="log_hf_live_screen_fmt">Live の画面送信を開始：JPEG %1$d KB（約1秒ごと）</string>
     <string name="log_hf_fallback_fmt">Live 利用不可（%1$s）→ VAD 連続モードへ自動切替</string>
     <string name="log_hf_vad_started">VAD 連続モードを開始（ボタンなしで音声を待機）</string>
-    <string name="log_hf_vad_sending_fmt">VAD で発話を検知 → Gemini に送信（WAV %1$d KB、モデル：%2$s）</string>
+    <string name="log_hf_vad_sending_fmt">VAD 音声を検出 → AI へ送信（WAV %1$d KB、送信先: %2$s）</string>
     <string name="log_hf_heard_fmt">聞き取った言葉：%1$s</string>
     <string name="log_hf_stop_by_voice_fmt">停止コマンドを検知（%1$s）→ ハンズフリー終了</string>
     <string name="log_hf_barge_in">ユーザーの声を検知 → モデルの音声を中断（バージイン）</string>
@@ -338,7 +381,7 @@
     <string name="update_status_downloading_unknown">ダウンロード中…</string>
     <string name="update_status_downloaded">ダウンロード完了 — インストール画面を開きます</string>
     <string name="update_status_download_failed_fmt">ダウンロード失敗：%1$s</string>
-    <string name="update_status_need_install_permission">インストールの許可が必要です — 設定で VoicePilot の「不明なアプリのインストール」を許可して戻ってきてください。</string>
+    <string name="update_status_need_install_permission">インストールの許可が必要です — 設定で NoahVoice の「不明なアプリのインストール」を許可して戻ってきてください。</string>
     <string name="update_status_install_failed">インストール画面を開けませんでした</string>
     <string name="update_rules_fmt">リモートルールを適用 — アプリ別名 %1$d件・追加ルール %2$d文字</string>
     <string name="update_rules_offline_fmt">保存済みのルールを使用中（%1$s）</string>
@@ -375,7 +418,7 @@
     <string name="log_hf_focus_duck">発話を検知 → メディア音量を下げます（オーディオフォーカス duck）</string>
     <string name="log_hf_focus_pause">1回の聞き取りのためメディアを一時停止（オーディオフォーカス transient）</string>
     <string name="log_hf_focus_release">待機に戻る → メディアフォーカスを解放（音量を復元）</string>
-    <string name="overlay_handsfree_doubletap_hint">ヒント：ハンズフリー中に VP バブルをダブルタップ → YouTube の音を下げてすぐ聞き取り</string>
+    <string name="overlay_handsfree_doubletap_hint">ヒント：ハンズフリー中に NV バブルをダブルタップ → YouTube の音を下げてすぐ聞き取り</string>
 
     <!-- 4.2 · 自分の命令言語 -->
     <string name="label_command_language">自分の命令言語</string>
@@ -396,7 +439,7 @@
     <string name="battery_opt_status_on">バッテリー制限なし：許可済み ✅ — 画面が消えても待機を続けます</string>
     <string name="battery_opt_status_off">バッテリー制限なし：まだ未許可 — 画面が消えると停止することがあります</string>
     <string name="btn_open_battery_settings">バッテリー制限なしの設定を開く</string>
-    <string name="screen_off_keep_hint">ハンズフリー中は画面が消えても CPU とマイクを起きて待機させます。このボタンを押し、一覧から VoicePilot を探して \'制限なし（バッテリー最適化の対象外）\' に変えてください。Galaxy：設定 → バッテリー → バックグラウンド使用制限 → スリープしないアプリ</string>
+    <string name="screen_off_keep_hint">ハンズフリー中は画面が消えても CPU とマイクを起きて待機させます。このボタンを押し、一覧から NoahVoice を探して \'制限なし（バッテリー最適化の対象外）\' に変えてください。Galaxy：設定 → バッテリー → バックグラウンド使用制限 → スリープしないアプリ</string>
     <string name="battery_settings_open_failed">設定画面を開けませんでした。設定アプリからバッテリー → バックグラウンド使用制限を直接お探しください。</string>
     <string name="log_battery_settings_opened">バッテリー最適化の除外設定画面を開きます</string>
 

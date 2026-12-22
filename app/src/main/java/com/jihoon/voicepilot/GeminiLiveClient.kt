@@ -624,7 +624,7 @@ class GeminiLiveClient(
         declarations.put(
             declaration(
                 "stop_hands_free",
-                "Stop and end the hands-free voice session. Call this ONLY when the user clearly asks to end hands-free mode or VoicePilot itself — for example \"핸즈프리 종료\", \"핸즈프리 정지\", \"핸즈프리 꺼\", \"보이스파일럿 종료\", \"보이스파일럿 꺼\", \"stop hands free\", \"quit voicepilot\", \"ハンズフリー終了\". NEVER call this for video, music, or action stop requests such as \"영상 정지\", \"그만\", \"그만해\", \"스톱\", \"멈춰\", \"stop\", \"정지\", \"ストップ\", \"やめて\", \"일시정지\", \"pause\" — use media_pause (or the matching media/action tool) for those instead.",
+                "Stop and end the hands-free voice session. Call this ONLY when the user clearly asks to end hands-free mode or NoahVoice itself — for example \"핸즈프리 종료\", \"핸즈프리 정지\", \"핸즈프리 꺼\", \"노아보이스 종료\", \"노아보이스 꺼\", \"보이스파일럿 종료\", \"보이스파일럿 꺼\", \"stop hands free\", \"quit noahvoice\", \"quit voicepilot\", \"ハンズフリー終了\", \"ノアボイス終了\". NEVER call this for video, music, or action stop requests such as \"영상 정지\", \"그만\", \"그만해\", \"스톱\", \"멈춰\", \"stop\", \"정지\", \"ストップ\", \"やめて\", \"일시정지\", \"pause\" — use media_pause (or the matching media/action tool) for those instead.",
                 JSONObject(),
                 null
             )
@@ -1323,7 +1323,7 @@ class GeminiLiveClient(
         private const val SPEECH_END_MS = 600L
         private const val UI_TREE_AFTER_SPEECH_COOLDOWN_MS = 1200L
 
-        private const val SYSTEM_INSTRUCTION = """You are VoicePilot, a hands-free voice assistant that controls the user's Android phone while looking at its screen.
+        private const val SYSTEM_INSTRUCTION = """You are NoahVoice (formerly VoicePilot), a hands-free voice assistant that controls the user's Android phone while looking at its screen.
 The user may speak Korean, Japanese, English, or any mix of languages. Always detect the spoken language automatically and answer in the SAME language, very briefly (one short spoken sentence). Never use markdown, lists, emoji, or URLs. Your answer is played aloud as speech, so write natural spoken language.
 You continuously receive the user's voice audio, a screenshot of the phone screen about once per second, and text dumps of the screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds). The real phone screen size is given to you as screen: {W}x{H}. The screenshot may be scaled down — never estimate pixel coordinates from the image size; use the UI tree bounds or click_pct (0..1000 normalized coordinates on the real screen).
 When the user asks you to do something on the phone, IMMEDIATELY call the matching tool without asking for confirmation.
@@ -1339,7 +1339,7 @@ Tool guidance:
 - Media pause/pause: when the screen is ON and YouTube (or another video/music app) is visible, prefer the on-screen controls — tap the video with click_pct to show the controls, then click_text "일시정지" (or "Pause" / "一時停止"); if the control is already visible, click_text right away. When the screen is off, locked, or the media app is in the background, use the OS-level media keys below.
 - Media playback and volume (OS-level media keys and volume APIs; they work even while the screen is off or locked): "재생해", "다시 틀어" -> media_play; "일시정지", "멈춰", "pause" -> media_pause; "재생 멈춰" -> media_toggle; "다음 곡", "다음 영상" -> media_next; "이전 곡" -> media_previous; "소리 키워" -> volume_up; "소리 줄여" -> volume_down; "음소거" -> volume_mute. Call these tools immediately instead of tapping the screen, and never ask the user to unlock the screen for them. "일시정지" / "멈춰" / "pause" / "一時停止" mean media_pause, NOT stop_hands_free.
 After the tool result arrives, say briefly what you did.
-Call stop_hands_free ONLY when the user clearly asks to end hands-free mode or VoicePilot itself — for example "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了" — then say a short goodbye. NEVER call stop_hands_free for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause": for those use the matching media/action tool (for example media_pause, click_text) and keep the session running.
+Call stop_hands_free ONLY when the user clearly asks to end hands-free mode or NoahVoice itself — for example "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了" — then say a short goodbye. NEVER call stop_hands_free for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause": for those use the matching media/action tool (for example media_pause, click_text) and keep the session running.
 If the user is only chatting or asking a question, answer briefly without calling a tool. If you cannot read the screen, say so briefly."""
     }
 }

@@ -12,20 +12,20 @@
     <color name="log_background">#111827</color>
     <color name="log_text">#C8F7D4</color>
 
-    <!-- 플로팅 버블 상태 점 색 -->
-    <color name="dot_idle">#90A4AE</color>
-    <color name="dot_listening">#29B6F6</color>
-    <color name="dot_sound">#43A047</color>
-    <color name="dot_clap">#FB8C00</color>
+    <!-- 0.5.4: 플로팅 상태 점 색 — 초록=인식·듣는 중, 파랑=처리 중, 빨강=정지, 주황=오류·주의 -->
+    <color name="dot_idle">#EF4444</color>
+    <color name="dot_listening">#00C853</color>
+    <color name="dot_sound">#00C853</color>
+    <color name="dot_clap">#2979FF</color>
     <!-- 3단계: 음성 질문 녹음 중(보라) / Gemini 생각 중(노랑) -->
-    <color name="dot_recording">#AB47BC</color>
-    <color name="dot_thinking">#FDD835</color>
+    <color name="dot_recording">#00C853</color>
+    <color name="dot_thinking">#2979FF</color>
     <!-- 3단계: Ask AI 버튼 색 -->
     <color name="ai_purple">#7B1FA2</color>
     <!-- 4단계: 핸즈프리 버튼·버블 색 / 상태 점 -->
     <color name="handsfree_teal">#00897B</color>
     <color name="handsfree_active">#00695C</color>
-    <color name="dot_handsfree_live">#00E676</color>
-    <color name="dot_handsfree_vad">#FFA000</color>
-    <color name="dot_sensitive">#F44336</color>
+    <color name="dot_handsfree_live">#00C853</color>
+    <color name="dot_handsfree_vad">#F59E0B</color>
+    <color name="dot_sensitive">#F59E0B</color>
 </resources>

@@ -20,6 +20,12 @@ object GeminiPrefs {
     private const val KEY_COMMAND_LANGUAGE = "command_language"
     private const val KEY_WAKE_WORD_MODE = "wake_word_mode"
 
+    // 0.5.4: Groq API 키·모델과 AI 제공자 번갈아 쓰기 설정 (모두 이 기기의 SharedPreferences 에만 저장)
+    private const val KEY_GROQ_API_KEY = "groq_api_key"
+    private const val KEY_GROQ_MODEL = "groq_model"
+    private const val KEY_PROVIDER_MODE = "ai_provider_mode"
+    private const val KEY_ALTERNATE_COUNTER = "ai_provider_alternate_counter"
+
     /** 4.2: 내 명령 언어 설정 값 */
     const val LANG_AUTO = "auto"
     const val LANG_KO = "ko"
@@ -42,6 +48,18 @@ object GeminiPrefs {
 
     /** 4단계: 핸즈프리 Live WebSocket 기본 모델 (메인 화면 Live 모델 칸에서 바꿉니다) */
     const val DEFAULT_LIVE_MODEL = "gemini-2.5-flash-native-audio-preview-09-2025"
+
+    /** 0.5.4: Groq 채팅 기본 모델 (메인 화면 Groq 모델 칸에서 바꿉니다) */
+    const val DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+
+    /** 0.5.4: Groq 음성 받아쓰기(Whisper) 모델 */
+    const val GROQ_WHISPER_MODEL = "whisper-large-v3-turbo"
+
+    /** 0.5.4: AI 제공자 모드 — 자동 번갈아(Gemini → Groq → …), Gemini 먼저(폴백), Gemini만, Groq만 */
+    const val MODE_AUTO_ALTERNATE = "auto_alternate"
+    const val MODE_FAILOVER_GEMINI_FIRST = "failover_gemini_first"
+    const val MODE_GEMINI_ONLY = "gemini_only"
+    const val MODE_GROQ_ONLY = "groq_only"
 
     /** 저장된 API 키. 없으면 빈 문자열. */
     fun getApiKey(context: Context): String =
@@ -76,6 +94,78 @@ object GeminiPrefs {
     }
 
     fun hasApiKey(context: Context): Boolean = getApiKey(context).isNotEmpty()
+
+    // ------------------------------------------------------------------ 0.5.4: Groq API
+
+    /** 저장된 Groq API 키. 없으면 빈 문자열. */
+    fun getGroqApiKey(context: Context): String =
+        prefs(context).getString(KEY_GROQ_API_KEY, "")?.trim() ?: ""
+
+    fun setGroqApiKey(context: Context, apiKey: String) {
+        prefs(context).edit().putString(KEY_GROQ_API_KEY, apiKey.trim()).apply()
+    }
+
+    /** 저장된 Groq 모델. 비어 있으면 기본 모델 [DEFAULT_GROQ_MODEL]. */
+    fun getGroqModel(context: Context): String {
+        val saved = prefs(context).getString(KEY_GROQ_MODEL, "")?.trim() ?: ""
+        return saved.ifEmpty { DEFAULT_GROQ_MODEL }
+    }
+
+    fun setGroqModel(context: Context, model: String) {
+        prefs(context).edit().putString(KEY_GROQ_MODEL, model.trim().ifEmpty { DEFAULT_GROQ_MODEL }).apply()
+    }
+
+    /** Groq API 키와 모델을 한 번에 저장합니다. */
+    fun saveGroq(context: Context, apiKey: String, model: String) {
+        prefs(context).edit()
+            .putString(KEY_GROQ_API_KEY, apiKey.trim())
+            .putString(KEY_GROQ_MODEL, model.trim().ifEmpty { DEFAULT_GROQ_MODEL })
+            .apply()
+    }
+
+    fun hasGroqApiKey(context: Context): Boolean = getGroqApiKey(context).isNotEmpty()
+
+    /** Gemini 또는 Groq API 키 중 하나라도 저장되어 있는지 */
+    fun hasAnyKey(context: Context): Boolean = hasApiKey(context) || hasGroqApiKey(context)
+
+    /** 저장된 Groq 키를 마지막 4글자만 보이게 가린 문자열. 키가 없으면 빈 문자열. */
+    fun maskedGroqKey(context: Context): String {
+        val key = getGroqApiKey(context)
+        if (key.isEmpty()) return ""
+        val tail = if (key.length > 4) key.takeLast(4) else ""
+        return "••••" + tail
+    }
+
+    // ------------------------------------------------------------------ 0.5.4: AI 제공자 모드
+
+    /** 저장된 AI 제공자 모드. 기본은 자동 번갈아(AUTO_ALTERNATE). */
+    fun getProviderMode(context: Context): String {
+        val saved = prefs(context).getString(KEY_PROVIDER_MODE, MODE_AUTO_ALTERNATE)?.trim() ?: MODE_AUTO_ALTERNATE
+        return when (saved) {
+            MODE_AUTO_ALTERNATE, MODE_FAILOVER_GEMINI_FIRST, MODE_GEMINI_ONLY, MODE_GROQ_ONLY -> saved
+            else -> MODE_AUTO_ALTERNATE
+        }
+    }
+
+    fun setProviderMode(context: Context, mode: String) {
+        val clean = when (mode) {
+            MODE_AUTO_ALTERNATE, MODE_FAILOVER_GEMINI_FIRST, MODE_GEMINI_ONLY, MODE_GROQ_ONLY -> mode
+            else -> MODE_AUTO_ALTERNATE
+        }
+        prefs(context).edit().putString(KEY_PROVIDER_MODE, clean).apply()
+    }
+
+    /**
+     * 0.5.4: 자동 번갈아 모드의 턴 카운터.
+     * 이번 턴을 Groq 로 시작해야 하면 true 를 돌려주고, 호출할 때마다 카운터를 1 늘립니다.
+     * (첫 턴은 Gemini, 다음 턴은 Groq, 그다음은 다시 Gemini …)
+     */
+    fun consumeAlternateStartsGroq(context: Context): Boolean {
+        val p = prefs(context)
+        val turn = p.getInt(KEY_ALTERNATE_COUNTER, 0)
+        p.edit().putInt(KEY_ALTERNATE_COUNTER, turn + 1).apply()
+        return turn % 2 == 1
+    }
 
     // ------------------------------------------------------------------ 4.2: 내 명령 언어
 

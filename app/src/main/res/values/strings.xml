@@ -5,35 +5,35 @@
   (e.g. values-zh, values-es, values-fr) and translate the values.
 -->
 <resources>
-    <string name="app_name">VoicePilot</string>
-    <string name="accessibility_service_label">VoicePilot Screen Reader &amp; Touch</string>
-    <string name="accessibility_service_description">Lets VoicePilot read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 4: screen reading, local actions, Gemini AI questions and hands-free voice control)</string>
+    <string name="app_name">NoahVoice</string>
+    <string name="accessibility_service_label">NoahVoice Screen Reader &amp; Touch</string>
+    <string name="accessibility_service_description">Lets NoahVoice read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 4: screen reading, local actions, Gemini AI questions and hands-free voice control)</string>
 
     <!-- Main screen -->
-    <string name="main_title">VoicePilot · Step 4</string>
+    <string name="main_title">NoahVoice · Step 4</string>
     <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the permissions below, save your Gemini API key, then start button-free hands-free mode (Step 4) or ask by voice or text in the Step 3 card.</string>
 
     <string name="section1_title">1. Display over other apps (floating button)</string>
     <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
 
     <string name="section2_title">2. Accessibility service (read screen &amp; tap)</string>
-    <string name="section2_hint">In the settings list, find VoicePilot Screen Reader &amp; Touch and turn it on.</string>
+    <string name="section2_hint">In the settings list, find NoahVoice Screen Reader &amp; Touch and turn it on.</string>
     <string name="btn_open_accessibility_settings">Open accessibility settings</string>
 
     <string name="section3_title">3. Microphone &amp; notification permissions</string>
     <string name="btn_request_permissions">Request microphone &amp; notification permissions</string>
 
     <string name="section4_title">4. Screen capture test (1 frame)</string>
-    <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — VoicePilot captures one frame, checks its size, and stops right away.</string>
+    <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — NoahVoice captures one frame, checks its size, and stops right away.</string>
     <string name="btn_capture_test">One-frame screen capture test</string>
 
-    <string name="section5_title">Floating controller (mini VP bubble over other apps)</string>
+    <string name="section5_title">Floating controller (mini NV bubble over other apps)</string>
     <string name="btn_floating_start">Start floating controller</string>
     <string name="btn_floating_stop">Stop floating controller</string>
 
     <string name="section6_title">Accessibility UI tree reading test</string>
     <string name="btn_ui_scan_test">Read current screen UI</string>
-    <string name="section6_hint">Tip: with another app open, tap the VP bubble to expand the panel and tap Scan UI to read that app screen. The result is also saved in the log below.</string>
+    <string name="section6_hint">Tip: with another app open, tap the NV bubble to expand the panel and tap Scan UI to read that app screen. The result is also saved in the log below.</string>
 
     <!-- Step 2 local action tests -->
     <string name="step2_section_title">Step 2 local action tests (clap, scroll, open app, type)</string>
@@ -49,7 +49,7 @@
     <string name="label_type_test">Type test (tap the result box first to place the cursor)</string>
     <string name="hint_type_source">Text to type</string>
     <string name="hint_type_target">Tap here to place the cursor, then press the Type test button</string>
-    <string name="type_test_default_text">Hello VoicePilot 123</string>
+    <string name="type_test_default_text">Hello NoahVoice 123</string>
     <string name="btn_type_test">Type test</string>
 
     <string name="section7_title">Run log</string>
@@ -64,7 +64,7 @@
     <string name="status_permissions_fmt">Microphone: %1$s   Notifications: %2$s</string>
     <string name="permission_granted">Allowed ✅</string>
     <string name="permission_denied">Not allowed ❌</string>
-    <string name="status_floating_on">Status: running ✅ (tap the VP bubble to expand, drag to move)</string>
+    <string name="status_floating_on">Status: running ✅ (tap the NV bubble to expand, drag to move)</string>
     <string name="status_floating_off">Status: stopped</string>
     <string name="status_floating_starting">Status: starting…</string>
     <string name="placeholder_audio_idle">Microphone sensing: off</string>
@@ -74,9 +74,9 @@
     <string name="audio_status_sound_fmt">Microphone sensing: sound detected 🟢 (level %1$d%%)</string>
 
     <!-- Floating overlay -->
-    <string name="overlay_bubble_label">VP</string>
-    <string name="overlay_bubble_desc">VoicePilot mini bubble. Tap to expand, drag to move.</string>
-    <string name="overlay_drag_handle">⠿ VoicePilot (drag to move)</string>
+    <string name="overlay_bubble_label">NV</string>
+    <string name="overlay_bubble_desc">NoahVoice mini bubble. Tap to expand, drag to move.</string>
+    <string name="overlay_drag_handle">⠿ NoahVoice (drag to move)</string>
     <string name="overlay_ready">Ready</string>
     <string name="overlay_scanning">Reading screen…</string>
     <string name="btn_scan_short">Scan UI</string>
@@ -93,21 +93,21 @@
     <string name="overlay_action_failed">Action failed (turn on the accessibility service)</string>
     <string name="overlay_clap_scrolled">Clap detected → scrolled down ↓</string>
     <string name="overlay_clap_scroll_failed">Clap detected (scroll failed: check accessibility service)</string>
-    <string name="overlay_channel_name">VoicePilot floating controller</string>
+    <string name="overlay_channel_name">NoahVoice floating controller</string>
     <string name="overlay_channel_desc">Floating bubble and microphone sensing status</string>
-    <string name="overlay_notification_title">VoicePilot floating controller</string>
+    <string name="overlay_notification_title">NoahVoice floating controller</string>
     <string name="overlay_notification_text">The floating bubble is shown over your apps.</string>
     <string name="overlay_notification_text_mic">Floating bubble and microphone sensing are on. Nothing is recorded or saved.</string>
 
     <!-- Screen capture service -->
-    <string name="capture_channel_name">VoicePilot screen capture</string>
+    <string name="capture_channel_name">NoahVoice screen capture</string>
     <string name="capture_channel_desc">Shows screen capture test status</string>
-    <string name="capture_notification_title">VoicePilot screen capture</string>
+    <string name="capture_notification_title">NoahVoice screen capture</string>
     <string name="capture_notification_preparing">Preparing screen capture…</string>
     <string name="capture_notification_waiting">Capturing screen… (waiting for the first frame)</string>
 
     <!-- Toast messages -->
-    <string name="toast_accessibility_hint">In the list, find VoicePilot Screen Reader &amp; Touch and turn it on.</string>
+    <string name="toast_accessibility_hint">In the list, find NoahVoice Screen Reader &amp; Touch and turn it on.</string>
     <string name="toast_permissions_already">Microphone and notification permissions are already allowed.</string>
     <string name="toast_overlay_first">Please turn on Display over other apps first.</string>
     <string name="toast_floating_already_running">The floating controller is already running.</string>
@@ -184,19 +184,62 @@
     <string name="common_off">off</string>
 
     <!-- Step 3 · Gemini API settings -->
-    <string name="step3_api_title">Step 3 · Gemini API settings</string>
+    <string name="step3_api_title">Gemini API settings</string>
     <string name="label_gemini_key">Gemini API key (stored only on this phone)</string>
     <string name="hint_gemini_key">Paste your Gemini API key (AIza…)</string>
     <string name="label_gemini_model">Model (default: gemini-3.5-flash-lite)</string>
     <string name="hint_gemini_model">gemini-3.5-flash-lite</string>
     <string name="step3_api_hint">The key is never written in the app code. It is saved only in this phone’s private storage, and a screen image or voice question is sent only to Google’s Gemini API when you ask.</string>
-    <string name="btn_gemini_save">Save API key</string>
-    <string name="btn_gemini_test">Test API connection</string>
-    <string name="gemini_status_empty">No API key saved yet.</string>
+    <string name="btn_gemini_save">Save Gemini key</string>
+    <string name="btn_gemini_test">Test Gemini</string>
+    <string name="gemini_status_empty">No Gemini API key saved yet.</string>
     <string name="gemini_status_saved_fmt">API key saved: %1$s   Model: %2$s</string>
-    <string name="gemini_status_testing">Testing connection…</string>
+    <string name="gemini_status_testing">Testing Gemini…</string>
     <string name="gemini_status_ok_fmt">Connection OK ✅ (model: %1$s, reply: %2$s)</string>
     <string name="gemini_status_fail_fmt">Connection failed ❌ %1$s</string>
+
+    <!-- 0.5.4: Groq API 설정 · AI 제공자 번갈아 쓰기 · 연결 테스트 -->
+    <string name="groq_api_title">Groq API settings</string>
+    <string name="label_groq_key">Groq API key (stored only on this phone)</string>
+    <string name="hint_groq_key">Paste your Groq API key (gsk_…)</string>
+    <string name="label_groq_model">Groq model (default: openai/gpt-oss-120b)</string>
+    <string name="hint_groq_model">openai/gpt-oss-120b</string>
+    <string name="groq_api_hint">The key is saved only in this phone’s private storage. On a Groq turn, voice is transcribed with Groq Whisper (whisper-large-v3-turbo) and answered from the screen UI text — screenshots are sent only to Gemini.</string>
+    <string name="btn_groq_save">Save Groq key</string>
+    <string name="btn_groq_test">Test Groq</string>
+    <string name="groq_status_empty">No Groq API key saved yet.</string>
+    <string name="groq_status_saved_fmt">Groq API key saved: %1$s   Model: %2$s</string>
+    <string name="groq_status_testing">Testing Groq…</string>
+    <string name="toast_groq_key_empty">Enter a Groq API key first.</string>
+    <string name="toast_groq_key_saved">Groq API key saved</string>
+    <string name="toast_groq_test_fail">Groq connection failed — check the status and log</string>
+    <string name="log_groq_key_saved">Groq API key saved (model: %1$s)</string>
+    <string name="log_groq_test_start">Testing Groq API connection (model: %1$s)…</string>
+    <string name="log_groq_test_ok_fmt">Groq API connection OK (model: %1$s, reply: %2$s)</string>
+    <string name="log_groq_test_fail_fmt">Groq API connection failed: %1$s</string>
+    <string name="label_show_api_keys">Show API keys</string>
+    <string name="ai_test_ok_fmt">OK · %1$s · %2$dms</string>
+    <string name="provider_mode_title">AI provider rotation</string>
+    <string name="provider_mode_alternate">Auto alternate</string>
+    <string name="provider_mode_failover">Gemini first (failover)</string>
+    <string name="provider_mode_gemini_only">Gemini only</string>
+    <string name="provider_mode_groq_only">Groq only</string>
+    <string name="provider_mode_hint">Auto alternate: sends turns Gemini → Groq → Gemini one by one and falls back to the other provider when it has no key or fails (503/429/408/timeout). Gemini first: tries Gemini and switches to Groq on errors. On a Groq turn, voice is transcribed with Groq Whisper first. The run log and speech bubble show [Gemini] or [Groq] for each turn.</string>
+    <string name="provider_mode_status_fmt">Current mode: %1$s · Gemini key %2$s · Groq key %3$s</string>
+    <string name="key_set">saved ✅</string>
+    <string name="key_missing">none ❌</string>
+    <string name="log_provider_mode_set_fmt">AI provider mode: %1$s</string>
+    <string name="log_ai_request_fmt">AI question · voice audio: %1$s · screenshot: %2$s · UI tree: %3$d chars</string>
+    <string name="log_ai_turn_fmt">AI reply · [%1$s] %2$s · %3$dms</string>
+    <string name="log_ai_failover_fmt">[%1$s] failed (%2$s) → trying [%3$s]</string>
+    <string name="log_groq_transcribe_fmt">[Groq] Whisper transcription: %1$d chars · %2$dms</string>
+    <string name="log_groq_transcribe_fail_fmt">[Groq] Whisper transcription failed: %1$s</string>
+    <string name="ai_error_missing_gemini_key">No Gemini API key saved</string>
+    <string name="ai_error_missing_groq_key">No Groq API key saved</string>
+    <string name="ai_error_groq_transcribe_fmt">Groq speech transcription failed: %1$s</string>
+    <string name="ai_error_unknown">unknown error</string>
+    <string name="hf_reason_rotate_vad">using VAD mode for provider rotation</string>
+    <string name="log_hf_vad_direct_fmt">VAD continuous mode started directly (%1$s)</string>
 
     <!-- Step 3 · Gemini test (text question + screen capture session) -->
     <string name="step3_section_title">Step 3 Gemini test (text question + screen)</string>
@@ -218,8 +261,8 @@
     <string name="overlay_recording_progress_fmt">Recording… %1$.1f s (tap again to send)</string>
     <string name="overlay_recording_stopped_auto">8 seconds reached → sending to Gemini</string>
     <string name="overlay_recording_too_short">Recording was too short. Tap Ask AI and speak a little longer.</string>
-    <string name="overlay_thinking_status">Thinking… (asking Gemini)</string>
-    <string name="overlay_ai_no_key">No Gemini API key (set it in the app’s Gemini card)</string>
+    <string name="overlay_thinking_status">Thinking… (asking AI)</string>
+    <string name="overlay_ai_no_key">No Gemini or Groq API key (set it in the app’s settings)</string>
     <string name="overlay_ai_mic_needed">Microphone permission is needed to ask by voice</string>
     <string name="overlay_ai_error_fmt">AI error: %1$s</string>
     <string name="overlay_ai_empty_reply">(Gemini sent an empty answer.)</string>
@@ -241,7 +284,7 @@
     <string name="toast_gemini_test_fail">API connection failed — check the status and log</string>
     <string name="toast_gemini_busy">Please wait for the current answer.</string>
     <string name="toast_gemini_question_empty">Type a question first.</string>
-    <string name="toast_gemini_no_key">Save a Gemini API key first.</string>
+    <string name="toast_gemini_no_key">Save a Gemini or Groq API key first.</string>
 
     <!-- Step 3 · Gemini / voice recorder / TTS logs -->
     <string name="log_gemini_key_empty">Enter a Gemini API key first.</string>
@@ -249,7 +292,7 @@
     <string name="log_gemini_test_start">Testing the Gemini API connection (model: %1$s)…</string>
     <string name="log_gemini_test_ok_fmt">Gemini API connection OK (model: %1$s, reply: %2$s)</string>
     <string name="log_gemini_test_fail_fmt">Gemini API connection failed: %1$s</string>
-    <string name="log_gemini_no_key">No Gemini API key saved. Enter it in the app’s Gemini API settings card.</string>
+    <string name="log_gemini_no_key">No Gemini or Groq API key saved. Enter it in the app’s AI settings card.</string>
     <string name="log_gemini_question_empty">Type a question first.</string>
     <string name="log_gemini_request_fmt">Asking Gemini (%1$s) · voice audio: %2$s · screenshot: %3$s · UI tree: %4$d chars</string>
     <string name="log_gemini_reply_fmt">Gemini reply [%1$s]: %2$s</string>
@@ -267,8 +310,8 @@
 
     <!-- Step 4 · Button-free hands-free mode -->
     <string name="step4_section_title">Step 4 · Button-free hands-free mode</string>
-    <string name="step4_section_hint">Once you start hands-free mode, just speak — no button presses. VoicePilot listens, sees the screen, operates the phone (tap, scroll, type, open apps, back, home) and answers aloud. It stops by itself after 10 minutes.</string>
-    <string name="step4_section_hint2">Safety: stops automatically after 10 minutes; pauses automatically (no screen sharing or actions) when a banking, payment or password app is in front; long-press the VP bubble or tap Stop to end immediately.</string>
+    <string name="step4_section_hint">Once you start hands-free mode, just speak — no button presses. NoahVoice listens, sees the screen, operates the phone (tap, scroll, type, open apps, back, home) and answers aloud. It stops by itself after 10 minutes.</string>
+    <string name="step4_section_hint2">Safety: stops automatically after 10 minutes; pauses automatically (no screen sharing or actions) when a banking, payment or password app is in front; long-press the NV bubble or tap Stop to end immediately.</string>
     <string name="label_live_model">Live model (WebSocket, default: gemini-2.5-flash-native-audio-preview-09-2025)</string>
     <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
     <string name="step4_live_model_hint">If the Live connection fails or does not answer within 4 seconds, it switches automatically to VAD continuous mode (using the step 3 model above).</string>
@@ -314,7 +357,7 @@
     <string name="log_hf_live_screen_fmt">Live screen frames started: JPEG %1$d KB (about 1 per second)</string>
     <string name="log_hf_fallback_fmt">Live unavailable (%1$s) → switched automatically to VAD continuous mode</string>
     <string name="log_hf_vad_started">VAD continuous mode started (listening without any button)</string>
-    <string name="log_hf_vad_sending_fmt">VAD speech captured → sending to Gemini (WAV %1$d KB, model: %2$s)</string>
+    <string name="log_hf_vad_sending_fmt">VAD speech captured → sending to AI (WAV %1$d KB, target: %2$s)</string>
     <string name="log_hf_heard_fmt">Heard: %1$s</string>
     <string name="log_hf_stop_by_voice_fmt">Stop command detected (%1$s) → hands-free ended</string>
     <string name="log_hf_barge_in">User voice detected → interrupted the model audio (barge-in)</string>
@@ -342,7 +385,7 @@
     <string name="update_status_downloading_unknown">Downloading…</string>
     <string name="update_status_downloaded">Download complete — opening the install screen</string>
     <string name="update_status_download_failed_fmt">Download failed: %1$s</string>
-    <string name="update_status_need_install_permission">Install permission is needed — allow \'Install unknown apps\' for VoicePilot in the settings, then come back.</string>
+    <string name="update_status_need_install_permission">Install permission is needed — allow \'Install unknown apps\' for NoahVoice in the settings, then come back.</string>
     <string name="update_status_install_failed">Could not open the install screen</string>
     <string name="update_rules_fmt">Remote rules applied — %1$d app aliases · %2$d extra rule chars</string>
     <string name="update_rules_offline_fmt">Using saved rules (%1$s)</string>
@@ -379,7 +422,7 @@
     <string name="log_hf_focus_duck">Speech detected → lowering media volume (audio focus duck)</string>
     <string name="log_hf_focus_pause">Media paused for one-shot listening (audio focus transient)</string>
     <string name="log_hf_focus_release">Back to listening → media focus released (volume restored)</string>
-    <string name="overlay_handsfree_doubletap_hint">Tip: while hands-free is on, double-tap the VP bubble → lowers YouTube and listens right away</string>
+    <string name="overlay_handsfree_doubletap_hint">Tip: while hands-free is on, double-tap the NV bubble → lowers YouTube and listens right away</string>
 
     <!-- 4.2 · My command language -->
     <string name="label_command_language">My command language</string>
@@ -387,7 +430,7 @@
     <string name="lang_ko">Korean (ko)</string>
     <string name="lang_ja">Japanese (ja)</string>
     <string name="lang_en">English (en)</string>
-    <string name="voice_language_hint">If you pick a language, VoicePilot ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
+    <string name="voice_language_hint">If you pick a language, NoahVoice ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
     <string name="log_command_language_set_fmt">Command language: %1$s</string>
     <string name="log_hf_media_ignored_fmt">Background media / noise → ignored silently (heard: %1$s)</string>
     <string name="hf_unclear_reply">Sorry, I didn\'t catch that. Please say it once more.</string>
@@ -400,7 +443,7 @@
     <string name="battery_opt_status_on">Unrestricted battery: allowed ✅ — stays ready even when the screen is off</string>
     <string name="battery_opt_status_off">Unrestricted battery: not allowed yet — may stop when the screen turns off</string>
     <string name="btn_open_battery_settings">Open battery optimization settings</string>
-    <string name="screen_off_keep_hint">While hands-free is on, the CPU and microphone stay awake even with the screen off. Tap this button, find VoicePilot in the list, and set it to Unrestricted (do not optimize battery). Samsung: Settings → Battery → Background usage limits → Never sleeping apps</string>
+    <string name="screen_off_keep_hint">While hands-free is on, the CPU and microphone stay awake even with the screen off. Tap this button, find NoahVoice in the list, and set it to Unrestricted (do not optimize battery). Samsung: Settings → Battery → Background usage limits → Never sleeping apps</string>
     <string name="battery_settings_open_failed">Could not open the settings screen. Please open Settings → Battery → background usage limits manually.</string>
     <string name="log_battery_settings_opened">Opening battery optimization exception settings</string>
 

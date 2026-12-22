@@ -1,7 +1,7 @@
-# VoicePilot · 5.0.3 (마이크·VAD 감도 수정 · 조용한 무시 완화)
+# NoahVoice · 5.0.4 (앱 이름 변경 · 흰 스쿼클 점 행렬 초록 이퀄라이저 버블 · Gemini+Groq 키·테스트·번갈아 쓰기)
 
-말로 폰을 조작하는 안드로이드 비서 앱 **VoicePilot**입니다.
-5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 VP 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
+말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 NV 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
 
 4.3에서는 **화면이 꺼진 잠금 상태에서도** 말만으로 유튜브 PIP·음악 플레이어를 조작(재생·일시정지·다음/이전 곡·소리 키우기/줄이기/음소거)할 수 있고, 4단계 카드의 **호출어 모드**를 켜면 말 앞에 **"노아"** 를 붙인 명령에만 반응합니다. 핸즈프리 중에는 CPU·마이크가 꺼지지 않도록 `PARTIAL_WAKE_LOCK` 을 유지하고, 메인 화면에서 **배터리 제한 없음 설정**으로 바로 갈 수 있습니다.
 
@@ -14,9 +14,24 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 11 / versionName 0.5.3**
+- 버전: **versionCode 12 / versionName 0.5.4**
+- 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0.4 변경 사항 (앱 이름 NoahVoice · 흰 스쿼클 점 행렬 이퀄라이저 버블 · Gemini+Groq · 제공자 번갈아 쓰기)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 앱 이름 변경 | `values*/strings.xml` | `app_name`을 **NoahVoice**로 변경. 메인 화면 제목, 알림 채널·제목, 접근성 서비스 이름(`NoahVoice 화면 읽기·터치` / `NoahVoice Screen Reader & Touch` / `NoahVoice 画面読み取り・タップ`), 안내 문구의 `VoicePilot`을 모두 `NoahVoice`로 바꿈 |
+| 점 행렬 이퀄라이저 버블 | `EqualizerBadgeView.kt`, `bg_overlay_bubble.xml`, `overlay_floating.xml`, `colors.xml`, `FloatingOverlayService.kt` | 접힌 버블을 흰 미색 스쿼클(66×58dp, 둥근 모서리 19dp)로 바꾸고 가운데에 15열 점 행렬 초록 이퀄라이저(아래로 흐려지는 반사 포함)를 그림. 오른쪽 위 상태 점: 초록 #00C853(음성 인식·듣는 중) · 파랑 #2979FF(생각·처리·말하는 중) · 빨강 #EF4444(정지) · 주황 #F59E0B(주의·일시정지·VAD 대기). `HandsFreeSessionManager.liveInputLevel`·`VoiceQueryRecorder.liveLevel` 실시간 마이크 크기로 점들이 움직이며 `postInvalidateOnAnimation()` 만 사용 |
+| 새 이름으로 끄기 | `HandsFreeSessionManager.kt`, `GeminiClient.kt`, `GeminiLiveClient.kt` | "노아보이스 꺼/종료", "quit noahvoice", "ノアボイス終了"도 핸즈프리 종료로 인식. 예전 이름 "보이스파일럿 꺼/종료", "quit voicepilot" 도 계속 인식 |
+| 앱 열기 별칭 | `ActionExecutor.kt` | `noahvoice`, `노아보이스`, `ノアボイス` 별칭 추가(기존 `voicepilot`·`보이스파일럿`·`ボイスパイロット`도 같은 그룹으로 유지). 클립보드 라벨도 `NoahVoice` |
+| Gemini·Groq API 설정·테스트 | `GeminiPrefs.kt`, `GeminiClient.kt`, `GroqClient.kt`, `MainActivity.kt`, `activity_main.xml` | Gemini API와 Groq API 카드에 각각 키(마스킹, 보기 체크박스)·모델·저장·테스트 버튼과 초록/빨강 상태 표시 추가. 테스트 버튼은 입력값을 먼저 자동 저장하고 경량 "OK" 핑으로 `OK · 모델 · XXXms` 또는 HTTP 오류(401/403/404/503/시간초과 12초)를 보여 줌. Groq 기본 모델 `openai/gpt-oss-120b`, 받아쓰기 `whisper-large-v3-turbo`. 키는 기기 SharedPreferences 에만 저장 |
+| AI 제공자 번갈아 쓰기 | `AiRouter.kt`, `GeminiPrefs.kt`, `HandsFreeSessionManager.kt`, `FloatingOverlayService.kt`, `MainActivity.kt` | 모드: 자동 번갈아(기본, Gemini → Groq → … 턴마다 교대) · Gemini 먼저(폴백) · Gemini만 · Groq만. 키가 없거나 실패하면 다른 제공자로 자동 대체. Groq 차례의 음성은 Whisper 로 받아쓴 뒤 UI 트리와 함께 Groq 채팅으로 보내고, 받아쓰기 실패 시 Gemini 로 대체. 로그·말풍선에 `[Gemini]`/`[Groq]` 표시. 자동 번갈아 모드(양쪽 키)에서는 핸즈프리가 VAD 경로로 시작 |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 12`, `versionName "0.5.4"`. 패키지(`com.jihoon.voicepilot`)·업데이트 주소·APK 파일 이름은 그대로 |
 
 ---
 
@@ -68,7 +83,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 다중 스텝 자율 루프 (최대 3턴) | `GeminiClient.kt`, `HandsFreeSessionManager.kt` | 응답 JSON을 `{"lang","speech","actions":[...],"continue_loop":false,"heard","stop"}`로 확장(기존 단일 `action` 하위 호환). `buildPromptText()`에 실제 폰 화면 크기 `screen: {W}x{H}` 포함. `continue_loop: true`면 액션 실행 후 **450ms 대기 → 최신 스크린샷 + 최신 UI 트리로 Gemini 재호출**(최대 3턴). 예: 유튜브 영상 중앙 `click_pct` 탭 → 컨트롤 바가 뜬 뒤 `click_text("전체화면")`. 한 번에 끝나는 명령은 `continue_loop: false`로 즉시 종료. 최종 턴의 `speech`만 TTS로 읽음 |
 | Live 모드 툴 보강 | `GeminiLiveClient.kt` | `click_text`, `long_click_text`, `click_pct`, `double_tap`, `double_tap_pct`, `long_click`, `long_click_pct`, `wait`, `notifications`, `quick_settings`, `recents`, `open_settings`, `open_url` 툴 추가. 동적 화면 크기 안내, 툴 실행 450ms 뒤 새 UI 트리 + 새 스크린샷 즉시 전송 |
 | 미디어 일시정지 안내 | `GeminiClient.kt`, `GeminiLiveClient.kt`, `config.json` | 화면이 켜져 있고 유튜브 등이 보이면 `click_text("일시정지"/"Pause")` 또는 영상 탭 후 정지 버튼, 화면이 꺼졌거나 백그라운드면 `media_pause`를 쓰도록 프롬프트에 명시 |
-| 접힌 버블 풍선말 | `FloatingOverlayService.kt`, `overlay_speech_bubble.xml`, `bg_overlay_speech_bubble.xml` | 패널을 접어 VP 버블만 떠 있을 때도 음성 질문·AI 대답을 `🗣️ "내 말" / AI 대답` 작은 말풍선 창으로 표시. 버블 옆(공간 부족 시 아래/위), 7초 뒤 페이드아웃, 탭하면 즉시 닫힘. 펼친 패널은 기존 `tvOverlayAiAnswer`(13sp로 확대) |
+| 접힌 버블 풍선말 | `FloatingOverlayService.kt`, `overlay_speech_bubble.xml`, `bg_overlay_speech_bubble.xml` | 패널을 접어 NV 버블만 떠 있을 때도 음성 질문·AI 대답을 `🗣️ "내 말" / AI 대답` 작은 말풍선 창으로 표시. 버블 옆(공간 부족 시 아래/위), 7초 뒤 페이드아웃, 탭하면 즉시 닫힘. 펼친 패널은 기존 `tvOverlayAiAnswer`(13sp로 확대) |
 | 버전·다국어 | `app/build.gradle.kts`, `values*/strings.xml`, `releases/config.json` | `versionCode 8`, `versionName "0.5.0"`. 세 언어 **378개 키 100% 동기화**. `config.json` `latestVersionCode: 8`, `latestVersionName: "0.5.0"`, 새 `releaseNotes`·규칙 |
 
 ---
@@ -99,7 +114,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 음성 민감도 선택 | `MainActivity.kt`, `activity_main.xml`, `RemoteConfigManager.kt` | 4단계 카드에 **낮음 / 보통 / 높음** 버튼과 현재 기준값(threshold · 무음 시간) 표시. 고르지 않으면 원격 기본값(`vadMinRms`·`vadSilenceMs`) 사용. 낮음: 기준 700·배수 3.6·무음 1.4초, 보통: 350·2.4·1.2초, 높음: 180·1.7·1.0초 |
 | 유튜브 재생 중 음성 인식 (오디오 포커스) | `MediaAudioFocus.kt` (신규), `HandsFreeSessionManager.kt` | `AudioManager` 로 **발화가 감지되어 녹음을 시작한 순간에만** `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 요청 → 유튜브 소리를 잠깐 줄임. 응답·TTS 가 끝나고 대기로 돌아오면 `abandonAudioFocusRequest` 로 소리 복구. **대기·캘리브레이션 중에는 포커스를 잡지 않아** 유튜브가 정상 재생됨. 더블탭 1회 듣기는 `AUDIOFOCUS_GAIN_TRANSIENT` 로 유튜브를 잠깐 멈춤 |
 | VAD 종료 판단·최대 녹음 보강 | `HandsFreeSessionManager.kt` | 최대 발화 길이 **12초 → 7초**(더블탭 1회 듣기는 6초). 미디어 더킹으로 배경이 작아지면 소음 바닥을 빠르게 낮추고, 발화 피크의 35% 아래로 떨어지는 에너지 급하강이 0.7초 이어지면 문장 종료로 판단(기본 무음 1.2초와 함께) |
-| VP 버블 더블탭 바로 듣기 | `FloatingOverlayService.kt`, `HandsFreeSessionManager.kt` | 핸즈프리 활성 중 접힌 **VP 버블을 두 번 톡톡(더블탭)** → `triggerListenNow()`: 미디어를 `AUDIOFOCUS_GAIN_TRANSIENT` 로 잠깐 멈추고 바로 1회 녹음·처리 후 다시 대기 + 유튜브 복구. 싱글탭 = 패널 열기(더블탭 확인을 위해 약 0.3초 뒤 열림), 롱프레스 = 긴급 정지는 그대로 |
+| NV 버블 더블탭 바로 듣기 | `FloatingOverlayService.kt`, `HandsFreeSessionManager.kt` | 핸즈프리 활성 중 접힌 **NV 버블을 두 번 톡톡(더블탭)** → `triggerListenNow()`: 미디어를 `AUDIOFOCUS_GAIN_TRANSIENT` 로 잠깐 멈추고 바로 1회 녹음·처리 후 다시 대기 + 유튜브 복구. 싱글탭 = 패널 열기(더블탭 확인을 위해 약 0.3초 뒤 열림), 롱프레스 = 긴급 정지는 그대로 |
 | 내 명령 언어 설정 | `GeminiPrefs.kt`, `GeminiClient.kt`, `GeminiLiveClient.kt`, `HandsFreeSessionManager.kt`, `MainActivity.kt` | 4단계 카드에 **자동 (모든 언어) / 한국어 (ko) / 日本語 (ja) / English (en)** 버튼(기본 자동). 언어를 고르면 시스템 프롬프트에 `LANGUAGE RULE: The user speaks ONLY in …` 를 추가해 유튜브 등 다른 언어의 배경 대사를 무시하게 함. Gemini 가 `speech=""` · `action=null` 로 답하면 **TTS 없이 조용히 무시**하고 다시 대기 |
 | 빌드 설정 | `gradle.properties`, `app/build.gradle.kts` | `android.useAndroidX=true`, `androidx.core:core-ktx:1.13.1` 추가, `versionCode 6`, `versionName "0.4.2"` |
 | 다국어 | `values/strings.xml`(en), `values-ko`, `values-ja` | 새 문자열까지 세 파일 **342개 100% 동기화** (누락 0, 미사용 0, 포맷 인자 불일치 0) |
@@ -110,7 +125,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - **앱을 열 때마다**: 저장된 원격 설정을 먼저 화면에 보여 주고, 조용히 `config.json` 을 다시 받아 최신 버전·규칙으로 갱신합니다. 인터넷이 없으면 저장해 둔 규칙을 그대로 씁니다.
 - **업데이트 &amp; 규칙 확인 버튼**: 원격 설정을 즉시 다시 받아 "최신 버전입니다 ✅" 또는 "새 버전 v0.4.2…" 를 표시합니다. 새 버전이 있으면 **새 버전 내려받아 설치** 버튼이 나타나고, 누르면 내려받기 진행률 → 시스템 설치 화면 순서로 진행됩니다.
 - **원격 규칙 바꾸기**: GitHub에서 `releases/config.json` 의 `extraPromptRules`·`extraAppAliases`·`vadMinRms`·`vadSilenceMs` 만 고쳐 올리면, 앱을 다시 설치하지 않아도 다음 확인 때부터 새 규칙이 적용됩니다. (`latestVersionCode`·`latestVersionName` 도 함께 올리면 앱이 새 버전을 안내합니다)
-- **유튜브를 보면서 명령할 때**: ① 평소처럼 말하면 발화가 감지된 순간 자동으로 유튜브 소리가 줄고(duck) 내 말을 듣습니다. 응답이 끝나면 유튜브 소리가 돌아옵니다. ② 유튜브 소리가 너무 커서 자동 감지가 어려우면 **VP 버블을 두 번 톡톡** → 유튜브가 잠깐 멈추고 바로 1회 듣습니다. ③ 4단계 카드의 **내 명령 언어**에서 **한국어 (ko)** 를 고르면 유튜브의 일본어·영어 대사를 무시하고 한국어 명령에만 반응합니다. ④ 주변이 시끄럽거나 작은 목소리가 안 잡히면 **음성 민감도**를 조절하세요.
+- **유튜브를 보면서 명령할 때**: ① 평소처럼 말하면 발화가 감지된 순간 자동으로 유튜브 소리가 줄고(duck) 내 말을 듣습니다. 응답이 끝나면 유튜브 소리가 돌아옵니다. ② 유튜브 소리가 너무 커서 자동 감지가 어려우면 **NV 버블을 두 번 톡톡** → 유튜브가 잠깐 멈추고 바로 1회 듣습니다. ③ 4단계 카드의 **내 명령 언어**에서 **한국어 (ko)** 를 고르면 유튜브의 일본어·영어 대사를 무시하고 한국어 명령에만 반응합니다. ④ 주변이 시끄럽거나 작은 목소리가 안 잡히면 **음성 민감도**를 조절하세요.
 
 ---
 
@@ -136,7 +151,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | VAD 연속 루프 | `HandsFreeSessionManager.kt` | 주변 소음 바닥(noise floor) 자동 보정 → 말소리 시작 감지 → 녹음 → **1.2초 무음**이면 WAV 로 묶어 스크린샷(`captureJpeg`) + UI 트리(`dumpCurrentUi`)와 함께 기존 3단계 `GeminiClient`(REST 모델)로 전송 → 자막 + `TtsSpeaker` 음성 + `action` 실행 → **TTS 발화가 끝날 때까지 마이크 입력을 게이트(에코 방지)** 한 뒤 자동으로 다시 대기 상태 복귀. "그만 / 정지 / 스톱 / stop / ストップ / やめて" 등을 말하면 세션 자동 종료 |
 | 10분 자동 종료 타이머 | `HandsFreeSessionManager.kt` | 시작 후 9분에 "1분 후 자동 종료" 안내(화면 자막 + TTS), 10분에 안전 종료 |
 | 민감 앱 보호 | `HandsFreeSessionManager.kt`, `VoicePilotAccessibilityService.kt` | 포그라운드 패키지에 은행·결제·비밀번호 관리자 키워드(`bank`, `pay`, `pass`, `wallet`, `kakaopay`, `toss`, `paypay`, `rakutenpay`, `smbc`, `mufg`, `mizuho`, `sbi` 등)가 감지되면 **화면/마이크 전송과 조작을 멈추고 일시정지 안내**. 앱을 벗어나면 자동 재개 |
-| 플로팅 컨트롤러 4단계 UI | `FloatingOverlayService.kt`, `overlay_floating.xml` | 펼친 패널에 **🎙️ 핸즈프리 시작 / ⏹ 핸즈프리 중지** 버튼 추가. 접힌 **VP 버블**은 핸즈프리 활성 중 색(청록)과 깜빡임, 상태 점 색(Live 초록 / VAD 주황 / 민감 앱 빨강)으로 표시. **버블을 길게 누르면 언제든 즉시 긴급 정지**, 패널 **정지**는 전체 종료 |
+| 플로팅 컨트롤러 4단계 UI | `FloatingOverlayService.kt`, `overlay_floating.xml` | 펼친 패널에 **🎙️ 핸즈프리 시작 / ⏹ 핸즈프리 중지** 버튼 추가. 접힌 **NV 버블**은 핸즈프리 활성 중 색(청록)과 깜빡임, 상태 점 색(Live 초록 / VAD 주황 / 민감 앱 빨강)으로 표시. **버블을 길게 누르면 언제든 즉시 긴급 정지**, 패널 **정지**는 전체 종료 |
 | 메인 화면 4단계 카드 | `MainActivity.kt`, `activity_main.xml` | **"4단계 · 버튼 없는 핸즈프리 모드"** 카드: Live 모델 선택칸(기본 `gemini-2.5-flash-native-audio-preview-09-2025`) + **🎙️ 핸즈프리 바로 시작** 버튼 + 현재 엔진 상태(`Live WebSocket` / `VAD 연속 모드` / `연결 중…`) 표시. 화면 캡처 세션이 꺼져 있으면 시작 시 화면 공유 동의 창을 먼저 띄움(취소해도 UI 글자만으로 시작) |
 | Live 모델 저장 | `GeminiPrefs.kt` | `gemini_live_model` 을 SharedPreferences 에 저장. API 키 저장 버튼을 누르거나 핸즈프리를 시작할 때 Live 모델 칸의 내용도 함께 저장 |
 | TTS 완료 감지 | `TtsSpeaker.kt` | `UtteranceProgressListener` 로 `isSpeaking` 추적 + `waitUntilDone()` 추가 (핸즈프리 에코 방지 게이트용) |
@@ -169,7 +184,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
   - **10분 자동 종료**: 시작 후 9분에 “1분 후 자동으로 종료됩니다” 안내(자막 + TTS), 10분에 안전 종료.
   - **민감 앱 보호**: 포그라운드 앱 패키지에 아래 키워드 중 하나라도 포함되면 화면 캡처·마이크 전송·툴 실행을 멈추고 패널에 `⚠️ 민감 앱(...)이 앞에 있어 … 일시정지 중입니다` 를 표시합니다. 다른 앱으로 돌아가면 자동 재개.
     `bank`, `pay`, `pass`, `wallet`, `kakaopay`, `kakaobank`, `toss`, `paypay`, `linepay`, `rakutenpay`, `merpay`, `dbarai`, `smbc`, `mufg`, `mizuho`, `sbi`, `shinhan`, `kbcard`, `woori`, `hana`, `bitwarden`, `1password`, `lastpass`, `keepass`, `password`
-  - **긴급 정지**: 접힌 **VP 버블을 길게 누르기**(진동 피드백) → 핸즈프리 즉시 종료. 패널의 **⏹ 핸즈프리 중지** 버튼 → 핸즈프리만 종료. 패널의 빨간 **정지** 버튼 → 플로팅 컨트롤러·화면 캡처·핸즈프리 모두 종료.
+  - **긴급 정지**: 접힌 **NV 버블을 길게 누르기**(진동 피드백) → 핸즈프리 즉시 종료. 패널의 **⏹ 핸즈프리 중지** 버튼 → 핸즈프리만 종료. 패널의 빨간 **정지** 버튼 → 플로팅 컨트롤러·화면 캡처·핸즈프리 모두 종료.
 - **기존 1~3단계 기능 유지**: 스크롤·입력·앱 열기·박수 스크롤·UI 스캔·1회성 화면 캡처·Gemini API 설정·텍스트 질문·🎤 Ask AI·화면 캡처 세션 유지가 그대로 들어 있습니다. (핸즈프리 중에는 마이크를 쓰므로 박수 감지와 🎤 Ask AI 는 잠시 멈춥니다)
 
 ### 다국어 지원 (모든 언어)
@@ -220,13 +235,13 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 **방법 A — 메인 화면에서 바로 시작**
 1. 4단계 카드의 **🎙️ 핸즈프리 바로 시작** 을 누릅니다.
 2. 화면 캡처 세션이 꺼져 있으면 화면 공유 동의 창이 뜹니다 → **전체 화면 공유 → 지금 시작** (취소해도 UI 글자만으로 시작됩니다).
-3. VP 버블이 화면에 나타나고 카드의 상태 줄이 **`현재 엔진: Live WebSocket`** 또는 **`현재 엔진: VAD 연속 모드`** 로 바뀝니다.
+3. NV 버블이 화면에 나타나고 카드의 상태 줄이 **`현재 엔진: Live WebSocket`** 또는 **`현재 엔진: VAD 연속 모드`** 로 바뀝니다.
 4. 이제부터는 **버튼을 누르지 않고 말만 하면** 됩니다.
 
 **방법 B — 플로팅 패널에서 시작**
 1. 메인 화면 5번 카드의 **플로팅 컨트롤러 시작** 을 눌러 **VP** 버블을 띄웁니다.
 2. **VP** 버블을 눌러 패널을 펼치고 **🎙️ 핸즈프리 시작** 을 누릅니다.
-3. 패널을 접기(—)거나 다른 앱으로 이동해도 핸즈프리는 계속됩니다. 핸즈프리 중에는 VP 버블이 청록색으로 깜빡입니다.
+3. 패널을 접기(—)거나 다른 앱으로 이동해도 핸즈프리는 계속됩니다. 핸즈프리 중에는 NV 버블이 청록색으로 깜빡입니다.
 
 ### 3-3. 말로 사용해 보기
 
@@ -234,7 +249,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - **Live WebSocket** 모드에서는 실시간으로 듣고 바로 음성으로 답하며, 필요하면 즉시 툴(click / scroll_down / scroll_up / swipe / type / back / home / launch_app)을 실행합니다.
 - **VAD 연속 모드** 에서는 말을 마치고 약 1.2초 조용하면 자동으로 전송됩니다. 답하는 동안에는 마이크가 잠시 꺼져(에코 방지) 있어서, 대답이 끝나면 다시 말하면 됩니다.
 - **들린 내 말 확인**: 답변 자막 맨 위에 `🗣️ "..."` 로 Gemini가 받아쓴 내 말이 함께 표시됩니다. (메인 화면 답변란에도 표시)
-- **유튜브 속에서도 내 목소리만**: 발화가 시작되면 미디어 소리를 자동으로 줄이고(오디오 포커스 duck), 응답이 끝나면 되살립니다. 유튜브 소리가 너무 크면 **VP 버블을 두 번 톡톡(더블탭)** → 잠깐 멈추고 바로 듣습니다. **내 명령 언어**를 한국어로 고르면 다른 언어의 유튜브 대사는 조용히 무시합니다.
+- **유튜브 속에서도 내 목소리만**: 발화가 시작되면 미디어 소리를 자동으로 줄이고(오디오 포커스 duck), 응답이 끝나면 되살립니다. 유튜브 소리가 너무 크면 **NV 버블을 두 번 톡톡(더블탭)** → 잠깐 멈추고 바로 듣습니다. **내 명령 언어**를 한국어로 고르면 다른 언어의 유튜브 대사는 조용히 무시합니다.
 - 한국어·일본어·영어를 섞어 말해도 같은 언어로 짧게 답합니다.
 - **말로 종료**: "그만", "정지", "스톱", "stop", "ストップ", "やめて" 등이라고 말하면 핸즈프리 세션이 자동 종료됩니다.
 
@@ -242,7 +257,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 
 | 방법 | 결과 |
 |---|---|
-| **VP 버블을 길게 누르기** | 핸즈프리 **즉시 긴급 정지** (진동과 함께 멈춤) |
+| **NV 버블을 길게 누르기** | 핸즈프리 **즉시 긴급 정지** (진동과 함께 멈춤) |
 | 패널의 **⏹ 핸즈프리 중지** | 핸즈프리만 종료 (플로팅 버블은 유지) |
 | 패널의 빨간 **정지** | 플로팅 컨트롤러·화면 캡처·핸즈프리 **모두 종료** |
 | 말로 "그만 / 정지 / 스톱 / stop / ストップ" | 핸즈프리 자동 종료 |
@@ -276,7 +291,7 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 | 화면을 못 보고 UI 글자로만 답함 | 화면 캡처 세션이 꺼져 있으면 스크린샷 없이 UI 트리로만 동작합니다. 메인 화면 3단계 카드의 **화면 캡처 세션 시작** 또는 핸즈프리 시작 시 뜨는 **전체 화면 공유 → 지금 시작**을 눌러 주세요. |
 | 스크린샷·화면 전송이 멈춤 (`민감 앱 ... 일시정지 중`) | 은행·결제·비밀번호 앱이 화면에 있으면 자동으로 멈춘 것입니다. 다른 앱으로 돌아가면 자동 재개됩니다. |
 | 내 말이 잘 안 들림 | 폰을 입에서 20~30cm 정도 두고 또박또박 말하세요. VAD 모드는 말을 마친 뒤 1.2초 조용해야 전송됩니다. 주변 소음이 크면 첫 0.8초 정도 조용히 기다린 뒤 말하세요. 자막 맨 위의 `🗣️ "..."` 로 실제로 어떻게 들렸는지 확인할 수 있습니다. |
-| 유튜브를 보다가 내 말을 못 알아듣거나 영상 소리에 반응함 | 4.2부터 발화가 감지되면 유튜브 소리가 자동으로 줄어듭니다. 그래도 안 되면 **VP 버블 더블탭**으로 유튜브를 잠깐 멈추고 바로 말하세요. 4단계 카드의 **내 명령 언어**를 **한국어 (ko)** 로 고르면 일본어·영어 유튜브 대사는 무시합니다. 4.3의 **호출어 모드**를 켜면 "노아 재생해"처럼 '노아'를 붙인 명령에만 반응합니다. 필요하면 **음성 민감도**를 높음/낮음으로 바꿔 보세요. |
+| 유튜브를 보다가 내 말을 못 알아듣거나 영상 소리에 반응함 | 4.2부터 발화가 감지되면 유튜브 소리가 자동으로 줄어듭니다. 그래도 안 되면 **NV 버블 더블탭**으로 유튜브를 잠깐 멈추고 바로 말하세요. 4단계 카드의 **내 명령 언어**를 **한국어 (ko)** 로 고르면 일본어·영어 유튜브 대사는 무시합니다. 4.3의 **호출어 모드**를 켜면 "노아 재생해"처럼 '노아'를 붙인 명령에만 반응합니다. 필요하면 **음성 민감도**를 높음/낮음으로 바꿔 보세요. |
 | 화면이 꺼지면 핸즈프리가 멈춤 | 4단계 카드의 **배터리 제한 없음 설정 열기** 버튼 → 목록에서 VoicePilot을 찾아 **제한 없음(배터리 최적화 제외)** 으로 바꿔 주세요. 4.3은 핸즈프리 중 `PARTIAL_WAKE_LOCK` 을 잡아 화면이 꺼져도 계속 대기합니다. |
 | 잠금 상태에서 "다음 곡·일시정지"가 안 됨 | 4.3은 OS 미디어 키(`dispatchMediaKeyEvent`)를 사용합니다. 유튜브·음악 앱이 알림/잠금 화면에 미디어 컨트롤을 표시해야 반응하며, 일부 앱은 잠금 상태에서 미디어 키를 무시할 수 있습니다. |
 | 대답이 질문과 다른 언어로 옴 | 질문 언어를 자동으로 판단합니다. 같은 언어로 다시 말해 보세요. VAD 모드는 3단계 모델을 쓰므로 모델을 `gemini-2.5-flash` 등으로 바꿔 볼 수 있습니다. |
@@ -323,7 +338,7 @@ android-voice-pilot/
       │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
-      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 VP 버블 + Ask AI + 5.0 접힌 버블 풍선말 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
+      │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 5.0 접힌 버블 풍선말 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/

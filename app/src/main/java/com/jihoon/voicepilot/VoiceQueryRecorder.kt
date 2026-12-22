@@ -1,5 +1,7 @@
 package com.jihoon.voicepilot
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -135,6 +137,7 @@ class VoiceQueryRecorder(
         }
         recording = false
         worker = null
+        liveLevel = 0f
         val pcm = synchronized(pcmOut) { pcmOut.toByteArray() }
         val minBytes = (SAMPLE_RATE * 2 * MIN_DURATION_MS / 1000).toInt()
         if (pcm.size < minBytes) return null
@@ -162,6 +165,7 @@ class VoiceQueryRecorder(
             }
         }
         synchronized(pcmOut) { pcmOut.reset() }
+        liveLevel = 0f
     }
 
     private fun recordLoop(record: AudioRecord) {
@@ -180,10 +184,18 @@ class VoiceQueryRecorder(
                 if (read < 0) break
                 if (read == 0) continue
                 val bytes = ByteArray(read * 2)
+                var sumSquares = 0.0
                 for (i in 0 until read) {
                     val s = chunk[i].toInt()
+                    sumSquares += s.toDouble() * s.toDouble()
                     bytes[i * 2] = (s and 0xFF).toByte()
                     bytes[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()
+                }
+                // 0.5.4: 녹음 중에도 이퀄라이저가 목소리에 맞춰 움직이도록 크기를 갱신합니다.
+                if (read > 0) {
+                    val rms = kotlin.math.sqrt(sumSquares / read)
+                    val norm = kotlin.math.sqrt((rms / 6000.0).coerceIn(0.0, 1.0)).toFloat()
+                    liveLevel = liveLevel * 0.4f + norm * 0.6f
                 }
                 synchronized(pcmOut) { pcmOut.write(bytes, 0, bytes.size) }
                 chunks++
@@ -252,6 +264,8 @@ class VoiceQueryRecorder(
      * 0.5.3: 핸즈프리 VAD 와 같은 마이크 소스를 씁니다 — 음성 인식용 VOICE_RECOGNITION 을 1순위로 쓰고,
      * 초기화에 실패하면 일반 MIC 로 폴백합니다. (통화용 소스는 노이즈 억제가 강해 작은 목소리가 묻힘)
      */
+    // 권한은 이 함수를 부르기 전(start())에 이미 확인합니다. (lint MissingPermission 오탐 방지)
+    @SuppressLint("MissingPermission")
     private fun createAudioRecord(bufferBytes: Int): AudioRecord? {
         val sources = intArrayOf(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -282,6 +296,10 @@ class VoiceQueryRecorder(
     }
 
     companion object {
+        /** 0.5.4: 지금 녹음 중인 목소리 크기 (0..1). 떠 있는 이퀄라이저가 실시간으로 읽습니다. */
+        @Volatile
+        var liveLevel: Float = 0f
+
         const val SAMPLE_RATE = 16000
         const val MAX_DURATION_MS = 8_000L
         const val MIN_DURATION_MS = 300L

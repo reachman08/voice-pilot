@@ -46,8 +46,9 @@ object GeminiClient {
 
     /** Gemini 에 보낼 질문 한 건 */
     data class Query(
-        val apiKey: String,
-        val model: String,
+        /** 0.5.4: AiRouter가 제공자별로 채웁니다. 직접 GeminiClient.ask 에 넘길 때만 지정합니다. */
+        val apiKey: String = "",
+        val model: String = "",
         val questionText: String? = null,
         val audioWav: ByteArray? = null,
         val screenshotJpeg: ByteArray? = null,
@@ -80,13 +81,19 @@ object GeminiClient {
         /** 5.0: 순서대로 실행할 액션 목록 (최대 5개) */
         val actionsJson: List<String> = emptyList(),
         /** 5.0: 동작 후 화면을 다시 확인해야 하는지 (자율 루프 계속) */
-        val continueLoop: Boolean = false
+        val continueLoop: Boolean = false,
+        /** 0.5.4: 이 답을 만든 제공자 ("gemini" / "groq") — 로그·말풍선에 [Gemini]/[Groq] 로 표시 */
+        val provider: String = "",
+        /** 0.5.4: 이 답을 만든 모델 이름 */
+        val model: String = "",
+        /** 0.5.4: 왕복에 걸린 시간(ms) */
+        val latencyMs: Long = 0L
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 시스템 프롬프트: 짧고 친절하게, 질문과 같은 언어로, 반드시 JSON 하나로 답하게 합니다. (5.0: 다중 액션·자율 루프) */
-    private const val SYSTEM_PROMPT = """You are VoicePilot, a friendly voice assistant that controls the user's Android phone by voice.
+    private const val SYSTEM_PROMPT = """You are NoahVoice (formerly VoicePilot), a friendly voice assistant that controls the user's Android phone by voice.
 You receive: (1) the user's question — either an audio recording or typed text — which may be Korean, Japanese, English, or a mix of languages; understand the audio directly in whatever language is spoken, (2) optionally a screenshot of the phone's current screen, (3) a text dump of the current screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds), and (4) the phone's real screen size in pixels, given as screen: {W}x{H}.
 
 The phone's real screen size is always given in the prompt as screen: {W}x{H}. The attached screenshot may be scaled down, so NEVER estimate pixel coordinates from the image's own resolution. For pixel coordinates, use the bounds from the UI tree. For any position you judge from the screenshot, use normalized click_pct coordinates (0 to 1000 on each axis: 0,0 = top-left, 500,500 = center, 1000,1000 = bottom-right).
@@ -137,7 +144,7 @@ Scroll direction always means the part of the CONTENT the user wants to see, NOT
 
 Only include actions when the user explicitly wants something done on the phone. Never invent actions. If you cannot tell the answer, say so briefly in "speech" with "actions": []. If the user asks for something phone actions cannot do, explain briefly.
 "lang" is the ISO language code of your answer (for example ko, ja, en).
-"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). Keep "heard" short: at most 50 characters (a short excerpt is fine if the user spoke longer). Write Korean, Japanese and any non-Latin text directly as UTF-8 characters (for example "오버나"), NEVER as \uXXXX unicode escapes. Always output one complete, valid JSON object — never cut off the closing brace. "stop" must be true ONLY when the user clearly asks to end hands-free mode or VoicePilot itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit voicepilot", "ハンズフリー終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
+"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). Keep "heard" short: at most 50 characters (a short excerpt is fine if the user spoke longer). Write Korean, Japanese and any non-Latin text directly as UTF-8 characters (for example "오버나"), NEVER as \uXXXX unicode escapes. Always output one complete, valid JSON object — never cut off the closing brace. "stop" must be true ONLY when the user clearly asks to end hands-free mode or NoahVoice itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -155,6 +162,128 @@ Only include actions when the user explicitly wants something done on the phone.
         thread.isDaemon = true
         thread.start()
     }
+
+    /** 0.5.4: 현재 스레드에서 Gemini 요청을 동기로 실행합니다. (AiRouter 폴백 라우팅용) */
+    fun askSync(query: Query): Reply {
+        return try {
+            execute(query)
+        } catch (e: Exception) {
+            Reply(false, error = e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /**
+     * 0.5.4: 연결 테스트 전용 경량 핑.
+     * 시스템 지시문·JSON 형식 없이 "Reply with exactly: OK" 만 짧게 보내고 왕복 시간(ms)을 잽니다.
+     * 12초 타임아웃이며, HTTP 503·429·408·타임아웃 같은 일시적 오류면 예비 모델을 순서대로 시도합니다.
+     */
+    fun testPing(apiKey: String, model: String, callback: (AiRouter.TestResult) -> Unit) {
+        val key = apiKey.trim()
+        val primary = normalizeModel(model)
+        val thread = Thread({
+            val result = if (key.isEmpty()) {
+                AiRouter.TestResult(false, primary, 0L, error = "missing API key")
+            } else {
+                pingWithFallback(key, primary)
+            }
+            mainHandler.post { callback(result) }
+        }, "NoahVoiceGeminiTest")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private data class PingOutcome(
+        val result: AiRouter.TestResult,
+        val transient: Boolean = false
+    )
+
+    private fun pingWithFallback(apiKey: String, primaryModel: String): AiRouter.TestResult {
+        val first = pingOnce(apiKey, primaryModel)
+        if (first.result.ok || !first.transient) return first.result
+        for (candidate in fallbackCandidates(primaryModel)) {
+            val next = pingOnce(apiKey, candidate)
+            if (next.result.ok) return next.result
+        }
+        return first.result
+    }
+
+    private fun pingOnce(apiKey: String, model: String): PingOutcome {
+        val body = JSONObject().apply {
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", "Reply with exactly: OK")))
+                )
+            )
+            put(
+                "generationConfig",
+                JSONObject().put("maxOutputTokens", 10).put("temperature", 0)
+            )
+        }.toString().toByteArray(Charsets.UTF_8)
+
+        val encodedModel = URLEncoder.encode(model, "UTF-8").replace("+", "%20")
+        val encodedKey = URLEncoder.encode(apiKey, "UTF-8").replace("+", "%20")
+        val url = URL("$API_BASE$encodedModel:generateContent?key=$encodedKey")
+
+        val started = System.nanoTime()
+        var connection: HttpURLConnection? = null
+        try {
+            val conn = url.openConnection() as HttpURLConnection
+            connection = conn
+            conn.requestMethod = "POST"
+            conn.connectTimeout = FALLBACK_TIMEOUT_MS
+            conn.readTimeout = FALLBACK_TIMEOUT_MS
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("Accept", "application/json")
+            conn.outputStream.use { out -> out.write(body) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            if (code !in 200..299) {
+                return PingOutcome(
+                    AiRouter.TestResult(false, model, ms, error = describeHttpError(code, text)),
+                    transient = isTransientHttpCode(code)
+                )
+            }
+            if (text.isBlank()) {
+                return PingOutcome(AiRouter.TestResult(false, model, ms, error = "empty response (HTTP $code)"), transient = true)
+            }
+            val replyText = extractCandidateText(text)
+            if (replyText.isNullOrBlank()) {
+                return PingOutcome(AiRouter.TestResult(false, model, ms, error = describeEmptyCandidate(text)), transient = false)
+            }
+            return PingOutcome(AiRouter.TestResult(true, model, ms, replyText = replyText.trim()))
+        } catch (e: IOException) {
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            val name = e.javaClass.simpleName
+            val detail = if (name.contains("Timeout", ignoreCase = true)) {
+                "timeout (${FALLBACK_TIMEOUT_MS / 1000}s)"
+            } else {
+                e.message?.takeIf { it.isNotBlank() }?.let { "$name: $it" } ?: name
+            }
+            return PingOutcome(AiRouter.TestResult(false, model, ms, error = detail), transient = true)
+        } catch (e: Exception) {
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            return PingOutcome(AiRouter.TestResult(false, model, ms, error = e.message ?: e.javaClass.simpleName), transient = false)
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (e: Exception) {
+                // 무시합니다.
+            }
+        }
+    }
+
+    /** 0.5.4: GroqClient 가 같은 시스템 지시문을 쓰도록 공개합니다. */
+    fun buildSystemInstructionFor(query: Query): String = buildSystemInstruction(query)
+
+    /** 0.5.4: GroqClient 가 같은 질문 글자를 쓰도록 공개합니다. */
+    fun buildPromptTextFor(query: Query): String = buildPromptText(query)
 
     /** API 키·모델·인터넷 연결이 되는지 아주 짧은 질문으로 확인합니다. */
     fun testConnection(apiKey: String, model: String, callback: (Reply) -> Unit) {
@@ -862,12 +991,24 @@ Only include actions when the user explicitly wants something done on the phone.
      * Gemini 가 들은 내 말([heard])이 있으면 맨 위에 `🗣️ "..."` 를 붙여,
      * 사용자가 음성 인식이 잘 됐는지 바로 확인할 수 있게 합니다.
      */
-    fun formatWithHeard(heard: String?, answer: String?): String {
+    fun formatWithHeard(heard: String?, answer: String?): String = formatWithHeard(heard, answer, "")
+
+    /**
+     * 0.5.4: 답을 만든 제공자를 [Gemini] / [Groq] 로 표시해 붙입니다.
+     * provider 가 비어 있으면 예전과 똑같이 표시합니다.
+     */
+    fun formatWithHeard(heard: String?, answer: String?, provider: String?): String {
         val said = heard?.trim().orEmpty()
-        val body = answer?.trim().orEmpty()
+        val rawBody = answer?.trim().orEmpty()
+        val tag = when (provider?.trim()?.lowercase(Locale.ROOT)) {
+            "gemini" -> "[Gemini] "
+            "groq" -> "[Groq] "
+            else -> ""
+        }
+        val body = if (tag.isNotEmpty() && rawBody.isNotEmpty()) tag + rawBody else rawBody
         return when {
             said.isEmpty() -> body
-            body.isEmpty() -> "🗣️ \"$said\""
+            rawBody.isEmpty() -> "🗣️ \"$said\""
             else -> "🗣️ \"$said\"\n$body"
         }
     }

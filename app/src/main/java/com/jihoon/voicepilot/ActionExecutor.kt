@@ -915,7 +915,7 @@ class ActionExecutor(context: Context) {
     }
 
     companion object {
-        private const val CLIP_LABEL = "VoicePilot"
+        private const val CLIP_LABEL = "NoahVoice"
         private const val MAX_ACTIONS = 5
         private const val DOUBLE_TAP_GAP_MS = 100L
         private const val LONG_PRESS_MS = 600L
@@ -951,7 +951,7 @@ class ActionExecutor(context: Context) {
             listOf("notion", "노션", "ノーション"),
             listOf("amazon", "아마존", "アマゾン"),
             listOf("naver", "네이버", "ネイバー"),
-            listOf("voicepilot", "보이스파일럿", "ボイスパイロット"),
+            listOf("noahvoice", "노아보이스", "ノアボイス", "voicepilot", "보이스파일럿", "ボイスパイロット"),
             listOf("recorder", "voice recorder", "녹음", "음성 녹음", "レコーダー", "ボイスレコーダー"),
             listOf("contacts", "연락처", "連絡先", "주소록"),
             listOf("weather", "날씨", "天気", "ウェザー"),

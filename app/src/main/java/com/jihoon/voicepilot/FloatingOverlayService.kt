@@ -62,6 +62,8 @@ class FloatingOverlayService : Service() {
     private var panelView: View? = null
     private var bubbleDot: View? = null
     private var panelDot: View? = null
+    // 0.5.4: 버블 가운데 점 행렬 이퀄라이저 (상태 점도 이 안에 그립니다)
+    private var equalizerBadge: EqualizerBadgeView? = null
     private var overlayStatus: TextView? = null
     private var btnClapToggle: Button? = null
     private var btnOverlayAskAi: Button? = null
@@ -88,6 +90,7 @@ class FloatingOverlayService : Service() {
             val dotAlpha = if (handsFreeBlinkOn) 1f else 0.35f
             bubbleDot?.alpha = dotAlpha
             panelDot?.alpha = dotAlpha
+            equalizerBadge?.dotAlpha = dotAlpha
             mainHandler.postDelayed(this, 550L)
         }
     }
@@ -152,6 +155,33 @@ class FloatingOverlayService : Service() {
     private val clapFlashEnd = Runnable {
         clapFlashActive = false
         updateStatusDots(AudioTriggerEngine.soundActive, false)
+    }
+
+    /**
+     * 0.5.4: 떠 있는 이퀄라이저에 실시간 마이크 크기를 약 30ms 마다 넘깁니다.
+     * 값만 바꾸고 postInvalidateOnAnimation() 으로 다시 그리게 합니다. (requestLayout 없음)
+     */
+    private val badgeLevelTicker = object : Runnable {
+        override fun run() {
+            if (destroyed) return
+            val badge = equalizerBadge
+            if (badge != null) {
+                val level = when {
+                    handsFreeManager != null ->
+                        if (handsFreeState == HandsFreeSessionManager.State.LISTENING) {
+                            HandsFreeSessionManager.liveInputLevel
+                        } else {
+                            0f
+                        }
+                    aiState == AI_RECORDING -> VoiceQueryRecorder.liveLevel
+                    AudioTriggerEngine.engineRunning -> AudioTriggerEngine.soundLevelPercent / 100f
+                    else -> 0f
+                }
+                badge.micLevel = level
+                badge.postInvalidateOnAnimation()
+            }
+            mainHandler.postDelayed(this, 30L)
+        }
     }
 
     private val audioListener = object : AudioTriggerEngine.Listener {
@@ -310,8 +340,9 @@ class FloatingOverlayService : Service() {
         overlayView = view
         bubbleView = view.findViewById(R.id.overlayBubble)
         panelView = view.findViewById(R.id.overlayPanel)
-        bubbleDot = view.findViewById(R.id.viewStatusDot)
+        // 0.5.4: 버블의 상태 점은 EqualizerBadgeView 안에 그립니다. (패널 점은 기존 View 사용)
         panelDot = view.findViewById(R.id.viewPanelStatusDot)
+        equalizerBadge = view.findViewById(R.id.viewEqualizerBadge)
         overlayStatus = view.findViewById(R.id.overlayStatus)
         btnClapToggle = view.findViewById(R.id.btnOverlayClapToggle)
         btnOverlayAskAi = view.findViewById(R.id.btnOverlayAskAi)
@@ -393,6 +424,8 @@ class FloatingOverlayService : Service() {
             windowManager.addView(view, layoutParams)
             isRunning = true
             VoicePilotLog.add(getString(R.string.log_floating_overlay_shown))
+            mainHandler.removeCallbacks(badgeLevelTicker)
+            mainHandler.post(badgeLevelTicker)
         } catch (e: Exception) {
             VoicePilotLog.add(getString(R.string.log_floating_overlay_add_failed, e.message ?: e.javaClass.simpleName))
             overlayView = null
@@ -400,6 +433,7 @@ class FloatingOverlayService : Service() {
             panelView = null
             bubbleDot = null
             panelDot = null
+            equalizerBadge = null
             overlayStatus = null
             btnClapToggle = null
             btnOverlayAskAi = null
@@ -423,7 +457,7 @@ class FloatingOverlayService : Service() {
     private fun startHandsFree() {
         if (destroyed) return
         if (handsFreeManager?.isRunning == true) return
-        if (!GeminiPrefs.hasApiKey(this)) {
+        if (!AiRouter.hasAnyKey(this)) {
             VoicePilotLog.add(getString(R.string.log_gemini_no_key))
             setPanelStatus(getString(R.string.overlay_ai_no_key))
             showAiAnswer(getString(R.string.overlay_ai_no_key))
@@ -551,6 +585,7 @@ class FloatingOverlayService : Service() {
         bubbleView?.alpha = 1f
         bubbleDot?.alpha = 1f
         panelDot?.alpha = 1f
+        equalizerBadge?.dotAlpha = 1f
     }
 
     private fun updateHandsFreeUi() {
@@ -562,13 +597,11 @@ class FloatingOverlayService : Service() {
         }
         val bubble = bubbleView
         if (bubble != null) {
-            if (active) {
-                bubble.backgroundTintList = ColorStateList.valueOf(getColor(R.color.handsfree_active))
-            } else {
-                bubble.backgroundTintList = null
-                bubble.alpha = 1f
-            }
+            // 0.5.4: 미색 스쿼클 배경은 그대로 두고, 상태는 이퀄라이저와 상태 점으로 보여 줍니다.
+            bubble.backgroundTintList = null
+            bubble.alpha = 1f
         }
+        equalizerBadge?.lively = active
         updateAiUi()
     }
 
@@ -589,7 +622,7 @@ class FloatingOverlayService : Service() {
 
     /** 🎤 Ask AI 첫 번째 누름: 녹음 시작 (마이크 감지 엔진은 잠시 멈춤) */
     private fun beginAiRecording() {
-        if (!GeminiPrefs.hasApiKey(this)) {
+        if (!AiRouter.hasAnyKey(this)) {
             VoicePilotLog.add(getString(R.string.log_gemini_no_key))
             setPanelStatus(getString(R.string.overlay_ai_no_key))
             return
@@ -646,8 +679,7 @@ class FloatingOverlayService : Service() {
         updateAiUi()
         setPanelStatus(getString(R.string.overlay_thinking_status))
 
-        val apiKey = GeminiPrefs.getApiKey(this)
-        if (apiKey.isEmpty()) {
+        if (!AiRouter.hasAnyKey(this)) {
             aiState = AI_IDLE
             updateAiUi()
             setPanelStatus(getString(R.string.overlay_ai_no_key))
@@ -655,13 +687,11 @@ class FloatingOverlayService : Service() {
             resumeAudioAfterAi()
             return
         }
-        val model = GeminiPrefs.getModel(this)
         val uiTree = VoicePilotAccessibilityService.dumpCurrentUi(this)
         val captureActive = ScreenCaptureService.isSessionActive()
         VoicePilotLog.add(
             getString(
-                R.string.log_gemini_request_fmt,
-                model,
+                R.string.log_ai_request_fmt,
                 getString(R.string.common_on),
                 getString(if (captureActive) R.string.common_on else R.string.common_off),
                 uiTree.length
@@ -681,10 +711,10 @@ class FloatingOverlayService : Service() {
             } catch (e: Exception) {
                 null
             }
-            GeminiClient.ask(
+            // 0.5.4: 선택한 제공자 모드(번갈아 쓰기·폴백·전용)에 따라 Gemini 또는 Groq 로 보냅니다.
+            AiRouter.ask(
+                this,
                 GeminiClient.Query(
-                    apiKey = apiKey,
-                    model = model,
                     audioWav = wav,
                     screenshotJpeg = shot,
                     uiTree = uiTree,
@@ -720,10 +750,10 @@ class FloatingOverlayService : Service() {
         VoicePilotLog.add(getString(R.string.log_gemini_reply_fmt, langLabel, speech))
 
         if (speech.isNotEmpty()) {
-            showAiAnswer(GeminiClient.formatWithHeard(heard, speech))
+            showAiAnswer(GeminiClient.formatWithHeard(heard, speech, reply.provider))
             TtsSpeaker.speak(speech, reply.lang)
         } else {
-            showAiAnswer(GeminiClient.formatWithHeard(heard, getString(R.string.overlay_ai_empty_reply)))
+            showAiAnswer(GeminiClient.formatWithHeard(heard, getString(R.string.overlay_ai_empty_reply), reply.provider))
         }
 
         val actions = reply.actionsJson
@@ -748,11 +778,11 @@ class FloatingOverlayService : Service() {
                         if (destroyed) return@post
                         setPanelStatus(message)
                         if (speech.isNotEmpty()) {
-                            showAiAnswer(GeminiClient.formatWithHeard(heard, speech + "\n" + message))
+                            showAiAnswer(GeminiClient.formatWithHeard(heard, speech + "\n" + message, reply.provider))
                         } else if (heard.isNotEmpty()) {
-                            showAiAnswer(GeminiClient.formatWithHeard(heard, message))
+                            showAiAnswer(GeminiClient.formatWithHeard(heard, message, reply.provider))
                         } else {
-                            showAiAnswer(message)
+                            showAiAnswer(GeminiClient.formatWithHeard("", message, reply.provider))
                         }
                     }
                 }
@@ -845,7 +875,8 @@ class FloatingOverlayService : Service() {
         val bubble = bubbleView ?: return
         val screen = screenSize()
         val density = resources.displayMetrics.density
-        val bubbleSize = if (bubble.width > 0) bubble.width else (56 * density).toInt()
+        val bubbleW = if (bubble.width > 0) bubble.width else (66 * density).toInt()
+        val bubbleH = if (bubble.height > 0) bubble.height else (58 * density).toInt()
         val viewW = if (view.width > 0) view.width else (200 * density).toInt()
         val viewH = if (view.height > 0) view.height else (72 * density).toInt()
         val gap = (8 * density).toInt()
@@ -854,17 +885,17 @@ class FloatingOverlayService : Service() {
         // 접힌 상태에서 버블은 창의 왼쪽 위(layoutParams.x, layoutParams.y)에 있습니다.
         val bubbleLeft = layoutParams.x
         val bubbleTop = layoutParams.y
-        val rightX = bubbleLeft + bubbleSize + gap
+        val rightX = bubbleLeft + bubbleW + gap
         var x: Int
         var y: Int
         if (rightX + viewW <= screen.x - screenMargin) {
             // 1순위: 버블 오른쪽
             x = rightX
-            y = bubbleTop + (bubbleSize - viewH) / 2
+            y = bubbleTop + (bubbleH - viewH) / 2
         } else {
             // 2순위: 버블 아래 (아래 공간이 없으면 위)
-            x = bubbleLeft + (bubbleSize - viewW) / 2
-            y = bubbleTop + bubbleSize + gap
+            x = bubbleLeft + (bubbleW - viewW) / 2
+            y = bubbleTop + bubbleH + gap
             if (y + viewH > screen.y - screenMargin) {
                 y = bubbleTop - viewH - gap
             }
@@ -1141,15 +1172,22 @@ class FloatingOverlayService : Service() {
     }
 
     private fun updateStatusDots(soundActive: Boolean, clapFlash: Boolean) {
+        // 0.5.4 상태 점 색:
+        //  초록(#00C853) = 음성 인식·듣는 중 / 파랑(#2979FF) = 처리·생각·말하는 중·동작 실행
+        //  빨강(#EF4444) = 정지·꺼짐 / 주황(#F59E0B) = 오류·주의·일시정지·VAD 대기(폴백)
         val colorRes = when {
-            handsFreeManager != null -> when {
-                handsFreeState == HandsFreeSessionManager.State.PAUSED_SENSITIVE -> R.color.dot_sensitive
-                // 0.5.3: 말소리를 기다리는 VAD 대기(주황) → 듣는 중(LISTENING, 보라) → 처리 중(THINKING, 노랑)으로
-                //        말을 시작하자마자 바로 바뀌는 것이 보이도록 상태 점 색을 맞춥니다.
-                handsFreeState == HandsFreeSessionManager.State.LISTENING -> R.color.dot_recording
-                handsFreeState == HandsFreeSessionManager.State.THINKING -> R.color.dot_thinking
-                handsFreeEngine == HandsFreeSessionManager.Engine.VAD -> R.color.dot_handsfree_vad
-                else -> R.color.dot_handsfree_live
+            handsFreeManager != null -> when (handsFreeState) {
+                HandsFreeSessionManager.State.LISTENING -> R.color.dot_handsfree_live
+                HandsFreeSessionManager.State.THINKING,
+                HandsFreeSessionManager.State.SPEAKING -> R.color.dot_thinking
+                HandsFreeSessionManager.State.PAUSED_SENSITIVE -> R.color.dot_sensitive
+                HandsFreeSessionManager.State.WAITING -> R.color.dot_handsfree_vad
+                HandsFreeSessionManager.State.IDLE -> R.color.dot_idle
+                else -> if (handsFreeEngine == HandsFreeSessionManager.Engine.VAD) {
+                    R.color.dot_handsfree_vad
+                } else {
+                    R.color.dot_handsfree_live
+                }
             }
             aiState == AI_RECORDING -> R.color.dot_recording
             aiState == AI_THINKING -> R.color.dot_thinking
@@ -1160,6 +1198,20 @@ class FloatingOverlayService : Service() {
         val tint = ColorStateList.valueOf(getColor(colorRes))
         bubbleDot?.backgroundTintList = tint
         panelDot?.backgroundTintList = tint
+        equalizerBadge?.let { badge ->
+            badge.statusColor = getColor(colorRes)
+            val hf = handsFreeManager != null
+            // 듣기·생각·말하기(또는 Ask AI 녹음·생각, 음성 감지) 중에만 빠르게 출렁이고,
+            // VAD 대기(WAITING)나 꺼짐(IDLE) 상태에서는 잔잔한 기본 물결로 쉽니다.
+            val hfActive = hf && (
+                handsFreeState == HandsFreeSessionManager.State.LISTENING ||
+                    handsFreeState == HandsFreeSessionManager.State.THINKING ||
+                    handsFreeState == HandsFreeSessionManager.State.SPEAKING
+                )
+            badge.lively = hfActive || aiState != AI_IDLE || AudioTriggerEngine.engineRunning || clapFlash
+            badge.speaking = hf && handsFreeState == HandsFreeSessionManager.State.SPEAKING
+            if (!hf) badge.dotAlpha = 1f
+        }
     }
 
     private fun flashClapIndicator() {
@@ -1171,6 +1223,7 @@ class FloatingOverlayService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        mainHandler.removeCallbacks(badgeLevelTicker)
         mainHandler.removeCallbacksAndMessages(null)
         clapFlashActive = false
 
@@ -1207,6 +1260,7 @@ class FloatingOverlayService : Service() {
         panelView = null
         bubbleDot = null
         panelDot = null
+        equalizerBadge = null
         overlayStatus = null
         btnClapToggle = null
         btnOverlayAskAi = null

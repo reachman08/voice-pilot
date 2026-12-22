@@ -1,0 +1,307 @@
+package com.jihoon.voicepilot
+
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+
+/**
+ * NoahVoice 0.5.4: Groq REST 클라이언트 (OpenAI 호환 API, 외부 라이브러리 없이 HttpURLConnection 만 사용).
+ *
+ * - 채팅: POST https://api.groq.com/openai/v1/chat/completions
+ *   - GeminiClient 와 같은 시스템 지시문·질문 글자를 그대로 보내고, 응답 JSON 도 GeminiClient.parseReply 로 읽습니다.
+ *   - Groq 채팅 모델은 글자 전용이라 스크린샷은 보내지 않고 화면 UI 트리 글자로만 판단합니다.
+ * - 받아쓰기: POST https://api.groq.com/openai/v1/audio/transcriptions (멀티파트, whisper-large-v3-turbo)
+ *   - Groq 차례에 들어온 음성(WAV)을 글이나 음성으로 바꾼 뒤 채팅으로 넘깁니다.
+ * - API 키는 이 기기의 SharedPreferences 에만 저장되고, 여기서는 인자로만 받습니다. (코드에 하드코딩하지 않음)
+ */
+object GroqClient {
+
+    private const val API_BASE = "https://api.groq.com/openai/v1"
+    private const val TEST_TIMEOUT_MS = 12_000
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 60_000
+    private const val TRANSCRIBE_READ_TIMEOUT_MS = 30_000
+    private const val MAX_OUTPUT_TOKENS = 2048
+    private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 받아쓰기 결과 */
+    data class Transcription(
+        val ok: Boolean,
+        val text: String = "",
+        val error: String? = null
+    )
+
+    // ------------------------------------------------------------------ 연결 테스트 (비동기)
+
+    /**
+     * Groq 연결을 아주 짧은 채팅 요청("Reply with exactly: OK", max_tokens 10)으로 확인합니다.
+     * 왕복 시간(ms)을 재고, 성공/실패를 메인 스레드의 [callback] 으로 돌려줍니다.
+     */
+    fun testConnection(apiKey: String, model: String, callback: (AiRouter.TestResult) -> Unit) {
+        val key = apiKey.trim()
+        val cleanModel = model.trim().ifEmpty { GeminiPrefs.DEFAULT_GROQ_MODEL }
+        val thread = Thread({
+            val result = if (key.isEmpty()) {
+                AiRouter.TestResult(false, cleanModel, 0L, error = "missing API key")
+            } else {
+                ping(key, cleanModel)
+            }
+            mainHandler.post { callback(result) }
+        }, "NoahVoiceGroqTest")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun ping(apiKey: String, model: String): AiRouter.TestResult {
+        val body = JSONObject().apply {
+            put("model", model)
+            put(
+                "messages",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("content", "Reply with exactly: OK")
+                )
+            )
+            put("max_tokens", 10)
+            put("temperature", 0)
+        }.toString().toByteArray(Charsets.UTF_8)
+
+        val started = System.nanoTime()
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL("$API_BASE/chat/completions").openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = TEST_TIMEOUT_MS
+            c.readTimeout = TEST_TIMEOUT_MS
+            c.doOutput = true
+            c.setRequestProperty("Authorization", "Bearer $apiKey")
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("Accept", "application/json")
+            c.outputStream.use { out -> out.write(body) }
+
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            if (code !in 200..299) {
+                return AiRouter.TestResult(false, model, ms, error = describeHttpError(code, text))
+            }
+            val content = extractContent(text)
+            if (content.isBlank()) {
+                return AiRouter.TestResult(false, model, ms, error = "empty response (HTTP $code)")
+            }
+            return AiRouter.TestResult(true, model, ms, replyText = content.trim())
+        } catch (e: IOException) {
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            return AiRouter.TestResult(false, model, ms, error = describeIoError(e, TEST_TIMEOUT_MS))
+        } catch (e: Exception) {
+            val ms = (System.nanoTime() - started) / 1_000_000L
+            return AiRouter.TestResult(false, model, ms, error = e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (e: Exception) {
+                // 연결 해제 실패는 무시합니다.
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 채팅 (동기, 백그라운드 스레드에서 호출)
+
+    /** GeminiClient.Query 를 Groq 채팅(OpenAI 호환)으로 보내고 GeminiClient.Reply 로 돌려줍니다. */
+    fun chatSync(query: GeminiClient.Query, apiKey: String, model: String): GeminiClient.Reply {
+        val key = apiKey.trim()
+        if (key.isEmpty()) return GeminiClient.Reply(false, error = "missing Groq API key")
+        val cleanModel = model.trim().ifEmpty { GeminiPrefs.DEFAULT_GROQ_MODEL }
+
+        // Groq 채팅 모델은 글자 전용이라 스크린샷·오디오는 빼고 글자(UI 트리 + 질문/받아쓴 말)만 보냅니다.
+        val textOnlyQuery = query.copy(audioWav = null, screenshotJpeg = null)
+        val system = GeminiClient.buildSystemInstructionFor(textOnlyQuery) + GROQ_TEXT_ONLY_NOTE
+        val user = GeminiClient.buildPromptTextFor(textOnlyQuery)
+
+        val body = JSONObject().apply {
+            put("model", cleanModel)
+            put(
+                "messages",
+                JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", system))
+                    .put(JSONObject().put("role", "user").put("content", user))
+            )
+            put("temperature", 0.2)
+            put("max_tokens", MAX_OUTPUT_TOKENS)
+            // gpt-oss 계열 추론 모델은 생각 토큰이 답을 잡아먹지 않도록 낮은 추론 강도로 요청합니다.
+            if (cleanModel.contains("gpt-oss", ignoreCase = true)) {
+                put("reasoning_effort", "low")
+                put("include_reasoning", false)
+            }
+        }.toString().toByteArray(Charsets.UTF_8)
+
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL("$API_BASE/chat/completions").openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = CONNECT_TIMEOUT_MS
+            c.readTimeout = READ_TIMEOUT_MS
+            c.doOutput = true
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            c.setRequestProperty("Accept", "application/json")
+            c.outputStream.use { out -> out.write(body) }
+
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                return GeminiClient.Reply(false, error = describeHttpError(code, text))
+            }
+            if (text.isBlank()) {
+                return GeminiClient.Reply(false, error = "empty response (HTTP $code)")
+            }
+            val content = extractContent(text)
+            if (content.isBlank()) {
+                return GeminiClient.Reply(false, error = "empty Groq reply")
+            }
+            return GeminiClient.parseReply(content)
+        } catch (e: IOException) {
+            return GeminiClient.Reply(false, error = describeIoError(e, READ_TIMEOUT_MS))
+        } catch (e: Exception) {
+            return GeminiClient.Reply(false, error = e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (e: Exception) {
+                // 연결 해제 실패는 무시합니다.
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 받아쓰기 (Whisper, 동기)
+
+    /**
+     * Groq Whisper 로 WAV 음성을 받아씁니다.
+     * 멀티파트(form-data)로 model·response_format·file 을 보냅니다.
+     */
+    fun transcribe(apiKey: String, wav: ByteArray, model: String = GeminiPrefs.GROQ_WHISPER_MODEL): Transcription {
+        val key = apiKey.trim()
+        if (key.isEmpty()) return Transcription(false, error = "missing Groq API key")
+        if (wav.isEmpty()) return Transcription(false, error = "empty audio")
+        if (wav.size > MAX_AUDIO_BYTES) return Transcription(false, error = "audio too large (${wav.size / 1024} KB)")
+
+        val boundary = "----NoahVoiceBoundary" + System.currentTimeMillis()
+        val multipart = buildTranscriptionBody(boundary, model, wav)
+
+        var conn: HttpURLConnection? = null
+        try {
+            val c = URL("$API_BASE/audio/transcriptions").openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = CONNECT_TIMEOUT_MS
+            c.readTimeout = TRANSCRIBE_READ_TIMEOUT_MS
+            c.doOutput = true
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            c.setRequestProperty("Accept", "application/json")
+            c.outputStream.use { out -> out.write(multipart) }
+
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                return Transcription(false, error = describeHttpError(code, text))
+            }
+            val transcript = try {
+                JSONObject(text).optString("text", "").trim()
+            } catch (e: Exception) {
+                ""
+            }
+            if (transcript.isEmpty()) return Transcription(false, error = "empty transcript")
+            return Transcription(true, text = transcript)
+        } catch (e: IOException) {
+            return Transcription(false, error = describeIoError(e, TRANSCRIBE_READ_TIMEOUT_MS))
+        } catch (e: Exception) {
+            return Transcription(false, error = e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (e: Exception) {
+                // 연결 해제 실패는 무시합니다.
+            }
+        }
+    }
+
+    private fun buildTranscriptionBody(boundary: String, model: String, wav: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun partHeader(name: String) {
+            out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
+            out.write("Content-Disposition: form-data; name=\"$name\"\r\n\r\n".toByteArray(Charsets.UTF_8))
+        }
+        partHeader("model")
+        out.write(model.toByteArray(Charsets.UTF_8))
+        out.write("\r\n".toByteArray(Charsets.UTF_8))
+        partHeader("response_format")
+        out.write("json".toByteArray(Charsets.UTF_8))
+        out.write("\r\n".toByteArray(Charsets.UTF_8))
+        out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
+        out.write("Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".toByteArray(Charsets.UTF_8))
+        out.write("Content-Type: audio/wav\r\n\r\n".toByteArray(Charsets.UTF_8))
+        out.write(wav)
+        out.write("\r\n".toByteArray(Charsets.UTF_8))
+        out.write("--$boundary--\r\n".toByteArray(Charsets.UTF_8))
+        return out.toByteArray()
+    }
+
+    // ------------------------------------------------------------------ 응답 도우미
+
+    /** OpenAI 호환 응답 choices[0].message.content 를 꺼냅니다. */
+    private fun extractContent(responseText: String): String {
+        return try {
+            val root = JSONObject(responseText)
+            val msg = root.optJSONArray("choices")
+                ?.optJSONObject(0)
+                ?.optJSONObject("message")
+            msg?.optString("content", "")?.trim().orEmpty()
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun describeHttpError(code: Int, responseText: String): String {
+        val message = try {
+            val obj = JSONObject(responseText)
+            val err = obj.optJSONObject("error")
+            val msg = err?.optString("message", "")?.trim().orEmpty()
+            when {
+                msg.isNotEmpty() -> msg
+                else -> responseText.take(200)
+            }
+        } catch (e: Exception) {
+            responseText.take(200)
+        }
+        val short = message.ifBlank { "HTTP $code" }
+        return "HTTP $code · $short"
+    }
+
+    private fun describeIoError(e: IOException, timeoutMs: Int): String {
+        val name = e.javaClass.simpleName
+        if (name.contains("Timeout", ignoreCase = true)) {
+            return "timeout (${timeoutMs / 1000}s)"
+        }
+        val detail = e.message?.takeIf { it.isNotBlank() }
+        return if (detail != null) "$name: $detail" else name
+    }
+
+    private val GROQ_TEXT_ONLY_NOTE =
+        "\n\nYou are answering through Groq (text-only). No screenshot is attached; rely on the screen UI tree text above " +
+            "and use click_pct (0..1000 normalized coordinates) or click_text when a label is listed in the UI tree."
+}
