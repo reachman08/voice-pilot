@@ -291,9 +291,9 @@ class EqualizerBadgeView @JvmOverloads constructor(
         val rgb = facetColor and 0x00FFFFFF
         val alpha = dotAlpha.coerceIn(0f, 1f)
         if (alpha <= 0f) return
-        val radius = 3.8f * density
-        val cx = w - 7.5f * density
-        val cy = 8.5f * density
+        val radius = 3.2f * density // 0.6.4: 3.8dp → 3.2dp (작아진 54×48dp 버블에 맞춤)
+        val cx = w - 6.2f * density // 0.6.4: 7.5dp → 6.2dp
+        val cy = 7.0f * density // 0.6.4: 8.5dp → 7.0dp
         // 부드러운 글로우
         dotPaint.color = rgb or (((0.24f * alpha * 255f).toInt().coerceIn(0, 255)) shl 24)
         canvas.drawCircle(cx, cy, radius * 1.75f, dotPaint)

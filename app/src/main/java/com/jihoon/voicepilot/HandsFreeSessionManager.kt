@@ -1231,7 +1231,7 @@ class HandsFreeSessionManager(
 
     /**
      * 5.0: VAD 모드에서 Gemini REST 응답 한 턴을 처리합니다. (메인 스레드)
-     * continue_loop 가 true 면 중간 턴으로 보고 액션 실행 → 450ms 대기 → 새 화면으로 다시 확인합니다.
+     * continue_loop 가 true 면 중간 턴으로 보고 액션 실행 → 350ms 대기 → 새 화면으로 다시 확인합니다.
      * 0.6.0: 최대 6턴(MAX_AUTONOMOUS_TURNS)이며, 마지막 턴에서만 최종 답을 TTS 로 읽습니다.
      */
     private fun handleVadTurn(
@@ -1341,7 +1341,7 @@ class HandsFreeSessionManager(
         }
 
         if (wantsContinue) {
-            // 중간 턴: 완료 멘트를 읽지 않고, 액션 실행 → 450ms 뒤 새 화면으로 다시 확인합니다.
+            // 중간 턴: 완료 멘트를 읽지 않고, 액션 실행 → 350ms 뒤 새 화면으로 다시 확인합니다.
             if (speech.isNotEmpty()) {
                 notifySubtitle(GeminiClient.formatWithHeard(said, speech, reply.provider))
             }
@@ -1384,7 +1384,7 @@ class HandsFreeSessionManager(
                 }
             } else {
                 try {
-                    Thread.sleep(450L)
+                    Thread.sleep(300L)
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
@@ -1502,7 +1502,7 @@ class HandsFreeSessionManager(
         thread.start()
     }
 
-    /** 5.0: 자율 루프 다음 턴 — 450ms 기다린 뒤 최신 스크린샷과 UI 트리로 Gemini 에게 다시 확인합니다. */
+    /** 5.0: 자율 루프 다음 턴 — 350ms 기다린 뒤 최신 스크린샷과 UI 트리로 Gemini 에게 다시 확인합니다. */
     private fun continueVadLoop(
         nextTurn: Int,
         originalHeard: String,
@@ -1601,9 +1601,9 @@ class HandsFreeSessionManager(
         }
     }
 
-    /** 0.5.6: 음성 답변이 꺼져 있을 때 화면 말풍선을 읽을 짧은 여유 시간 (0.8~2.6초). */
+    /** 0.5.6 · 0.6.4: 음성 답변이 꺼져 있을 때 화면 말풍선을 읽을 짧은 여유 시간 (0.6~2.0초). */
     private fun silentLingerMs(text: String): Long =
-        (800L + text.length * 40L).coerceAtMost(2600L)
+        (600L + text.length * 32L).coerceAtMost(2000L)
 
     private fun finishVadAfter(delayMs: Long) {
         val resume = Runnable {
@@ -1675,20 +1675,20 @@ class HandsFreeSessionManager(
         private const val PRE_ROLL_FRAMES = 17 // 510ms (약 500ms) — 첫 글자 잘림 방지
         private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
         private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
-        private const val END_SILENCE_MS = 1200 // 1.2초 무음 = 발화 종료 (기본값 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
+        private const val END_SILENCE_MS = 500 // 0.6.4: 1200 → 500 (말이 끝나면 0.5초 무음에 바로 전송 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
         private const val MAX_UTTERANCE_MS = 7_000 // 4.2: 12초 → 7초 (유튜브 소음 환경에서 녹음이 너무 길게 끌리지 않게)
         private const val FORCED_LISTEN_MAX_MS = 6_000 // 4.2: 더블탭 1회 듣기 최대 길이
-        private const val RELATIVE_END_SILENCE_MS = 700 // 4.2: 발화 피크 대비 에너지 급하강 시 더 빨리 종료
+        private const val RELATIVE_END_SILENCE_MS = 450 // 0.6.4: 700 → 450 — 발화 피크 대비 에너지 급하강 시 더 빨리 종료
         private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주
         private const val LIVE_FORCE_FOCUS_MS = 8_000L // 4.2: Live 모드 더블탭 시 미디어 일시정지 유지 시간
         private const val DUCK_WATCHDOG_MS = 20_000L // 0.6.0: duck(재생 소리만 잠깐 낮춤) 최대 유지 시간 — 넘으면 자동 해제
-        private const val MIN_ACTIVE_MS = 180 // 0.5.3: 240 → 180 (짧은 대답도 받아들이게)
-        private const val MIN_UTTERANCE_MS = 300 // 0.5.3: 420 → 300
+        private const val MIN_ACTIVE_MS = 140 // 0.6.4: 180 → 140 (음성 반응속도 ↑ · 짧은 대답도 받아들이게)
+        private const val MIN_UTTERANCE_MS = 240 // 0.6.4: 300 → 240
         private const val MIN_NOISE_FLOOR = 30.0
         private const val MAX_NOISE_FLOOR = 600.0 // 0.5.3: 4000 → 600 (배경 소음이 커도 임계값이 무한정 높아지지 않게)
         private const val MIN_SPEECH_RMS = 120.0 // 0.5.3: 220 → 120 (기본값 · 원격 vadMinRms/민감도 설정이 있으면 그 값을 씁니다)
         private const val SPEECH_NOISE_FACTOR = 1.65 // 0.5.3: 2.0 → 1.65 (소음 바닥보다 조금만 커도 발화로 인식)
-        private const val ECHO_GRACE_MS = 350L
+        private const val ECHO_GRACE_MS = 250L // 0.6.4: 350 → 250 (에코 방지 여유는 지키면서 다음 듣기까지 더 빠르게)
         private const val ERROR_RESUME_DELAY_MS = 900L
         private const val TTS_WAIT_MAX_MS = 20_000L
         // 0.5.1: VAD AudioRecord 일시 오류 자동 복구
@@ -1700,7 +1700,7 @@ class HandsFreeSessionManager(
         private const val MAX_AUTONOMOUS_TURNS = 6
 
         private const val MAX_ACTIONS_PER_TURN = 5
-        private const val RECHECK_DELAY_MS = 450L
+        private const val RECHECK_DELAY_MS = 350L // 0.6.4: 450 → 350 (동작 후 화면 재확인 대기 단축)
 
         /**
          * 민감 앱(은행·결제·비밀번호 관리자 등) 패키지 이름 키워드입니다.

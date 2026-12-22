@@ -24,9 +24,11 @@ object GroqClient {
 
     private const val API_BASE = "https://api.groq.com/openai/v1"
     private const val TEST_TIMEOUT_MS = 12_000
-    private const val CONNECT_TIMEOUT_MS = 15_000
+    // 0.6.4: 응답속도 ↑ — 연결은 8초, 받아쓰기는 연결 5초·읽기 15초로 짧게 끊어 빠르게 실패/폴백합니다.
+    private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 60_000
-    private const val TRANSCRIBE_READ_TIMEOUT_MS = 30_000
+    private const val TRANSCRIBE_CONNECT_TIMEOUT_MS = 5_000
+    private const val TRANSCRIBE_READ_TIMEOUT_MS = 15_000
     // 0.5.5: gpt-oss 같은 추론 모델은 답을 쓰기 전에 reasoning 토큰을 먼저 씁니다.
     // 테스트 핑은 "OK" 한 마디를 받는 데 충분하도록 256, 실제 명령 답변은 여유 있게 4096 토큰을 줍니다.
     private const val TEST_MAX_TOKENS = 256
@@ -333,8 +335,9 @@ object GroqClient {
             val c = URL("$API_BASE/audio/transcriptions").openConnection() as HttpURLConnection
             conn = c
             c.requestMethod = "POST"
-            c.connectTimeout = CONNECT_TIMEOUT_MS
+            c.connectTimeout = TRANSCRIBE_CONNECT_TIMEOUT_MS
             c.readTimeout = TRANSCRIBE_READ_TIMEOUT_MS
+            c.useCaches = false
             c.doOutput = true
             c.setRequestProperty("Authorization", "Bearer $key")
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")

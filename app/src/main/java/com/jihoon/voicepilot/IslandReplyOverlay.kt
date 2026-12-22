@@ -36,9 +36,10 @@ import kotlin.math.min
  * - 모양: 위아래가 반원인 알약(단일 줄은 cornerRadius = 높이/2, 여러 줄은 min(16dp, 높이/2)).
  * - 위치: `DisplayCutout.boundingRects` 의 전면 카메라 구멍 **아래 끝 + 2dp** 에서 시작해
  *   렌즈를 가리지 않고 상태 표시줄 바로 밑에 납작하게 붙습니다. 컷아웃이 없으면 상태 표시줄 아래에 붙습니다.
- * - 크기: 한 줄은 높이 **24dp** (위아래 여백 3.5dp), 좌우 여백 10dp, **5dp 상태 점** + 아주 작은 한 글자
- *   제공자 표시(G/Q, 8.5sp) + **11sp 흰색 글자**. 두 줄이면 최대 화면 폭의 **88%**까지 넓어지고,
- *   최대 2줄에서 말줄임(더 이상 두꺼워지지 않음)으로 위아래 여백 3.5dp만 남기고 꼭 필요한 만큼만 커집니다.
+ * - 크기: 0.6.4 밸런스 — 한 줄은 높이 **27.5dp** (위아래 여백 5dp), 좌우 여백 11dp, **5.5dp 상태 점** + 아주 작은 한 글자
+ *   제공자 표시(G/Q, 9sp) + **11.5sp 흰색 글자**. 두 줄이면 최대 화면 폭의 **88%**까지 넓어지고,
+ *   최대 2줄에서 말줄임(더 이상 두꺼워지지 않음)으로 위아래 여백 5dp만 남기고 꼭 필요한 만큼만 커집니다.
+ *   (0.6.1 30dp = 너무 두꺼움, 0.6.2 24dp = 너무 얇음 → 27.5dp 가 적당한 중간값)
  * - 등장: 카메라 구멍 크기의 점에서 알약으로 **쏙 커지고**, 사라짐: 알약이 카메라 구멍 쪽으로
  *   **빨려 들어가듯** 줄어듭니다. 애니메이션 프레임마다 `requestLayout()` / `updateViewLayout()` 는 한 번도
  *   부르지 않고 `postInvalidateOnAnimation()` 만 사용합니다.
@@ -70,15 +71,15 @@ class IslandReplyOverlay(
         private const val HIDE_MS = 220L
         private const val RETARGET_MS = 170L
 
-        /** 0.6.2: 한 줄 높이 24dp · 위아래 3.5dp · 좌우 10dp · 5dp 점 · 11sp 글자 · 폭 88% · 2줄 */
-        private const val COMPACT_HEIGHT_DP = 24f
-        private const val PAD_H_DP = 10f
-        private const val PAD_V_DP = 3.5f
-        private const val DOT_DP = 5f
-        private const val DOT_GAP_DP = 5f
+        /** 0.6.4: 한 줄 높이 27.5dp · 위아래 5dp · 좌우 11dp · 5.5dp 점 · 11.5sp 글자 · 폭 88% · 2줄 (0.6.1 30dp ↔ 0.6.2 24dp 사이 밸런스) */
+        private const val COMPACT_HEIGHT_DP = 27.5f
+        private const val PAD_H_DP = 11f
+        private const val PAD_V_DP = 5f
+        private const val DOT_DP = 5.5f
+        private const val DOT_GAP_DP = 5.5f
         private const val GLYPH_GAP_DP = 3.5f
-        private const val TEXT_SP = 11f
-        private const val GLYPH_SP = 8.5f
+        private const val TEXT_SP = 11.5f
+        private const val GLYPH_SP = 9f
         private const val MAX_PILL_WIDTH_PERCENT = 0.88f
         private const val MIN_PILL_WIDTH_DP = 56f
         private const val MULTILINE_CORNER_DP = 16f
@@ -554,7 +555,7 @@ class IslandReplyOverlay(
             )
             val textH = layout.height.toFloat()
             val multiline = layout.lineCount > 1
-            // 0.6.2: 한 줄은 24dp 초슬림, 두 줄은 위아래 3.5dp 여백만 남기고 꼭 필요한 만큼만
+            // 0.6.4: 한 줄은 27.5dp 밸런스, 두 줄은 위아래 5dp 여백만 남기고 꼭 필요한 만큼만
             val pillH = if (multiline) {
                 ceil(textH + padV * 2f)
             } else {
@@ -766,7 +767,7 @@ class IslandReplyOverlay(
                 val baseTop = m.pillTop
                 val a = contentAlpha.coerceIn(0f, 1f)
 
-                // 상태 점: 아주 옅은 빛무리 + 또렷한 6dp 점
+                // 상태 점: 아주 옅은 빛무리 + 또렷한 5.5dp 점
                 val cx = baseLeft + dotCx
                 val cy = baseTop + dotCy
                 dotPaint.color = withAlpha(statusColor, 0.22f * a)
@@ -781,7 +782,7 @@ class IslandReplyOverlay(
                     canvas.drawText(glyph, baseLeft + glyphX, baseTop + glyphBaseline, glyphPaint)
                 }
 
-                // 본문 글자 (11sp 흰색, 최대 2줄, 말줄임)
+                // 본문 글자 (11.5sp 흰색, 최대 2줄, 말줄임)
                 bodyPaint.color = withAlpha(TEXT_COLOR, a)
                 val bodySaved = canvas.save()
                 canvas.translate(baseLeft + textLeft, baseTop + textTop)

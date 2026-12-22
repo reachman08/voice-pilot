@@ -1,6 +1,8 @@
-# NoahVoice · 0.6.3 (잠금화면 미디어 제어 보장 · "뒤로 가" 음성 인식 강화 · 이전 곡/영상 구분)
+# NoahVoice · 0.6.4 (다이나믹 아일랜드 두께 밸런스 · 음성 반응속도 향상 · 떠 있는 직사각형 이퀄라이저 아이콘 축소)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.4에서는 세 가지를 정밀하게 다듬었습니다. **다이나믹 아일랜드 응답 알약**은 0.6.1의 30dp(조금 두꺼움)와 0.6.2의 24dp(조금 얇음) 사이의 **27.5dp** 로 맞춰 위아래 5dp·좌우 11dp·상태 점 5.5dp·본문 11.5sp·제공자 표시 9sp 로 살짝 두툼해졌습니다(최대 폭 88%·최대 2줄·카메라 구멍 아래 +2dp·순수 피치 블랙 #000000 유지). **음성 반응속도**는 VAD 종료 무음 기준을 750ms → **500ms** 로 줄이고(내장 기본값 1200ms → 500ms, `releases/config.json` 의 `vadSilenceMs` 750 → 500), 발화 피크 급하강 종료 700ms → 450ms·최소 발화 180ms → 140ms·최소 길이 300ms → 240ms·응답 후 에코 여유 350ms → 250ms·자율 루프 재확인 450ms → 350ms·말풍선 읽기 여유 0.8~2.6초 → 0.6~2.0초로 다듬었으며 Groq Whisper 받아쓰기 연결 타임아웃을 15초 → 5초·읽기 30초 → 15초 로 줄여 더 빠르게 즉답합니다. **떠 있는 직사각형 이퀄라이저 아이콘**은 66×58dp → **54×48dp**(약 18% 작게, 모서리 19dp → 16dp, 상태 점 3.8dp → 3.2dp)로 줄이면서 15열 초록 점 행렬·세로 애니메이션·아래 반사·오른쪽 위 4색 상태 점·48dp 터치 영역은 그대로 유지했습니다.
+
 0.6.3에서는 **휴대폰이 잠겨 있거나 화면이 꺼져 있어도** 유튜브 PIP·음악 플레이어를 말로 조작할 수 있도록 `KeyguardManager.isKeyguardLocked` / `PowerManager.isInteractive` 를 먼저 확인합니다. 잠금·화면 꺼짐 상태에서는 앱 프로필(쇼츠·릴스·틱톡 가운데 탭, 위/아래 스와이프 등)과 상관없이 **항상 OS 미디어 키**(`AudioManager.dispatchMediaKeyEvent`)와 OS 음량(`AudioManager.adjustStreamVolume`)만 보내고, 잠금 화면에서 화면 탭·스와이프는 절대 시도하지 않습니다. 핸즈프리 중에는 화면 꺼짐·잠금 해제 알림을 감시해 `PARTIAL_WAKE_LOCK` 을 계속 유지합니다. 또한 **"뒤로 가" 음성 인식**을 강화해 `뒤로`, `뒤로 가`, `뒤로가`, `뒤로 가줘`, `뒤로 가기`, `뒤로가기`, `뒤로 돌아가`, `이전 화면`, `전 화면`, `이전으로`, `back`, `go back`, `back please`, `戻って`, `戻る`, `前の画面`, `ひとつ戻る` 를 모두 `{"type":"back"}`(이전 화면)으로 즉답하고, `이전 곡·이전 노래·이전 음악·이전 영상·전 곡·전 영상·previous·prev·前の曲·前の動画` 는 `{"type":"media_previous"}`(이전 곡/영상), `다음 곡·다음 노래·다음 음악·다음 영상·넘겨·next·next song·next video` 는 `{"type":"media_next"}` 로 분명하게 나눕니다. Groq Whisper 힌트(ko·auto·ja)와 Gemini·Groq 프롬프트에도 같은 구분 규칙을 넣었습니다. 참고로 YouTube 의 PIP·백그라운드 재생 자체는 YouTube Premium(또는 YouTube 백그라운드 재생 허용)이 필요하며, NoahVoice 는 잠금 상태에서도 OS 재생/일시정지/다음/이전 명령을 깨끗하게 보냅니다.
 
 0.6.2에서는 **앱마다 특성에 맞게 동작**하도록 `AppContextProfile` 이 지금 화면의 앱을 자동으로 분류합니다. **YouTube Shorts·Instagram Reels·TikTok**(세로 숏폼 피드)에서는 "일시정지"·"재생"이 영상 가운데를 직접 탭하고(누르는 자리에 커서 표시), "다음 영상"은 위로 스와이프, "이전 영상"은 아래로 스와이프하며, "광고 건너뛰기"는 화면의 건너뛰기/Skip 버튼을 먼저 찾아 누릅니다. **일반 YouTube 동영상**은 OS 미디어 키로 재생/일시정지하고 광고 건너뛰기는 "건너뛰기·Skip·スキップ" 버튼을 먼저 찾아 누르며(없으면 10초 빨리감기), **Spotify·YouTube Music·Apple Music·Samsung Music·MelOn·Genie·LINE Music·팟캐스트**는 OS 미디어 키로 재생/일시정지·다음/이전을 하고(화면 꺼짐도 동작), 그 밖의 앱은 화면에 맞는 일반 동작을 하며 AI 프롬프트에 `[AppProfile: GENERAL_APP]` 안내를 붙입니다. 또한 Gemini·Groq 모드와 상관없이 **Groq Whisper 로 먼저 받아써** "일시정지"·"쇼츠 멈춰"·"스킵" 같은 단순 명령을 0.5초 안팎에 즉시 실행하고(받아쓴 말이 명령이 아니면 Gemini/Groq 로 그대로 전달), 다이나믹 아일랜드 응답 알약은 한 줄 **24dp** · 화면 폭 **88%** · **11sp** · 최대 **2줄** · 순수 피치 블랙(#000000) · 카메라 구멍 아래 끝 + 2dp 로 더 얇아졌습니다. 앱·알림·접근성 서비스 이름은 모두 **NoahVoice** 이고, APK 파일 이름도 `NoahVoice-app-debug.apk` 로 제공합니다(기존 `VoicePilot-app-debug.apk` 링크도 계속 유효).
@@ -27,10 +29,23 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 20 / versionName 0.6.3**
+- 버전: **versionCode 21 / versionName 0.6.4**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/NoahVoice-app-debug.apk` 와 `releases/VoicePilot-app-debug.apk` 둘 다 같은 파일로 제공)
 - 최신 APK 바로 받기: [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.6.4 변경 사항 (다이나믹 아일랜드 두께 밸런스 · 음성 반응속도 향상 · 떠 있는 직사각형 이퀄라이저 아이콘 축소)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 다이나믹 아일랜드 응답 알약 두께 밸런스 | `IslandReplyOverlay.kt` | 한 줄 높이 `COMPACT_HEIGHT_DP` 24f → **27.5f** (0.6.1 30dp ↔ 0.6.2 24dp 사이 중간값), 위아래 여백 `PAD_V_DP` 3.5f → **5f**, 좌우 여백 `PAD_H_DP` 10f → **11f**, 상태 점 `DOT_DP` 5f → **5.5f**, 점 간격 `DOT_GAP_DP` 5f → **5.5f**, 본문 `TEXT_SP` 11f → **11.5f**, 제공자 한 글자 표시 `GLYPH_SP` 8.5f → **9f**. 최대 폭 88%·최대 2줄 말줄임·카메라 구멍 아래 +2dp·순수 피치 블랙(#000000)·옅은 헤어라인 유지. |
+| VAD 종료 무음 단축 | `HandsFreeSessionManager.kt`, `RemoteConfigManager.kt` | `END_SILENCE_MS` 1200 → **500** (0.6.4), `DEFAULT_VAD_SILENCE_MS` 1200 → **500**, 원격 `releases/config.json` 의 `vadSilenceMs` 750 → **500**. 발화 피크 대비 급하강 종료 `RELATIVE_END_SILENCE_MS` 700 → **450**, 최소 발화 `MIN_ACTIVE_MS` 180 → **140**, 최소 길이 `MIN_UTTERANCE_MS` 300 → **240**, 응답 후 에코 여유 `ECHO_GRACE_MS` 350 → **250**, 말풍선 읽기 여유 `silentLingerMs` 800+40/자, 최대 2600ms → **600+32/자, 최대 2000ms**, 자율 루프 재확인 `RECHECK_DELAY_MS` 450 → **350** (빈 응답 대기 450 → 300ms). 민감도 직접 설정: 낮음 1400 → **1200**, 보통 500(`DEFAULT_VAD_SILENCE_MS`), 높음 1000 → **400**. |
+| Groq Whisper 빠른 타임아웃 | `GroqClient.kt` | 받아쓰기 전용 `TRANSCRIBE_CONNECT_TIMEOUT_MS` **5초**·`TRANSCRIBE_READ_TIMEOUT_MS` **15초**(연결 15초·읽기 30초에서 단축), 채팅 연결 타임아웃 15초 → 8초, 받아쓰기 요청 `useCaches=false`. 받아쓰기 직후 곧바로 `LocalCommandMatcher` 즉답으로 이어져 불필요한 대기 없이 실행됩니다. |
+| AI 프롬프트 대기 시간 표기 | `GeminiClient.kt`, `releases/config.json` | 자율 루프 재확인 대기 안내 "약 0.45초" → "약 0.35초" 로 실제 값과 맞춤. |
+| 떠 있는 직사각형 이퀄라이저 아이콘 축소 | `overlay_floating.xml`, `bg_overlay_bubble.xml`, `EqualizerBadgeView.kt` | `overlayBubble` 크기 66×58dp → **54×48dp**(약 18% 축소), 스쿼클 모서리 19dp → **16dp**, 오른쪽 위 상태 점 반지름 3.8dp → **3.2dp**, 위치 `w-7.5dp, 8.5dp` → **`w-6.2dp, 7.0dp`**. 15열 초록 점 행렬·세로 물결·거울 반사·4색 상태 점·48dp 터치 영역은 그대로입니다. |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 21`, `versionName "0.6.4"`. v0.6.3과 같은 로컬 디버그 서명 키라 그대로 덮어쓰기 설치됩니다. `vadSilenceMs` 500·`fallbackModels` 유지, `releaseNotes` 갱신. |
 
 ---
 
@@ -438,7 +453,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.6.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.6.4, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
@@ -458,8 +473,8 @@ android-voice-pilot/
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree, 0.5.8 유튜브 광고 카드 [AD-SKIP] 표시) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
       │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6/0.6.1 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지
-      │  ├─ IslandReplyOverlay.kt               ← 0.5.6→0.6.1: 카메라 펀치홀 바로 아래 초슬림 순수 블랙(#000000) 다이나믹 아일랜드 알약(12sp·최대 3줄·G/Q 한 글자 표시·감속 모프 등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
-      │  ├─ EqualizerBadgeView.kt               ← 0.5.6: 15열 세로 점 행렬 이퀄라이저(위 8줄·아래 6줄 반사, 듣기/생각/대기 모드)
+      │  ├─ IslandReplyOverlay.kt               ← 0.5.6→0.6.4: 카메라 펀치홀 바로 아래 초슬림 순수 블랙(#000000) 다이나믹 아일랜드 알약(27.5dp·11.5sp·최대 2줄·G/Q 한 글자 표시·감속 모프 등장/빨려 들어가는 숨김·자동 닫힘·탭 닫기)
+      │  ├─ EqualizerBadgeView.kt               ← 0.5.6→0.6.4: 15열 세로 점 행렬 이퀄라이저(위 8줄·아래 6줄 반사, 듣기/생각/대기 모드) — 54×48dp 버블에 맞춰 상태 점 3.2dp
       │  ├─ ScreenCaptureService.kt             ← MediaProjection 1회 테스트 + 세션 유지 캡처(captureJpeg)
       │  └─ VoicePilotLog.kt                    ← 최근 로그 보관
       └─ res/
