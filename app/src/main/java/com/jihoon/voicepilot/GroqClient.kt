@@ -27,7 +27,10 @@ object GroqClient {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 60_000
     private const val TRANSCRIBE_READ_TIMEOUT_MS = 30_000
-    private const val MAX_OUTPUT_TOKENS = 2048
+    // 0.5.5: gpt-oss 같은 추론 모델은 답을 쓰기 전에 reasoning 토큰을 먼저 씁니다.
+    // 테스트 핑은 "OK" 한 마디를 받는 데 충분하도록 256, 실제 명령 답변은 여유 있게 4096 토큰을 줍니다.
+    private const val TEST_MAX_TOKENS = 256
+    private const val MAX_OUTPUT_TOKENS = 4096
     private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -42,7 +45,9 @@ object GroqClient {
     // ------------------------------------------------------------------ 연결 테스트 (비동기)
 
     /**
-     * Groq 연결을 아주 짧은 채팅 요청("Reply with exactly: OK", max_tokens 10)으로 확인합니다.
+     * Groq 연결을 아주 짧은 채팅 요청("Reply with exactly: OK", max_tokens 256)으로 확인합니다.
+     * gpt-oss 같은 추론 모델은 reasoning 토큰을 먼저 쓰므로 reasoning_effort low 를 함께 보내고,
+     * HTTP 200 과 정상 choices[0].message 가 오면 content 가 비어 있어도 연결 성공으로 봅니다.
      * 왕복 시간(ms)을 재고, 성공/실패를 메인 스레드의 [callback] 으로 돌려줍니다.
      */
     fun testConnection(apiKey: String, model: String, callback: (AiRouter.TestResult) -> Unit) {
@@ -60,8 +65,8 @@ object GroqClient {
         thread.start()
     }
 
-    private fun ping(apiKey: String, model: String): AiRouter.TestResult {
-        val body = JSONObject().apply {
+    private fun buildPingBody(model: String, withReasoningControls: Boolean): ByteArray {
+        return JSONObject().apply {
             put("model", model)
             put(
                 "messages",
@@ -71,47 +76,75 @@ object GroqClient {
                         .put("content", "Reply with exactly: OK")
                 )
             )
-            put("max_tokens", 10)
+            put("max_tokens", TEST_MAX_TOKENS)
             put("temperature", 0)
+            // gpt-oss 계열 추론 모델: 추론 토큰을 조금만 쓰도록 낮추고 reasoning 필드는 빼고 받습니다.
+            if (withReasoningControls && isGptOss(model)) {
+                put("reasoning_effort", "low")
+                put("include_reasoning", false)
+            }
         }.toString().toByteArray(Charsets.UTF_8)
+    }
 
-        val started = System.nanoTime()
-        var conn: HttpURLConnection? = null
-        try {
-            val c = URL("$API_BASE/chat/completions").openConnection() as HttpURLConnection
-            conn = c
-            c.requestMethod = "POST"
-            c.connectTimeout = TEST_TIMEOUT_MS
-            c.readTimeout = TEST_TIMEOUT_MS
-            c.doOutput = true
-            c.setRequestProperty("Authorization", "Bearer $apiKey")
-            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            c.setRequestProperty("Accept", "application/json")
-            c.outputStream.use { out -> out.write(body) }
+    private fun isGptOss(model: String): Boolean =
+        model.contains("gpt-oss", ignoreCase = true)
 
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            val ms = (System.nanoTime() - started) / 1_000_000L
-            if (code !in 200..299) {
-                return AiRouter.TestResult(false, model, ms, error = describeHttpError(code, text))
-            }
-            val content = extractContent(text)
-            if (content.isBlank()) {
-                return AiRouter.TestResult(false, model, ms, error = "empty response (HTTP $code)")
-            }
-            return AiRouter.TestResult(true, model, ms, replyText = content.trim())
-        } catch (e: IOException) {
-            val ms = (System.nanoTime() - started) / 1_000_000L
-            return AiRouter.TestResult(false, model, ms, error = describeIoError(e, TEST_TIMEOUT_MS))
-        } catch (e: Exception) {
-            val ms = (System.nanoTime() - started) / 1_000_000L
-            return AiRouter.TestResult(false, model, ms, error = e.message ?: e.javaClass.simpleName)
-        } finally {
+    private fun ping(apiKey: String, model: String): AiRouter.TestResult {
+        // gpt-oss 모델은 reasoning_effort low 로 먼저 보내고, 혹시 400 이 나면 그 필드를 빼고 한 번 더 시도합니다.
+        var withReasoningControls = isGptOss(model)
+        var retried = false
+
+        while (true) {
+            val body = buildPingBody(model, withReasoningControls)
+            val started = System.nanoTime()
+            var conn: HttpURLConnection? = null
             try {
-                conn?.disconnect()
+                val c = URL("$API_BASE/chat/completions").openConnection() as HttpURLConnection
+                conn = c
+                c.requestMethod = "POST"
+                c.connectTimeout = TEST_TIMEOUT_MS
+                c.readTimeout = TEST_TIMEOUT_MS
+                c.doOutput = true
+                c.setRequestProperty("Authorization", "Bearer $apiKey")
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                c.setRequestProperty("Accept", "application/json")
+                c.outputStream.use { out -> out.write(body) }
+
+                val code = c.responseCode
+                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                val ms = (System.nanoTime() - started) / 1_000_000L
+                if (code !in 200..299) {
+                    if (code == 400 && withReasoningControls && !retried) {
+                        withReasoningControls = false
+                        retried = true
+                        continue
+                    }
+                    return AiRouter.TestResult(false, model, ms, error = describeHttpError(code, text))
+                }
+                val message = parseAssistantMessage(text)
+                if (message == null) {
+                    return AiRouter.TestResult(false, model, ms, error = "empty response (HTTP $code)")
+                }
+                val content = message.content.trim()
+                if (content.isNotEmpty()) {
+                    return AiRouter.TestResult(true, model, ms, replyText = content)
+                }
+                // HTTP 200 이고 choices[0].message 가 정상적으로 왔다면(추론 모델이 토큰을 reasoning 에 쓴 경우 등)
+                // 내용이 비어 있어도 연결 자체는 성공으로 처리합니다.
+                return AiRouter.TestResult(true, model, ms, replyText = "OK")
+            } catch (e: IOException) {
+                val ms = (System.nanoTime() - started) / 1_000_000L
+                return AiRouter.TestResult(false, model, ms, error = describeIoError(e, TEST_TIMEOUT_MS))
             } catch (e: Exception) {
-                // 연결 해제 실패는 무시합니다.
+                val ms = (System.nanoTime() - started) / 1_000_000L
+                return AiRouter.TestResult(false, model, ms, error = e.message ?: e.javaClass.simpleName)
+            } finally {
+                try {
+                    conn?.disconnect()
+                } catch (e: Exception) {
+                    // 연결 해제 실패는 무시합니다.
+                }
             }
         }
     }
@@ -140,7 +173,7 @@ object GroqClient {
             put("temperature", 0.2)
             put("max_tokens", MAX_OUTPUT_TOKENS)
             // gpt-oss 계열 추론 모델은 생각 토큰이 답을 잡아먹지 않도록 낮은 추론 강도로 요청합니다.
-            if (cleanModel.contains("gpt-oss", ignoreCase = true)) {
+            if (isGptOss(cleanModel)) {
                 put("reasoning_effort", "low")
                 put("include_reasoning", false)
             }
@@ -168,9 +201,16 @@ object GroqClient {
             if (text.isBlank()) {
                 return GeminiClient.Reply(false, error = "empty response (HTTP $code)")
             }
-            val content = extractContent(text)
-            if (content.isBlank()) {
-                return GeminiClient.Reply(false, error = "empty Groq reply")
+            val message = parseAssistantMessage(text)
+                ?: return GeminiClient.Reply(false, error = "empty response (HTTP $code)")
+            val content = message.content.trim()
+            if (content.isEmpty()) {
+                val reason = when {
+                    message.reasoning.isNotBlank() -> "reasoning only"
+                    message.finishReason.isNotBlank() -> "finish=${message.finishReason}"
+                    else -> "no content"
+                }
+                return GeminiClient.Reply(false, error = "empty Groq reply ($reason)")
             }
             return GeminiClient.parseReply(content)
         } catch (e: IOException) {
@@ -263,16 +303,34 @@ object GroqClient {
 
     // ------------------------------------------------------------------ 응답 도우미
 
-    /** OpenAI 호환 응답 choices[0].message.content 를 꺼냅니다. */
-    private fun extractContent(responseText: String): String {
+    /** OpenAI 호환 응답의 choices[0] 에서 꺼낸 내용. */
+    private data class GroqAssistantMessage(
+        val content: String,
+        val reasoning: String,
+        val finishReason: String
+    )
+
+    /**
+     * OpenAI 호환 응답 choices[0].message 를 꺼냅니다.
+     * content 와 reasoning 은 추론 모델(gpt-oss)에서 content 가 비고 reasoning 만 오는 경우가 있어 함께 읽습니다.
+     * choices 배열이나 message 객체가 없으면 null 을 돌려줍니다.
+     */
+    private fun parseAssistantMessage(responseText: String): GroqAssistantMessage? {
         return try {
             val root = JSONObject(responseText)
-            val msg = root.optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-            msg?.optString("content", "")?.trim().orEmpty()
+            val choice = root.optJSONArray("choices")?.optJSONObject(0) ?: return null
+            val msg = choice.optJSONObject("message") ?: return null
+            fun field(name: String): String {
+                val value = msg.optString(name, "")
+                return if (value == "null") "" else value
+            }
+            GroqAssistantMessage(
+                content = field("content"),
+                reasoning = field("reasoning"),
+                finishReason = choice.optString("finish_reason", "").let { if (it == "null") "" else it }
+            )
         } catch (e: Exception) {
-            ""
+            null
         }
     }
 

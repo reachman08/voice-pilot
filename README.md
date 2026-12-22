@@ -1,4 +1,4 @@
-# NoahVoice · 5.0.4 (앱 이름 변경 · 흰 스쿼클 점 행렬 초록 이퀄라이저 버블 · Gemini+Groq 키·테스트·번갈아 쓰기)
+# NoahVoice · 5.0.5 (Groq 추론 모델 테스트 수정 · 같은 서명으로 덮어쓰기 업데이트)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
 5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 NV 버블만 떠 있어도 AI가 대답하면 **버블 옆 풍선말(말풍선)**에 질문과 대답이 글로 나타납니다.
@@ -14,10 +14,20 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 12 / versionName 0.5.4**
+- 버전: **versionCode 13 / versionName 0.5.5**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 5.0.5 변경 사항 (Groq 추론 모델 `empty response (HTTP 200)` 수정)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| Groq 연결 테스트 수정 | `GroqClient.kt` | `openai/gpt-oss-120b` 같은 추론 모델이 답("OK")을 쓰기 전에 reasoning 토큰만 쓰고 **HTTP 200**을 돌려줘 `empty response (HTTP 200)`로 실패하던 문제 수정. 테스트 핑 `max_tokens` 10 → **256**, gpt-oss 모델에는 `reasoning_effort: "low"` + `include_reasoning: false`를 함께 보내고(400이면 그 필드를 빼고 한 번 재시도), HTTP 200과 정상 `choices[0].message`가 오면 content가 비어 있어도 연결 성공(`OK · 모델 · ms`)으로 처리 |
+| Groq 실제 답변 안정화 | `GroqClient.kt` | `MAX_OUTPUT_TOKENS` 2048 → **4096**(추론 모델 여유), `choices[0].message`의 `content`·`reasoning`·`finish_reason`을 함께 읽도록 정리하고 빈 응답은 원인을 적은 오류 메시지로 실패 처리(다른 제공자로 폴백 가능) |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 13`, `versionName "0.5.5"`. v0.5.4와 같은 로컬 디버그 서명 키라 덮어쓰기 설치 가능 |
 
 ---
 

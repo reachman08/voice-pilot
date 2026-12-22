@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 12,
-  "latestVersionName": "0.5.4",
+  "latestVersionCode": 13,
+  "latestVersionName": "0.5.5",
   "apkUrl": "https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk",
-  "releaseNotes": "v0.5.4 — 앱 이름을 NoahVoice로 바꿨습니다(패키지·업데이트 주소는 그대로) · 접어 둔 떠 있는 버튼이 흰 둥근 사각형(스쿼클) 안에 15줄 점 행렬 초록 이퀄라이저로 바뀌었습니다: 말하는 동안 점들이 목소리 크기에 맞춰 실시간으로 움직이고 아래에 흐린 반사가 비칩니다 · 오른쪽 위 상태 점: 초록=음성 인식·듣는 중, 파랑=생각·처리·말하는 중, 빨강=정지, 주황=주의·일시정지 · 설정에서 Gemini API와 Groq API의 키·모델을 각각 저장하고 테스트할 수 있으며, Gemini 테스트와 Groq 테스트 버튼은 누르면 입력한 값을 자동 저장한 뒤 OK 핑으로 연결과 왕복 시간(ms)을 보여 줍니다 · AI 제공자 모드(자동 번갈아 / Gemini 먼저(폴백) / Gemini만 / Groq만)를 추가했습니다. 자동 번갈아는 요청마다 Gemini → Groq → Gemini 순서로 쓰고 키가 없거나 실패하면 다른 쪽으로 대체합니다. Groq 차례의 음성은 Groq Whisper(whisper-large-v3-turbo)로 받아쓰며, 실행 로그와 말풍선에 [Gemini]/[Groq]가 표시됩니다 · 말로 끄기: \"노아보이스 꺼/종료\", \"quit noahvoice\", \"ノアボイス終了\" 를 추가하고 예전 \"보이스파일럿 꺼/종료\"도 계속 인식합니다 · 이 버전은 새 서명 키(로컬 빌드)로 만들어져 이전 버전 위에 덮어쓰기가 되지 않습니다. 이전 앱을 한 번 삭제한 뒤 새 APK를 설치해 주세요(접근성·화면 위 표시 권한은 다시 켜야 합니다).",
+  "releaseNotes": "v0.5.5 — Groq 테스트에서 추론 모델 openai/gpt-oss-120b가 HTTP 200을 돌려주는데도 \"empty response (HTTP 200)\"로 실패하던 문제를 고쳤습니다. 원인은 테스트 핑의 max_tokens가 10으로 너무 짧아 모델이 답(\"OK\")을 쓰기 전에 추론(reasoning) 토큰만으로 다 써 버린 것이었습니다. 이제 테스트 핑은 max_tokens 256에 gpt-oss 모델에는 reasoning_effort low를 함께 보내고, HTTP 200과 정상 choices가 오면 내용이 비어 있어도 연결 성공(OK · 모델 · ms)으로 표시합니다. 실제 명령 답변의 최대 토큰도 2048 → 4096으로 늘렸습니다. 이 버전은 v0.5.4와 같은 로컬 디버그 서명 키로 빌드해 그대로 덮어쓰기 설치됩니다(앱·키·권한 유지).",
   "fallbackModels": [
     "gemini-3.6-flash",
     "gemini-3.1-flash-lite",
