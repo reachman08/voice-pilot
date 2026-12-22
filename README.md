@@ -1,6 +1,8 @@
-# NoahVoice · 0.5.6 (무음 다이나믹 말풍선 · 세로 점 행렬 이퀄라이저)
+# NoahVoice · 0.5.7 (순간이동 커서 · 음성 명령 인식 보정 · 로컬 즉답)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.5.7에서는 말로 지시하면 누르는 자리로 **순간이동하는 커서**가 나타나고, 한국어·영어·일본어 음성 명령 인식을 한층 더 다듬었습니다. 화면을 조작할 때마다 작고 또렷한(세로 약 23dp) 흰색 화살표 커서가 목표 위치로 즉시 이동해 클릭 리플(14→32dp, 280ms)을 보여 주고, 스크롤("아래로 내려"·"위로 올려")은 시작점에서 손가락이 움직이는 방향을 따라 초록 궤적과 화살촉으로 미끄러져 방향을 한눈에 확인할 수 있습니다. 커서 창은 `FLAG_NOT_TOUCHABLE` 에 투명도 0.78 인 오버레이라 실제 터치나 접근성 제스처를 절대 가로막지 않고, 약 1.8초 뒤 부드럽게 사라집니다. 음성은 Groq Whisper 받아쓰기에 한국어 명령 힌트(유튜브·재생·일시정지·아래로 내려·위로 올려 등)를 넣어 더 정확해졌고, 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 AI 채팅 호출 없이 즉시 실행합니다(예: "유튜브 열어"→앱 열기, "아래로 내려"→`scroll_down`, "위로 올려"→`scroll_up`, "일시정지/멈춰/정지해"→`media_pause`, "재생해/틀어줘/계속 재생"→`media_play`). "유튜브 열어서 아래로 내려" 같은 복합 명령은 AI가 2턴으로 끝까지 처리하도록 규칙을 강화했습니다.
+
 0.5.6에서는 말로 지시했을 때 **기본은 소리로 대답하지 않고**(주변에 피해를 주지 않도록), 화면 맨 위 전면 카메라 구멍에 최대한 붙는 **다이나믹 아일랜드 스타일의 검은 응답 알약**에 글로만 답합니다. 알약은 카메라 구멍에서 쏙 나타났다가 구멍 속으로 빨려 들어가듯 사라지고, 8초(긴 글은 최대 12초) 뒤 자동으로 닫히며 탭하면 바로 닫힙니다. 앞쪽 상태 점은 듣기=초록 · 처리·응답=파랑 · 경고=주황 · 정지=빨강, 헤더에 `Gemini`/`Groq` 라벨, 본문은 흰색 14sp 최대 4줄입니다. 소리로도 듣고 싶을 때만 메인 화면 4단계 카드의 **"음성으로 대답하기 (기본 꺼짐)"** 스위치를 켜세요. 접힌 NV 버블의 15열 점 행렬 이퀄라이저도 **세로로 쭉쭉 위아래로** 출렁이도록 키웠습니다(위 8줄 · 아래 6줄 거울 반사, 작은 목소리도 최대 8줄까지, 듣기=숨쉬는 리플 · 생각·동작=흐르는 세로 물결 · 꺼짐=잔잔한 기본 물결).
 
 5.0에서는 특정 앱·스크롤 명령에 묶이지 않는 **진정한 범용 폰 제어 에이전트**가 됩니다. "앞에 보이는 영상 화면 크게 해줘"처럼 한 번의 명령으로 끝나지 않는 일은 AI가 **동작 → 화면 다시 확인 → 다음 동작**을 스스로 반복(최대 3턴)합니다. 버튼은 글자·설명으로 찾아 누르고(`click_text`), 좌표는 0~1000 비율(`click_pct`)로 계산해 스크린샷 해상도와 상관없이 정확합니다. 설정 화면(`open_settings`)과 웹사이트·검색(`open_url`)도 말로 바로 엽니다. 패널을 접어 NV 버블만 떠 있어도 AI가 대답하면 **화면 맨 위 카메라 펀치홀 아래 다이나믹 아일랜드 알약**에 질문과 대답이 글로 나타납니다.
@@ -16,10 +18,24 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 14 / versionName 0.5.6**
+- 버전: **versionCode 15 / versionName 0.5.7**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.5.7 변경 사항 (순간이동 커서 · 음성 명령 인식 보정 · 로컬 즉답)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 순간이동 커서 오버레이 | `CursorOverlay.kt` (신규) | `TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE \| FLAG_NOT_TOUCHABLE \| FLAG_LAYOUT_IN_SCREEN \| FLAG_LAYOUT_NO_LIMITS` 창(창 alpha 0.78 — Android 12+ 오버레이 터치 차단 기준 0.8 초과를 피해 터치·접근성 제스처를 절대 막지 않음). 세로 약 23dp 의 작고 또렷한 화살표(흰색 채움 + #1F2937 얇은 테두리 + #2979FF 팁·은은한 파란 빛·그림자)로 뾰족한 끝(tip)이 정확히 목표 좌표에 닿음. 클릭 시 그 자리에 14dp→32dp(280ms) 리플 링, 두 번 탭은 110ms 간격 두 번, 길게 누르기는 600ms 리플. 스크롤·스와이프는 시작점으로 순간이동 후 스와이프 방향을 따라 최대 76dp 미끄러지며 초록 궤적·화살촉으로 방향 표시. 약 1.3초 유지 후 0.5초 페이드(전체 1.8초) 후 창을 내림. `postInvalidateOnAnimation()` 만 사용(프레임당 `requestLayout`/`updateViewLayout` 0회) |
+| 커서 연결 | `ActionExecutor.kt`, `FloatingOverlayService.kt` | `click_text`·`long_click_text`·`click_pct`·`click`·`tap`·`double_tap`·`double_tap_pct`·`long_click`·`long_click_pct`·`scroll_down`·`scroll_up`·`swipe` 실행 때마다 커서를 해당 좌표로 순간이동. `FloatingOverlayService.onDestroy` 에서 `CursorOverlay.hide()` 호출 |
+| 로컬 빠른 길(즉답) | `LocalCommandMatcher.kt` (신규), `AiRouter.kt` | 공백·문장부호 제거 + 흔한 받아쓰기 오류(`유투브`→`유튜브` 등) 보정 + 끝맺음말(`해줘`/`주세요`/`して`/`please`) 제거 뒤 **문장 전체가 단순 명령 한 개와 정확히 같을 때만** 매칭. 앱 열기(`유튜브 열어`/`켜`/`실행`, `카톡`, `라인`, `설정`, `크롬`, `카메라`, `노아보이스` 등 27종 별칭 · `open youtube` · `ユーチューブ開いて`), 스크롤(`아래로 내려`→`scroll_down`, `위로 올려`→`scroll_up`), 미디어(`영상 재생`/`재생해`/`틀어줘`/`계속 재생`→`media_play`, `일시정지`/`일시 정지`/`잠깐 멈춰`/`영상 멈춰`/`멈춰`/`정지해`→`media_pause`, 다음·이전 영상/곡), 볼륨(올려/내려/음소거), 내비게이션(뒤로/홈/최근 앱/알림창/빠른 설정). Groq Whisper 받아쓰기 직후 채팅 호출 없이 즉시 실행하고, 글자 명령도 `AiRouter` 에서 바로 처리. `유튜브 열어서 아래로 내려` 같은 복합 명령은 null 로 두어 AI 가 처리 |
+| Whisper 힌트 | `GroqClient.kt` | Whisper 멀티파트에 `prompt` 필드 추가(유튜브·영상 재생·일시정지·멈춰·정지·아래로 내려·위로 올려·스크롤·전체화면·다음/이전 영상·볼륨·음소거·뒤로·홈·알림창·설정·카카오톡·라인 등) |
+| 프롬프트 규칙 강화 | `GeminiClient.kt`, `GroqClient.kt`, `releases/config.json` | 한국어 스크롤 방향(`아래로 내려`=`scroll_down`, `위로 올려`=`scroll_up`) · 복합 유튜브 명령 2턴 예시(`launch_app` `continue_loop:true` → `scroll_down`) · 유튜브 재생/일시정지는 `media_play`/`media_pause` 를 먼저, 필요하면 영상 가운데 탭 후 일시정지/전체화면 버튼 · `일시정지`/`멈춰`/`정지해`/`pause` 는 `stop:true` 금지 규칙을 추가 |
+| 다국어 문자열 | `values*/strings.xml` | 0.5.7 즉답 안내 문구 15개 + 로그 1개를 en/ko/ja 세 언어에 동일하게 추가 |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 15`, `versionName "0.5.7"`. v0.5.6과 같은 로컬 디버그 서명 키라 덮어쓰기 설치 가능 |
 
 ---
 
@@ -345,7 +361,7 @@ android-voice-pilot/
 ├─ gradle.properties
 ├─ README.md
 └─ app/
-   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.3, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
+   ├─ build.gradle.kts                  ← 패키지명, minSdk 33, targetSdk 35, compileSdk 35, version 0.5.7, okhttp 4.12.0, androidx.core:core-ktx 1.13.1
    └─ src/main/
       ├─ AndroidManifest.xml            ← 권한 + <queries>(런처·TTS) + 서비스 3개 + FileProvider + MainActivity
       ├─ java/com/jihoon/voicepilot/
@@ -359,7 +375,9 @@ android-voice-pilot/
       │  ├─ HandsFreeSessionManager.kt          ← 4단계 엔진 B: 자동 VAD 폴백 + 통합 세션 제어 + 10분 타이머 + 민감 앱 보호
       │  ├─ VoiceQueryRecorder.kt               ← 16kHz WAV 녹음(메모리, 8초 자동 종료)
       │  ├─ TtsSpeaker.kt                       ← TextToSpeech 싱글톤, lang 별 언어 적용, isSpeaking/waitUntilDone
-      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions
+      │  ├─ ActionExecutor.kt                   ← 스크롤·입력·앱 열기·JSON 액션 실행 + 5.0 click_text/click_pct/더블탭/롱프레스/wait/알림/빠른설정/최근앱/open_settings/open_url/executeActions + 0.5.7 순간이동 커서 연결
+      │  ├─ CursorOverlay.kt                    ← 0.5.7: 순간이동 화살표 커서(약 23dp) + 클릭 리플(14→32dp, 280ms) + 스크롤 방향 궤적 오버레이(터치 차단 없음)
+      │  ├─ LocalCommandMatcher.kt              ← 0.5.7: 한국어·영어·일본어 단순 명령 로컬 즉답(스크롤·재생/일시정지·볼륨·앱 열기·내비게이션)
       │  ├─ VoicePilotAccessibilityService.kt   ← 화면 읽기(dumpUiTree) + 터치/스와이프 + 입력 칸 찾기 + 포그라운드 패키지
       │  ├─ AudioTriggerEngine.kt               ← 16kHz 마이크 박수 감지 + 소리 레벨/VAD
       │  ├─ FloatingOverlayService.kt           ← 접기/펼치기 NV 버블 + Ask AI + 0.5.6 카메라 다이나믹 아일랜드 응답 알약 + 4단계 핸즈프리 버튼·깜빡임·긴급 정지

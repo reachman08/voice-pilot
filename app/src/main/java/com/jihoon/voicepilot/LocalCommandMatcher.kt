@@ -1,0 +1,463 @@
+package com.jihoon.voicepilot
+
+import android.content.Context
+import java.util.Locale
+
+/**
+ * NoahVoice 0.5.7: 받아쓴 말(한국어·일본어·영어)이 **단순한 명령 한 개**와 정확히 맞으면
+ * AI 채팅 호출을 건너뛰고 바로 실행할 수 있게 짝지어 주는 로컬 빠른 길(fast-path) 도우미입니다.
+ *
+ * 사용자 요청: "유튜브 열어서 아래로 내려, 위로 올려, 영상 재생, 일시정지 등등 언어 인식 개선시켜 만들어"
+ *
+ * - Groq Whisper 받아쓰기 결과가 들어오면 [AiRouter] 가 가장 먼저 이 도우미로 단순 명령인지 확인합니다.
+ *   (메인 화면·플로팅 패널에서 글자로 입력한 명령도 [AiRouter] 를 거치므로 함께 빨라집니다.)
+ * - 맞으면 채팅 완성 호출 없이 즉시 액션 JSON + 짧은 안내 문구를 돌려줍니다. (약 0.4초대)
+ * - 문장 전체가 아래 표의 한 항목과 (공백·문장부호·흔한 받아쓰기 오류를 정리한 뒤) **정확히 같을 때만**
+ *   맞는 것으로 봅니다. 그래서 "유튜브 열어서 아래로 내려" 같은 복합 명령이나
+ *   "오른쪽 두 번째 영상 클릭" 처럼 AI 의 판단이 필요한 말은 null 을 돌려주어 Gemini/Groq 로 그대로 넘어갑니다.
+ *
+ * 지원하는 단순 명령
+ * - 앱 열기: "유튜브 열어", "카톡 켜줘", "설정 열어", "open youtube", "ユーチューブ開いて" …
+ * - 스크롤(내용 기준 방향): "아래로 내려(줘)" → scroll_down, "위로 올려(줘)" → scroll_up
+ * - 영상·음악: 재생/일시정지/다음/이전, 볼륨 올리기/줄이기/음소거
+ * - 내비게이션: 뒤로, 홈, 최근 앱, 알림창, 빠른 설정
+ */
+object LocalCommandMatcher {
+
+    /** 로컬 빠른 길로 처리한 단순 명령 하나. */
+    data class Match(
+        /** 실행할 액션 JSON (예: {"type":"scroll_down"}) */
+        val actionJson: String,
+        /** 액션 종류 (예: scroll_down, media_pause, launch_app) */
+        val actionType: String,
+        /** 말풍선·TTS 로 보여 줄 짧은 안내 문구 */
+        val speech: String,
+        /** 사용자가 말한 언어 코드 (ko / ja / en) */
+        val lang: String,
+        /** 로그용 짧은 이름 (예: launch_app:youtube) */
+        val label: String = actionType
+    )
+
+    /** 이보다 긴 문장은 단순 명령 한 개가 아니라고 보고 AI 에게 맡깁니다. */
+    private const val MAX_NORMALIZED_LENGTH = 28
+
+    private data class Spec(val type: String, val speechRes: Int)
+
+    private val SCROLL_DOWN = Spec("scroll_down", R.string.fp_speech_scroll_down)
+    private val SCROLL_UP = Spec("scroll_up", R.string.fp_speech_scroll_up)
+    private val MEDIA_PLAY = Spec("media_play", R.string.fp_speech_media_play)
+    private val MEDIA_PAUSE = Spec("media_pause", R.string.fp_speech_media_pause)
+    private val MEDIA_NEXT = Spec("media_next", R.string.fp_speech_media_next)
+    private val MEDIA_PREV = Spec("media_previous", R.string.fp_speech_media_prev)
+    private val VOLUME_UP = Spec("volume_up", R.string.fp_speech_volume_up)
+    private val VOLUME_DOWN = Spec("volume_down", R.string.fp_speech_volume_down)
+    private val VOLUME_MUTE = Spec("volume_mute", R.string.fp_speech_volume_mute)
+    private val BACK = Spec("back", R.string.fp_speech_back)
+    private val HOME = Spec("home", R.string.fp_speech_home)
+    private val RECENTS = Spec("recents", R.string.fp_speech_recents)
+    private val NOTIFICATIONS = Spec("notifications", R.string.fp_speech_notifications)
+    private val QUICK_SETTINGS = Spec("quick_settings", R.string.fp_speech_quick_settings)
+    private val LAUNCH_APP = Spec("launch_app", R.string.fp_speech_launch_app)
+
+    /**
+     * 받아쓴 문장 전체가 단순한 명령 하나와 정확히 맞으면 [Match] 를, 아니면 null 을 돌려줍니다.
+     *
+     * @param rawText Whisper 받아쓰기 결과 또는 사용자가 입력한 글자 명령
+     * @param context 안내 문구를 앱 언어 문자열에서 꺼내는 데 씁니다. (null 이면 액션 종류를 그대로 씀)
+     */
+    fun match(rawText: String, context: Context? = null): Match? {
+        val text = rawText.trim()
+        if (text.isEmpty()) return null
+        val normalized = normalize(text)
+        if (normalized.isEmpty() || normalized.length > MAX_NORMALIZED_LENGTH) return null
+        val lang = detectLang(text)
+        val cores = coreVariants(normalized)
+
+        // 1) 표에 정확히 있는 명령 — 스크롤 · 재생/일시정지 · 음량 · 내비게이션
+        for (core in cores) {
+            val spec = EXACT_INDEX[core] ?: continue
+            return buildMatch(spec, context, lang, app = null, appLabel = null)
+        }
+
+        // 2) 앱 열기 — "<앱 이름> 열어/켜/실행", "open <app>" …
+        val alias = matchLaunchApp(cores)
+        if (alias != null) {
+            return buildMatch(LAUNCH_APP, context, lang, app = alias.app, appLabel = alias.label)
+        }
+        return null
+    }
+
+    // ------------------------------------------------------------------ 정리(정규화)
+
+    /** 소문자로 바꾸고 글자·숫자만 남깁니다. (공백·문장부호 제거) + Whisper 가 자주 틀리는 말 보정 */
+    private fun normalize(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw.lowercase(Locale.ROOT)) {
+            if (ch.isLetterOrDigit()) sb.append(ch)
+        }
+        if (sb.isEmpty()) return ""
+        var s = sb.toString()
+        // 흔한 받아쓰기 오류: 유투브 · 유튜부 · 유트브 → 유튜브
+        s = s.replace("유투브", "유튜브")
+        s = s.replace("유튜부", "유튜브")
+        s = s.replace("유트브", "유튜브")
+        // "유튜브"를 "유튜버"로 적는 경우가 있어 앱을 여는 문형에서만 고칩니다.
+        s = s.replace("유튜버열", "유튜브열")
+        s = s.replace("유튜버켜", "유튜브켜")
+        s = s.replace("유튜버실행", "유튜브실행")
+        s = s.replace("유튜버틀", "유튜브틀")
+        s = s.replace("유튜버앱", "유튜브앱")
+        return s
+    }
+
+    /** "해줘 / 주세요 / 해 / 라 / して / ください / please" 같은 끝맺음 말을 떼어 본 변형들 */
+    private fun coreVariants(normalized: String): List<String> {
+        val out = LinkedHashSet<String>()
+        out.add(normalized)
+        var s = normalized
+        var guard = 0
+        while (s.length > 2 && guard < 4) {
+            var stripped = false
+            for (ending in ENDINGS) {
+                if (s.length > ending.length + 1 && s.endsWith(ending)) {
+                    s = s.substring(0, s.length - ending.length)
+                    out.add(s)
+                    stripped = true
+                    break
+                }
+            }
+            if (!stripped) break
+            guard++
+        }
+        return out.toList()
+    }
+
+    /** 긴 것부터 차례대로 확인합니다. */
+    private val ENDINGS = listOf(
+        // 한국어
+        "해주시겠어요", "해주세요", "해주십시오", "해줘요", "해줘", "해주라", "해주세용",
+        "주세요", "주십시오", "주시겠어요", "줘요", "줘", "시켜줘", "시켜",
+        "하세요", "하십시오", "합시다", "할래", "해봐", "해라", "해",
+        "라", "다", "까", "봐", "요",
+        // 일본어
+        "してください", "して下さい", "してくれ", "してお願い", "して", "ください", "下さい", "お願い",
+        // 영어
+        "please", "now"
+    )
+
+    // ------------------------------------------------------------------ 언어 감지
+
+    private fun detectLang(text: String): String {
+        var hasHangul = false
+        var hasKana = false
+        var hasHan = false
+        for (ch in text) {
+            val code = ch.code
+            when {
+                code in 0xAC00..0xD7A3 || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hasHangul = true
+                code in 0x3040..0x30FF -> hasKana = true
+                code in 0x4E00..0x9FFF -> hasHan = true
+            }
+        }
+        return when {
+            hasHangul -> "ko"
+            hasKana || hasHan -> "ja"
+            else -> "en"
+        }
+    }
+
+    // ------------------------------------------------------------------ 결과 만들기
+
+    private fun buildMatch(
+        spec: Spec,
+        context: Context?,
+        lang: String,
+        app: String?,
+        appLabel: String?
+    ): Match {
+        val actionJson = if (app != null) {
+            "{\"type\":\"${spec.type}\",\"app\":\"$app\"}"
+        } else {
+            "{\"type\":\"${spec.type}\"}"
+        }
+        val speech = try {
+            when {
+                context == null -> appLabel ?: spec.type
+                appLabel != null -> context.getString(spec.speechRes, appLabel)
+                else -> context.getString(spec.speechRes)
+            }
+        } catch (e: Exception) {
+            appLabel ?: spec.type
+        }
+        return Match(
+            actionJson = actionJson,
+            actionType = spec.type,
+            speech = speech,
+            lang = lang,
+            label = if (app != null) "${spec.type}:$app" else spec.type
+        )
+    }
+
+    // ------------------------------------------------------------------ 정확히 맞는 단순 명령 표
+
+    private val EXACT_INDEX: Map<String, Spec> by lazy { buildExactIndex() }
+
+    private fun buildExactIndex(): Map<String, Spec> {
+        val map = HashMap<String, Spec>()
+        fun add(spec: Spec, vararg phrases: String) {
+            for (phrase in phrases) {
+                val key = normalize(phrase)
+                if (key.isNotEmpty()) map[key] = spec
+            }
+        }
+
+        // 아래로 내려(내용이 아래쪽으로) — 손가락은 위로 쓸어 올림
+        add(
+            SCROLL_DOWN,
+            "아래로 내려", "아래로 내려가", "아래로 내리", "아래로 내리기", "아래로 내려봐",
+            "아래로 스크롤", "아래로 좀 내려", "아래쪽으로 내려", "아래쪽으로", "아래쪽",
+            "아래로", "밑으로 내려", "밑으로 내려가", "밑으로", "더 아래", "더 아래로",
+            "내려", "내려가", "화면 아래로", "화면 아래로 내려", "아래로 슬라이드",
+            "스크롤 다운", "스크롤다운", "다음 내용",
+            "下にスクロール", "下へスクロール", "下に", "下へ", "下げて", "下に下げて",
+            "スクロールダウン", "下を見せて", "下まで", "下に移動",
+            "scroll down", "scroll down please", "go down", "move down", "page down",
+            "scroll toward bottom"
+        )
+
+        // 위로 올려(내용이 위쪽으로) — 손가락은 아래로 쓸어 내림
+        add(
+            SCROLL_UP,
+            "위로 올려", "위로 올리", "위로 올라", "위로 올라가", "위로 올려봐",
+            "위로 스크롤", "위로 좀 올려", "위쪽으로 올려", "위쪽으로 올라", "위쪽으로", "위쪽",
+            "위로", "맨 위", "맨 위로", "맨 위로 올려", "화면 위로", "화면 위로 올려",
+            "위로 슬라이드", "스크롤 업", "스크롤업", "이전 내용",
+            "올려", "올라", "올라가",
+            "上にスクロール", "上へスクロール", "上に", "上へ", "上げて", "上に上げて",
+            "スクロールアップ", "上を見せて", "上まで", "上に移動",
+            "scroll up", "scroll up please", "go up", "move up", "page up",
+            "scroll toward top"
+        )
+
+        // 재생 / 계속 재생
+        add(
+            MEDIA_PLAY,
+            "영상 재생", "재생", "재생 시작", "재생시작", "계속 재생", "계속", "이어서 재생",
+            "이어서", "이어 재생", "틀어", "다시 틀어", "다시 재생", "플레이", "영상 틀어",
+            "비디오 재생", "노래 재생", "음악 재생", "재생시켜", "계속 틀어", "이어서 틀어",
+            "다시 시작", "돌려",
+            "再生", "再生して", "続きを再生", "再生を開始", "プレイ", "再開",
+            "play", "resume", "play video", "play it", "start playback", "continue", "resume video", "play again"
+        )
+
+        // 일시정지 (핸즈프리 종료가 아닙니다!)
+        add(
+            MEDIA_PAUSE,
+            "일시정지", "일시 정지", "잠깐 멈춰", "잠깐만 멈춰", "잠시 멈춰", "잠시만 멈춰", "영상 멈춰", "멈춰", "멈춤",
+            "정지", "중지", "영상 정지", "재생 멈춰", "재생 정지", "스톱", "스탑",
+            "일시 멈춤", "비디오 멈춰", "영상 일시정지", "잠깐 정지", "잠깐 스톱", "영상 정지해",
+            "一時停止", "一時停止して", "止めて", "とめて", "停止", "停止して", "ポーズ",
+            "再生停止", "ストップ",
+            "pause", "pause video", "pause it", "stop video", "stop playback", "freeze"
+        )
+
+        // 다음 영상 / 다음 곡
+        add(
+            MEDIA_NEXT,
+            "다음 영상", "다음 곡", "다음 노래", "다음 거", "다음 동영상", "다음 트랙",
+            "다음 영상 틀어", "다음 곡 틀어", "다음 노래 틀어", "넥스트", "스킵", "건너뛰기", "건너뛰어",
+            "次の曲", "次の動画", "次の映像", "次へ", "次", "スキップ", "次の",
+            "next", "next video", "next track", "next song", "skip", "skip to next"
+        )
+
+        // 이전 영상 / 이전 곡
+        add(
+            MEDIA_PREV,
+            "이전 영상", "이전 곡", "이전 노래", "이전 거", "이전 동영상", "이전 트랙",
+            "프리비어스",
+            "前の曲", "前の動画", "前へ", "前の", "前",
+            "previous", "prev", "previous video", "previous track", "previous song", "last track"
+        )
+
+        // 볼륨 올리기
+        add(
+            VOLUME_UP,
+            "볼륨 올려", "볼륨 올리", "볼륨 키워", "볼륨 높여", "볼륨 높이", "볼륨 업", "볼륨업",
+            "소리 올려", "소리 올리", "소리 키워", "소리 높여", "소리 높이", "소리 크게",
+            "소리를 크게", "더 크게", "크게", "음량 올려", "음량 키워", "음량 높여",
+            "소리 좀 올려", "볼륨 좀 올려", "소리 키워줘", "볼륨 올려줘",
+            "音量上げて", "音量を上げて", "音量をあげて", "音を大きく", "音大きく", "大きく",
+            "ボリューム上げて", "音量アップ", "音を上げて",
+            "volume up", "louder", "turn it up", "increase volume", "turn volume up",
+            "volume raise", "raise volume", "up volume"
+        )
+
+        // 볼륨 줄이기
+        add(
+            VOLUME_DOWN,
+            "볼륨 내려", "볼륨 내리", "볼륨 줄여", "볼륨 낮춰", "볼륨 낮추", "볼륨 다운", "볼륨다운",
+            "소리 내려", "소리 내리", "소리 줄여", "소리 낮춰", "소리 낮추", "소리 작게",
+            "소리를 작게", "더 작게", "작게", "음량 내려", "음량 줄여", "음량 낮춰",
+            "소리 좀 줄여", "볼륨 좀 줄여", "소리 줄여줘", "볼륨 줄여줘",
+            "音量下げて", "音量を下げて", "音量をさげて", "音を小さく", "小さく",
+            "ボリューム下げて", "音量ダウン", "音を下げて",
+            "volume down", "quieter", "turn it down", "decrease volume", "turn volume down",
+            "lower volume", "down volume"
+        )
+
+        // 음소거
+        add(
+            VOLUME_MUTE,
+            "음소거", "음소거 모드", "무음", "무음으로", "소리 꺼", "소리 끄기", "음소거 켜",
+            "ミュート", "ミュートして", "消音", "消音して", "音を消して",
+            "mute", "unmute", "silence", "mute volume", "toggle mute"
+        )
+
+        // 뒤로
+        add(
+            BACK,
+            "뒤로", "뒤로 가", "뒤로 가기", "뒤로 돌아가", "이전 화면", "이전 화면으로",
+            "백", "뒤로 좀",
+            "戻る", "戻って", "前に戻る", "前の画面", "バック",
+            "back", "go back", "back button", "previous screen"
+        )
+
+        // 홈
+        add(
+            HOME,
+            "홈", "홈 화면", "홈 화면으로", "홈으로", "홈으로 가", "처음 화면", "처음 화면으로",
+            "바탕 화면", "바탕 화면으로", "메인 화면", "메인 화면으로",
+            "ホーム", "ホーム画面", "ホームに戻る", "ホームへ", "ホーム画面に戻る",
+            "home", "go home", "home button", "home screen", "main screen"
+        )
+
+        // 최근 앱
+        add(
+            RECENTS,
+            "최근 앱", "최근 앱 화면", "최근 앱 열어", "최근 앱 목록", "최근 목록", "앱 전환",
+            "실행 중인 앱", "최근에 쓴 앱",
+            "最近使ったアプリ", "最近のアプリ", "アプリ一覧", "アプリ切り替え",
+            "recents", "recent apps", "recent apps list", "app switcher", "overview"
+        )
+
+        // 알림창
+        add(
+            NOTIFICATIONS,
+            "알림창 열어", "알림창", "알림창 보여줘", "알림 열어", "알림 패널", "알림창 열기",
+            "알림 내려", "알림창을 열어", "알림 보여줘",
+            "通知を開いて", "通知パネル", "通知を出して", "通知", "通知バー",
+            "notifications", "notification panel", "open the notifications", "show notifications", "notification"
+        )
+
+        // 빠른 설정
+        add(
+            QUICK_SETTINGS,
+            "빠른 설정", "빠른 설정 열어", "빠른 설정 열기", "퀵 패널", "퀵 설정", "퀵 세팅", "상단바",
+            "クイック設定", "クイックパネル",
+            "quick settings", "quick settings panel", "open quick settings"
+        )
+
+        return map
+    }
+
+    // ------------------------------------------------------------------ 앱 열기 문형
+
+    private data class AppAlias(val app: String, val label: String, val names: List<String>)
+
+    private val APP_ALIASES: List<AppAlias> = listOf(
+        AppAlias("youtube", "YouTube", listOf("youtube", "유튜브", "ユーチューブ", "ユウチューブ")),
+        AppAlias("youtube music", "YouTube Music", listOf("youtube music", "유튜브 뮤직", "유튜브 음악", "ユーチューブミュージック")),
+        AppAlias("카카오톡", "카카오톡", listOf("카톡", "카카오톡", "카카오", "kakao", "kakaotalk")),
+        AppAlias("라인", "라인", listOf("라인", "line", "ライン")),
+        AppAlias("설정", "설정", listOf("설정", "셋팅", "settings", "setting", "設定", "せってい")),
+        AppAlias("크롬", "크롬", listOf("크롬", "chrome", "クローム")),
+        AppAlias("카메라", "카메라", listOf("카메라", "camera", "カメラ")),
+        AppAlias("노아보이스", "노아보이스", listOf("노아보이스", "noahvoice", "보이스파일럿", "voicepilot", "ノアボイス")),
+        AppAlias("지도", "지도", listOf("지도", "구글 지도", "맵", "maps", "google maps", "マップ", "地図", "グーグルマップ")),
+        AppAlias("갤러리", "갤러리", listOf("갤러리", "사진", "photos", "gallery", "ギャラリー", "フォト")),
+        AppAlias("시계", "시계", listOf("시계", "clock", "時計")),
+        AppAlias("계산기", "계산기", listOf("계산기", "calculator", "電卓")),
+        AppAlias("캘린더", "캘린더", listOf("캘린더", "calendar", "カレンダー")),
+        AppAlias("인스타그램", "인스타그램", listOf("인스타", "인스타그램", "instagram", "インスタ")),
+        AppAlias("뮤직", "뮤직", listOf("뮤직", "음악", "music", "ミュージック")),
+        AppAlias("전화", "전화", listOf("전화", "phone", "다이얼러", "電話")),
+        AppAlias("메시지", "메시지", listOf("문자", "메시지", "messages", "sms", "メッセージ")),
+        AppAlias("네이버", "네이버", listOf("네이버", "naver", "ネイバー")),
+        AppAlias("아마존", "Amazon", listOf("아마존", "amazon", "アマゾン")),
+        AppAlias("슬랙", "Slack", listOf("슬랙", "slack", "スラック")),
+        AppAlias("노션", "Notion", listOf("노션", "notion", "ノーション")),
+        AppAlias("텔레그램", "텔레그램", listOf("텔레그램", "telegram", "テレグラム")),
+        AppAlias("왓츠앱", "WhatsApp", listOf("왓츠앱", "whatsapp", "ワッツアップ")),
+        AppAlias("지메일", "Gmail", listOf("지메일", "gmail", "ジーメール")),
+        AppAlias("브라우저", "브라우저", listOf("브라우저", "인터넷", "browser", "ブラウザ")),
+        AppAlias("플레이 스토어", "플레이 스토어", listOf("플레이 스토어", "플레이스토어", "play store", "구글 플레이", "google play", "プレイストア")),
+        AppAlias("내비게이션", "내비", listOf("내비", "네비", "내비게이션", "ナビ"))
+    )
+
+    private val APP_ALIAS_MAP: Map<String, AppAlias> by lazy {
+        val m = HashMap<String, AppAlias>()
+        for (alias in APP_ALIASES) {
+            val appKey = normalize(alias.app)
+            if (appKey.isNotEmpty()) m[appKey] = alias
+            for (name in alias.names) {
+                val key = normalize(name)
+                if (key.isNotEmpty()) m[key] = alias
+            }
+        }
+        m
+    }
+
+    /** "유튜브 열어" · "카메라 켜" · "設定開いて" 처럼 앱 이름 뒤에 붙는 여는 동사 */
+    private val LAUNCH_VERBS_POSTFIX = listOf(
+        // 한국어
+        "열어", "열기", "열어봐", "켜", "켜봐", "실행", "틀어", "시작", "오픈", "들어가", "런치",
+        // 일본어
+        "開いて", "ひらいて", "開く", "ひらく", "起動して", "起動", "たちあげて", "立ち上げて",
+        "つけて", "オンにして", "スタート"
+    )
+
+    /** "open youtube" · "launch youtube" 처럼 앱 이름 앞에 오는 영어 동사 */
+    private val LAUNCH_VERBS_PREFIX_EN = listOf("open", "launch", "start", "run")
+
+    /** 앱 이름 뒤에 붙는 조사·꾸밈말 (차례대로 떼어 보며 앱 이름을 찾습니다) */
+    private val APP_APPENDIXES = listOf("어플", "アプリ", "앱", "를", "을", "を", "に", "좀", "の")
+
+    private fun matchLaunchApp(cores: List<String>): AppAlias? {
+        for (c in cores) {
+            for (verb in LAUNCH_VERBS_POSTFIX) {
+                if (c.length > verb.length && c.endsWith(verb)) {
+                    val head = c.substring(0, c.length - verb.length)
+                    val alias = lookupAlias(head)
+                    if (alias != null) return alias
+                }
+            }
+            for (verb in LAUNCH_VERBS_PREFIX_EN) {
+                if (c.length > verb.length && c.startsWith(verb)) {
+                    val rest = c.substring(verb.length)
+                    val alias = lookupAlias(rest)
+                    if (alias != null) return alias
+                }
+            }
+        }
+        return null
+    }
+
+    private fun lookupAlias(rawHead: String): AppAlias? {
+        var head = rawHead
+        var guard = 0
+        while (head.isNotEmpty() && guard < 5) {
+            APP_ALIAS_MAP[head]?.let { return it }
+            var stripped = false
+            for (p in APP_APPENDIXES) {
+                if (head.length > p.length && head.endsWith(p)) {
+                    head = head.substring(0, head.length - p.length)
+                    stripped = true
+                    break
+                }
+            }
+            if (!stripped) return null
+            guard++
+        }
+        return null
+    }
+}

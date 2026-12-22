@@ -489,4 +489,22 @@
     <string name="voice_reply_status_off">음성 답변: 꺼짐 (OFF) — 소리 없이 화면 맨 위 카메라 말풍선으로만 대답합니다</string>
     <string name="voice_reply_hint">기본값은 꺼짐입니다. 주변에 피해를 주지 않도록 소리로 말하지 않고, 화면 맨 위 카메라 구멍에서 내려오는 검은 다이나믹 아일랜드 말풍선에 글로만 답합니다. 소리로도 듣고 싶을 때만 켜세요.</string>
     <string name="log_voice_reply_set_fmt">음성 답변: %1$s</string>
+
+    <!-- 0.5.7 · 순간이동 커서 · 로컬 즉답 음성 명령 -->
+    <string name="fp_speech_scroll_down">아래로 내려요</string>
+    <string name="fp_speech_scroll_up">위로 올려요</string>
+    <string name="fp_speech_media_play">재생해요</string>
+    <string name="fp_speech_media_pause">일시정지해요</string>
+    <string name="fp_speech_media_next">다음으로 넘겨요</string>
+    <string name="fp_speech_media_prev">이전으로 돌아가요</string>
+    <string name="fp_speech_volume_up">소리를 키워요</string>
+    <string name="fp_speech_volume_down">소리를 줄여요</string>
+    <string name="fp_speech_volume_mute">음소거해요</string>
+    <string name="fp_speech_launch_app">%1$s 열게요</string>
+    <string name="fp_speech_back">뒤로 가요</string>
+    <string name="fp_speech_home">홈 화면으로 가요</string>
+    <string name="fp_speech_recents">최근 앱을 열어요</string>
+    <string name="fp_speech_notifications">알림창을 열어요</string>
+    <string name="fp_speech_quick_settings">빠른 설정을 열어요</string>
+    <string name="log_local_fastpath_fmt">즉답(로컬 빠른 길): %1$s · %2$dms</string>
 </resources>

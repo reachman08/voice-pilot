@@ -493,4 +493,22 @@
     <string name="voice_reply_status_off">Voice replies: OFF — silent; answers appear only in the Dynamic Island-style top-camera pill</string>
     <string name="voice_reply_hint">Off by default so NoahVoice never disturbs people around you. When off, answers are shown silently in the matte-black pill that drops from the front camera at the top of the screen. Turn this on only if you also want replies read out loud.</string>
     <string name="log_voice_reply_set_fmt">Voice replies: %1$s</string>
+
+    <!-- 0.5.7 · Teleporting pointer cursor · local fast-path voice commands -->
+    <string name="fp_speech_scroll_down">Scrolling down</string>
+    <string name="fp_speech_scroll_up">Scrolling up</string>
+    <string name="fp_speech_media_play">Playing</string>
+    <string name="fp_speech_media_pause">Paused</string>
+    <string name="fp_speech_media_next">Next</string>
+    <string name="fp_speech_media_prev">Previous</string>
+    <string name="fp_speech_volume_up">Volume up</string>
+    <string name="fp_speech_volume_down">Volume down</string>
+    <string name="fp_speech_volume_mute">Muted</string>
+    <string name="fp_speech_launch_app">Opening %1$s</string>
+    <string name="fp_speech_back">Going back</string>
+    <string name="fp_speech_home">Going home</string>
+    <string name="fp_speech_recents">Opening recent apps</string>
+    <string name="fp_speech_notifications">Opening notifications</string>
+    <string name="fp_speech_quick_settings">Opening quick settings</string>
+    <string name="log_local_fastpath_fmt">Instant command (local fast-path): %1$s · %2$dms</string>
 </resources>

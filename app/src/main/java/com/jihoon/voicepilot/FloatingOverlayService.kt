@@ -1161,6 +1161,12 @@ class FloatingOverlayService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        // 0.5.7: 플로팅 서비스가 멈추면 순간이동 커서 창도 바로 내립니다.
+        try {
+            CursorOverlay.hide()
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
         mainHandler.removeCallbacks(badgeLevelTicker)
         mainHandler.removeCallbacksAndMessages(null)
         clapFlashActive = false

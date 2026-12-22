@@ -489,4 +489,22 @@
     <string name="voice_reply_status_off">音声応答：オフ — 音声は出さず、画面上部のカメラ吹き出しだけで答えます</string>
     <string name="voice_reply_hint">初期設定はオフです。周囲の迷惑にならないよう声には出さず、画面最上部のフロントカメラの穴から降りてくる黒いダイナミックアイランド風の吹き出しに文字だけで答えます。声でも聞きたいときだけオンにしてください。</string>
     <string name="log_voice_reply_set_fmt">音声応答：%1$s</string>
+
+    <!-- 0.5.7 · 瞬間移動カーソル · ローカル即答の音声コマンド -->
+    <string name="fp_speech_scroll_down">下にスクロールします</string>
+    <string name="fp_speech_scroll_up">上にスクロールします</string>
+    <string name="fp_speech_media_play">再生します</string>
+    <string name="fp_speech_media_pause">一時停止します</string>
+    <string name="fp_speech_media_next">次に進みます</string>
+    <string name="fp_speech_media_prev">前の動画に戻ります</string>
+    <string name="fp_speech_volume_up">音量を上げます</string>
+    <string name="fp_speech_volume_down">音量を下げます</string>
+    <string name="fp_speech_volume_mute">ミュートします</string>
+    <string name="fp_speech_launch_app">%1$s を開きます</string>
+    <string name="fp_speech_back">戻ります</string>
+    <string name="fp_speech_home">ホームに戻ります</string>
+    <string name="fp_speech_recents">最近使ったアプリを開きます</string>
+    <string name="fp_speech_notifications">通知パネルを開きます</string>
+    <string name="fp_speech_quick_settings">クイック設定を開きます</string>
+    <string name="log_local_fastpath_fmt">即答（ローカル近道）: %1$s · %2$dms</string>
 </resources>

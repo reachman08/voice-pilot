@@ -33,6 +33,9 @@ object AiRouter {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** 0.5.7: 로컬 빠른 길(LocalCommandMatcher)로 즉답했을 때 로그·말풍선에 붙는 모델 이름 */
+    private const val FAST_PATH_MODEL = "로컬 즉답"
+
     /** Gemini 또는 Groq API 키가 하나라도 저장되어 있는지 */
     fun hasAnyKey(context: Context): Boolean = GeminiPrefs.hasAnyKey(context)
 
@@ -100,6 +103,24 @@ object AiRouter {
 
     private fun routeBlocking(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
         val order = providersForTurn(context)
+
+        // 0.5.7: 글로 입력한 명령이 단순한 한 동작과 정확히 맞으면 AI 호출 없이 바로 실행합니다.
+        //       ("유튜브 열어서 아래로 내려" 같은 복합 명령은 null 이라 그대로 AI 를 거칩니다.)
+        if (query.audioWav == null && query.loopTurn <= 1) {
+            val typed = query.questionText?.trim().orEmpty()
+            if (typed.isNotEmpty()) {
+                val fast = LocalCommandMatcher.match(typed, context)
+                if (fast != null) {
+                    val provider = order.firstOrNull() ?: PROVIDER_GEMINI
+                    val started = System.nanoTime()
+                    val reply = fastPathReply(fast, typed, provider)
+                    val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+                    VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, elapsedMs))
+                    return reply.copy(latencyMs = elapsedMs)
+                }
+            }
+        }
+
         var lastError = context.getString(R.string.ai_error_unknown)
         var lastProvider = order.firstOrNull() ?: PROVIDER_GEMINI
         var lastModel = ""
@@ -145,6 +166,24 @@ object AiRouter {
         else -> "Gemini"
     }
 
+    /** 0.5.7: 로컬 빠른 길로 만든 답변 — AI 채팅 호출 없이 한 동작만 즉시 실행합니다. */
+    private fun fastPathReply(
+        match: LocalCommandMatcher.Match,
+        said: String,
+        provider: String
+    ): GeminiClient.Reply = GeminiClient.Reply(
+        ok = true,
+        lang = match.lang,
+        speech = match.speech,
+        actionJson = match.actionJson,
+        actionsJson = listOf(match.actionJson),
+        heard = said.take(200),
+        stop = false,
+        continueLoop = false,
+        provider = provider,
+        model = FAST_PATH_MODEL
+    )
+
     // ------------------------------------------------------------------ 제공자별 실행
 
     private fun askGemini(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
@@ -182,6 +221,15 @@ object AiRouter {
             val transcript = tr.text.trim()
             transcriptForHeard = transcript
             VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, ms))
+
+            // 0.5.7: 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 Groq 채팅 호출을 건너뛰고 즉시 실행합니다.
+            //       (Whisper 받아쓰기 값만으로 약 0.4초대 즉답 · 복합 명령은 그대로 채팅으로 넘어갑니다.)
+            val fast = LocalCommandMatcher.match(transcript, context)
+            if (fast != null) {
+                VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, ms))
+                return fastPathReply(fast, transcript, PROVIDER_GROQ)
+            }
+
             // 오디오 대신 받아쓴 글자를 질문 텍스트로 넣고 Groq 채팅으로 보냅니다.
             val spokenPrompt = "The user's spoken words, transcribed from audio by speech recognition:\n\"$transcript\"\n" +
                 "Use this as the user's question and put the transcribed words in \"heard\"."

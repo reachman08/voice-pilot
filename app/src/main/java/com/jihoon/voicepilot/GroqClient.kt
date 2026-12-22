@@ -33,6 +33,15 @@ object GroqClient {
     private const val MAX_OUTPUT_TOKENS = 4096
     private const val MAX_AUDIO_BYTES = 8 * 1024 * 1024
 
+    /**
+     * 0.5.7: Whisper 받아쓰기 힌트(prompt). 자주 쓰는 한국어 앱·명령 단어를 미리 알려 주어
+     * 낮은 목소리·배경 소음 속에서도 "유튜브, 일시정지, 아래로 내려, 위로 올려" 같은 말을 정확히 받아쓰게 합니다.
+     */
+    private const val WHISPER_PROMPT =
+        "유튜브, 유튜브 열어, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
+            "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 이전 영상, 볼륨 올려, 볼륨 내려, 음소거, " +
+            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인. YouTube, play, pause, scroll down, scroll up."
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 받아쓰기 결과 */
@@ -292,6 +301,10 @@ object GroqClient {
         partHeader("response_format")
         out.write("json".toByteArray(Charsets.UTF_8))
         out.write("\r\n".toByteArray(Charsets.UTF_8))
+        // 0.5.7: Whisper 에게 자주 쓰는 한국어 앱·명령 단어를 미리 알려 주어 작은 목소리에서도 받아쓰기 정확도를 높입니다.
+        partHeader("prompt")
+        out.write(WHISPER_PROMPT.toByteArray(Charsets.UTF_8))
+        out.write("\r\n".toByteArray(Charsets.UTF_8))
         out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
         out.write("Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".toByteArray(Charsets.UTF_8))
         out.write("Content-Type: audio/wav\r\n\r\n".toByteArray(Charsets.UTF_8))
@@ -361,5 +374,15 @@ object GroqClient {
 
     private val GROQ_TEXT_ONLY_NOTE =
         "\n\nYou are answering through Groq (text-only). No screenshot is attached; rely on the screen UI tree text above " +
-            "and use click_pct (0..1000 normalized coordinates) or click_text when a label is listed in the UI tree."
+            "and use click_pct (0..1000 normalized coordinates) or click_text when a label is listed in the UI tree.\n" +
+            "0.5.7 Korean/English/Japanese command calibration (follow strictly):\n" +
+            "- Korean scroll direction means the CONTENT the user wants to see. \"아래로 내려\", \"밑으로 내려\", \"아래로 스크롤\", \"내려줘\", \"더 아래\" → {\"type\":\"scroll_down\"}. " +
+            "\"위로 올려\", \"위쪽으로 올려\", \"위로 스크롤\", \"올려줘\", \"맨 위로\", \"이전 내용\" → {\"type\":\"scroll_up\"}. " +
+            "\"scroll down\" → scroll_down, \"scroll up\" → scroll_up, \"下にスクロール\" → scroll_down, \"上にスクロール\" → scroll_up.\n" +
+            "- Compound YouTube commands need two turns: \"유튜브 열어서 아래로 내려\" → turn 1 {\"actions\":[{\"type\":\"launch_app\",\"app\":\"youtube\"}],\"continue_loop\":true}; " +
+            "turn 2 (after the fresh screen) {\"actions\":[{\"type\":\"scroll_down\"}],\"continue_loop\":false,\"speech\":\"유튜브에서 아래로 내렸어요.\"}. " +
+            "Always carry out every part of a compound command, never only the first part.\n" +
+            "- YouTube play/pause: prefer {\"type\":\"media_pause\"} for \"일시정지\", \"일시 정지\", \"멈춰\", \"영상 멈춰\", \"정지해\", \"pause\" and {\"type\":\"media_play\"} for \"재생해\", \"틀어줘\", \"계속 재생\", \"play\" directly — they work whether YouTube is fullscreen, in the background, or the screen is off. " +
+            "Only if the video keeps playing, tap the video center with {\"type\":\"click_pct\",\"x_pct\":500,\"y_pct\":400} and \"continue_loop\":true, then click the visible pause button (\"일시정지\" / \"Pause\") or the fullscreen button on the next turn.\n" +
+            "- \"일시정지\", \"멈춰\", \"정지해\", \"pause\" must NEVER set \"stop\": true. \"stop\" is only for ending hands-free mode (\"핸즈프리 종료\", \"노아보이스 꺼\")."
 }

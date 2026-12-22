@@ -46,6 +46,8 @@ import java.util.Locale
  *              · wait : 100~3000ms 대기, notifications / quick_settings / recents : 전역 동작
  *              · open_settings(section) / open_url(url) : 설정 화면과 웹사이트·검색을 바로 열기
  *              · executeActions(JSONArray) : 최대 5개 액션을 순서대로 실행
+ * - 0.5.7: 클릭·두 번 탭·길게 누르기·스크롤·스와이프를 실행할 때 [CursorOverlay] 커서를 그 위치로 순간이동시켜
+ *              누르는 자리와 클릭 리플(스크롤은 방향 궤적)을 화면에 보여 줍니다.
  */
 class ActionExecutor(context: Context) {
 
@@ -61,16 +63,38 @@ class ActionExecutor(context: Context) {
 
     // ------------------------------------------------------------ 기본 동작
 
+    /** 0.5.7: 커서를 (x, y) 로 순간이동시켜 누르는 위치를 보여 줍니다. 실패해도 동작에는 영향이 없습니다. */
+    private fun showCursorClick(x: Float, y: Float, kind: String = CursorOverlay.KIND_CLICK) {
+        try {
+            CursorOverlay.showClick(appContext, x, y, kind)
+        } catch (e: Exception) {
+            // 커서 오버레이를 못 띄워도 클릭·스크롤 자체는 계속합니다.
+        }
+    }
+
+    /** 0.5.7: 커서를 스와이프 시작점으로 옮기고 손가락이 움직이는 방향을 따라 미끄러지게 합니다. */
+    private fun showCursorSwipe(x1: Float, y1: Float, x2: Float, y2: Float) {
+        try {
+            CursorOverlay.showScroll(appContext, x1, y1, x2, y2)
+        } catch (e: Exception) {
+            // 커서 오버레이를 못 띄워도 스와이프 자체는 계속합니다.
+        }
+    }
+
     /** 지정한 화면 좌표 (x, y)를 한 번 탭합니다. */
     fun clickAt(x: Float, y: Float): Boolean {
         val svc = service ?: return failNoAccessibility()
-        return svc.clickAt(x, y)
+        val sent = svc.clickAt(x, y)
+        showCursorClick(x, y, CursorOverlay.KIND_CLICK)
+        return sent
     }
 
     /** (x1, y1)에서 (x2, y2)로 durationMs 동안 손가락을 끌어 스와이프합니다. */
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 300L): Boolean {
         val svc = service ?: return failNoAccessibility()
-        return svc.swipe(x1, y1, x2, y2, durationMs)
+        val sent = svc.swipe(x1, y1, x2, y2, durationMs)
+        showCursorSwipe(x1, y1, x2, y2)
+        return sent
     }
 
     /**
@@ -101,6 +125,7 @@ class ActionExecutor(context: Context) {
         val startY = size.y * 0.72f
         val endY = size.y * 0.28f
         val sent = svc.swipe(cx, startY, cx, endY, 320L)
+        showCursorSwipe(cx, startY, cx, endY)
         VoicePilotLog.add(appContext.getString(R.string.log_scroll_down))
         return sent
     }
@@ -113,6 +138,7 @@ class ActionExecutor(context: Context) {
         val startY = size.y * 0.28f
         val endY = size.y * 0.72f
         val sent = svc.swipe(cx, startY, cx, endY, 320L)
+        showCursorSwipe(cx, startY, cx, endY)
         VoicePilotLog.add(appContext.getString(R.string.log_scroll_up))
         return sent
     }
@@ -424,8 +450,25 @@ class ActionExecutor(context: Context) {
             return false
         }
 
-        // 1) 노드 자신 또는 클릭/길게 클릭 가능한 부모에서 접근성 액션 시도
+        // 0.5.7: 커서를 누를 노드의 한가운데로 순간이동시키기 위해 좌표를 먼저 계산해 둡니다.
+        val nodeBounds = Rect()
+        node.getBoundsInScreen(nodeBounds)
         val target = findActionableAncestor(node, longClick)
+        val targetBounds = Rect()
+        if (target != null) {
+            try {
+                target.getBoundsInScreen(targetBounds)
+            } catch (e: Exception) {
+                targetBounds.setEmpty()
+            }
+        }
+        val cursorBounds = if (nodeBounds.width() > 0 && nodeBounds.height() > 0) nodeBounds else targetBounds
+        val hasCursorPos = cursorBounds.width() > 0 && cursorBounds.height() > 0
+        val cursorCenterX = if (hasCursorPos) cursorBounds.exactCenterX() else 0f
+        val cursorCenterY = if (hasCursorPos) cursorBounds.exactCenterY() else 0f
+        val cursorKind = if (longClick) CursorOverlay.KIND_LONG_PRESS else CursorOverlay.KIND_CLICK
+
+        // 1) 노드 자신 또는 클릭/길게 클릭 가능한 부모에서 접근성 액션 시도
         val actionOk = if (target != null) {
             try {
                 target.performAction(
@@ -438,6 +481,7 @@ class ActionExecutor(context: Context) {
             false
         }
         if (actionOk) {
+            if (hasCursorPos) showCursorClick(cursorCenterX, cursorCenterY, cursorKind)
             VoicePilotLog.add(
                 appContext.getString(
                     if (longClick) R.string.log_text_long_click_node_ok else R.string.log_text_click_node_ok,
@@ -468,6 +512,7 @@ class ActionExecutor(context: Context) {
             return false
         }
         val ok = if (longClick) svc.longPressAt(cx, cy, LONG_PRESS_MS) else svc.clickAt(cx, cy)
+        showCursorClick(cx, cy, cursorKind)
         VoicePilotLog.add(
             appContext.getString(
                 if (longClick) R.string.log_text_long_click_bounds_ok else R.string.log_text_click_bounds_ok,
@@ -507,13 +552,17 @@ class ActionExecutor(context: Context) {
         val size = svc.getScreenSize()
         val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
         val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
-        return svc.clickAt(x, y)
+        val sent = svc.clickAt(x, y)
+        showCursorClick(x, y, CursorOverlay.KIND_CLICK)
+        return sent
     }
 
     /** 5.0: 픽셀 좌표를 100ms 간격으로 두 번 탭합니다. */
     fun doubleTap(x: Float, y: Float): Boolean {
         val svc = service ?: return failNoAccessibility()
-        return svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+        val sent = svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+        showCursorClick(x, y, CursorOverlay.KIND_DOUBLE_TAP)
+        return sent
     }
 
     /** 5.0: 0~1000 정규화 좌표를 두 번 탭합니다. */
@@ -522,13 +571,17 @@ class ActionExecutor(context: Context) {
         val size = svc.getScreenSize()
         val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
         val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
-        return svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+        val sent = svc.doubleTapAt(x, y, DOUBLE_TAP_GAP_MS)
+        showCursorClick(x, y, CursorOverlay.KIND_DOUBLE_TAP)
+        return sent
     }
 
     /** 5.0: 픽셀 좌표를 600ms 길게 누릅니다. */
     fun longClick(x: Float, y: Float): Boolean {
         val svc = service ?: return failNoAccessibility()
-        return svc.longPressAt(x, y, LONG_PRESS_MS)
+        val sent = svc.longPressAt(x, y, LONG_PRESS_MS)
+        showCursorClick(x, y, CursorOverlay.KIND_LONG_PRESS)
+        return sent
     }
 
     /** 5.0: 0~1000 정규화 좌표를 600ms 길게 누릅니다. */
@@ -537,7 +590,9 @@ class ActionExecutor(context: Context) {
         val size = svc.getScreenSize()
         val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
         val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
-        return svc.longPressAt(x, y, LONG_PRESS_MS)
+        val sent = svc.longPressAt(x, y, LONG_PRESS_MS)
+        showCursorClick(x, y, CursorOverlay.KIND_LONG_PRESS)
+        return sent
     }
 
     /**
