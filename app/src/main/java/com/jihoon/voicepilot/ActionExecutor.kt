@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -49,9 +50,17 @@ import java.util.Locale
  * - 0.5.7: 클릭·두 번 탭·길게 누르기·스크롤·스와이프를 실행할 때 [CursorOverlay] 커서를 그 위치로 순간이동시켜
  *              누르는 자리와 클릭 리플(스크롤은 방향 궤적)을 화면에 보여 줍니다.
  */
-class ActionExecutor(context: Context) {
+class ActionExecutor(
+    context: Context,
+    /** 0.6.0: 가게 확인 결과("가게명 · 평점/평판 요약")를 화면 맨 위 다이나믹 아일랜드 말풍선에 보여 줄 때 부르는 콜백 (없어도 됩니다) */
+    private val subtitleCallback: ((String) -> Unit)? = null
+) {
 
     private val appContext: Context = context.applicationContext
+
+    /** 0.6.0: 이번 턴에 사용자가 말한(또는 답한) 언어 코드 — 가게 확인 결과 문장을 같은 언어로 받기 위해 씁니다. */
+    @Volatile
+    var replyLanguage: String = ""
 
     private val service: VoicePilotAccessibilityService?
         get() = VoicePilotAccessibilityService.instance
@@ -752,6 +761,294 @@ class ActionExecutor(context: Context) {
         return "https://www.google.com/search?q=" + URLEncoder.encode(raw, "UTF-8")
     }
 
+    // ------------------------------------------------------------ 0.6.0: 드래그 · 핀치 줌 · 클립보드 · 분할 화면 · 카메라
+
+    /**
+     * 0.6.0: 0~1000 정규화 좌표 (x1_pct, y1_pct) → (x2_pct, y2_pct) 를 한 손가락으로 끌어 드래그합니다.
+     * 기본 350ms. 사진 보정 슬라이더(밝기·따뜻함·채도), 자막·스티커 미세 이동, 타임라인 클립 옮기기에 씁니다.
+     */
+    fun dragPct(
+        x1Pct: Float,
+        y1Pct: Float,
+        x2Pct: Float,
+        y2Pct: Float,
+        durationMs: Long = DRAG_DEFAULT_DURATION_MS
+    ): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x1 = size.x * x1Pct.coerceIn(0f, 1000f) / 1000f
+        val y1 = size.y * y1Pct.coerceIn(0f, 1000f) / 1000f
+        val x2 = size.x * x2Pct.coerceIn(0f, 1000f) / 1000f
+        val y2 = size.y * y2Pct.coerceIn(0f, 1000f) / 1000f
+        val duration = durationMs.coerceIn(DRAG_MIN_DURATION_MS, DRAG_MAX_DURATION_MS)
+        val sent = svc.swipe(x1, y1, x2, y2, duration)
+        showCursorSwipe(x1, y1, x2, y2)
+        VoicePilotLog.add(
+            appContext.getString(R.string.log_drag_pct, x1Pct, y1Pct, x2Pct, y2Pct, sent.toString())
+        )
+        return sent
+    }
+
+    /** 0.6.0: 화면 중앙(또는 지정한 (x_pct, y_pct))에서 두 손가락으로 확대(in) 또는 축소(out) 핀치 줌을 합니다. */
+    fun pinchZoom(zoomIn: Boolean, xPct: Float = 500f, yPct: Float = 500f): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x = size.x * xPct.coerceIn(0f, 1000f) / 1000f
+        val y = size.y * yPct.coerceIn(0f, 1000f) / 1000f
+        val sent = svc.pinchAt(x, y, zoomIn)
+        showCursorClick(x, y, CursorOverlay.KIND_PINCH)
+        if (sent) {
+            VoicePilotLog.add(
+                appContext.getString(if (zoomIn) R.string.log_pinch_in else R.string.log_pinch_out)
+            )
+        }
+        return sent
+    }
+
+    /**
+     * 0.6.0: 클립보드에 복사합니다.
+     * - text 가 있으면 그 글자를 복사합니다. (가게 이름·주소·링크를 메모나 채팅에 붙여넣을 때)
+     * - text 가 비어 있으면("복사해") 포커스된 입력칸의 선택 글자를 ACTION_COPY 로 복사하고,
+     *   그것이 안 되면 입력칸 글자 전체를 복사합니다.
+     */
+    fun clipboardCopy(text: String): Boolean {
+        val clipboard = try {
+            appContext.getSystemService(ClipboardManager::class.java)
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        val clean = text.trim()
+        if (clean.isNotEmpty()) {
+            return try {
+                clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, clean))
+                VoicePilotLog.add(appContext.getString(R.string.log_clipboard_copy_ok, clean))
+                true
+            } catch (e: Exception) {
+                VoicePilotLog.add(appContext.getString(R.string.log_clipboard_copy_fail, e.message ?: e.javaClass.simpleName))
+                false
+            }
+        }
+        val svc = service ?: return failNoAccessibility()
+        val node = try {
+            svc.findEditableNode()
+        } catch (e: Exception) {
+            null
+        }
+        var ok = false
+        if (node != null) {
+            ok = try {
+                node.performAction(AccessibilityNodeInfo.ACTION_COPY)
+            } catch (e: Exception) {
+                false
+            }
+            if (!ok) {
+                val nodeText = try {
+                    node.text?.toString().orEmpty()
+                } catch (e: Exception) {
+                    ""
+                }
+                if (nodeText.isNotEmpty()) {
+                    ok = try {
+                        clipboard.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, nodeText))
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+            }
+        }
+        VoicePilotLog.add(
+            appContext.getString(
+                if (ok) R.string.log_clipboard_copy_ok else R.string.log_clipboard_copy_fail,
+                ""
+            )
+        )
+        return ok
+    }
+
+    /** 0.6.0: 포커스된(또는 첫 번째) 입력칸에 클립보드 내용을 붙여넣습니다. */
+    fun clipboardPaste(): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val target = try {
+            svc.findEditableNode()
+        } catch (e: Exception) {
+            null
+        }
+        if (target == null) {
+            VoicePilotLog.add(appContext.getString(R.string.log_clipboard_paste_fail))
+            return false
+        }
+        try {
+            target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        } catch (e: Exception) {
+            // 포커스 요청이 거부되어도 붙여넣기는 시도해 봅니다.
+        }
+        val ok = try {
+            target.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } catch (e: Exception) {
+            false
+        }
+        VoicePilotLog.add(appContext.getString(if (ok) R.string.log_clipboard_paste_ok else R.string.log_clipboard_paste_fail))
+        return ok
+    }
+
+    /** 0.6.0: 분할 화면(화면 반으로 나누기)을 켜거나 끕니다. (GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) */
+    fun splitScreen(): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val ok = svc.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+        VoicePilotLog.add(appContext.getString(R.string.log_split_screen, ok.toString()))
+        return ok
+    }
+
+    /** 0.6.0: 화면 캡처(스크린샷)를 찍습니다. (GLOBAL_ACTION_TAKE_SCREENSHOT) */
+    fun screenCapture(): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val ok = svc.performGlobalActionSafe(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+        VoicePilotLog.add(appContext.getString(R.string.log_screen_capture, ok.toString()))
+        return ok
+    }
+
+    /** 0.6.0: 카메라 앱을 엽니다. (설치된 카메라 앱 → 실패 시 기본 사진 촬영 인텐트) */
+    fun openCamera(): Boolean {
+        val launched = launchAppByNameOrPackage("카메라")
+        if (launched.success) return true
+        return try {
+            val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+            VoicePilotLog.add(appContext.getString(R.string.log_open_camera_ok))
+            true
+        } catch (e: Exception) {
+            VoicePilotLog.add(appContext.getString(R.string.log_open_camera_fail, e.message ?: e.javaClass.simpleName))
+            false
+        }
+    }
+
+    /**
+     * 0.6.0: 카메라 셔터를 눌러 사진을 찍습니다.
+     * 1) 화면에서 셔터 버튼(셔터·촬영·Shutter·Take photo·Capture·シャッター·撮影)을 글자/설명으로 찾아 누릅니다.
+     * 2) 못 찾으면 일반 카메라 앱의 셔터 자리(화면 아래 가운데, 87%)를 누릅니다.
+     */
+    fun takePhoto(): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        for (label in SHUTTER_LABELS) {
+            val node = try {
+                svc.findBestNodeByText(label)
+            } catch (e: Exception) {
+                null
+            }
+            if (node != null && clickText(label)) {
+                VoicePilotLog.add(appContext.getString(R.string.log_take_photo_shutter, label))
+                return true
+            }
+        }
+        val size = svc.getScreenSize()
+        val x = size.x / 2f
+        val y = size.y * SHUTTER_FALLBACK_Y
+        val sent = svc.clickAt(x, y)
+        showCursorClick(x, y, CursorOverlay.KIND_CLICK)
+        VoicePilotLog.add(appContext.getString(R.string.log_take_photo_fallback, sent.toString()))
+        return sent
+    }
+
+    /** 0.6.0: 갤러리(또는 Google 포토) 앱을 엽니다. */
+    fun openGallery(): Boolean {
+        if (launchAppByNameOrPackage("갤러리").success) return true
+        if (launchAppByNameOrPackage("photos").success) return true
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(intent)
+            VoicePilotLog.add(appContext.getString(R.string.log_open_gallery_ok))
+            true
+        } catch (e: Exception) {
+            VoicePilotLog.add(appContext.getString(R.string.log_open_gallery_fail, e.message ?: e.javaClass.simpleName))
+            false
+        }
+    }
+
+    /** 0.6.0: 지도 앱(Google Maps)을 엽니다. */
+    fun openMapApp(): Boolean {
+        if (launchAppByNameOrPackage("com.google.android.apps.maps").success) return true
+        if (launchAppByNameOrPackage("지도").success) return true
+        return openUrl("https://www.google.com/maps")
+    }
+
+    /**
+     * 0.6.0: 검색어가 있으면 Google Maps 에서 그 장소를 검색해 열고(geo: 인텐트 → 웹 지도 → 구글 검색 순 폴백),
+     * 검색어가 없으면 지도 앱만 엽니다.
+     */
+    fun searchMap(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return openMapApp()
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        try {
+            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$encoded"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(geo)
+            VoicePilotLog.add(appContext.getString(R.string.log_search_map_ok, q, "geo"))
+            return true
+        } catch (e: Exception) {
+            // 지도 앱이 없거나 geo: 를 처리하지 못하면 웹 지도로 시도합니다.
+        }
+        try {
+            val web = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/maps/search/?api=1&query=$encoded")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(web)
+            VoicePilotLog.add(appContext.getString(R.string.log_search_map_ok, q, "https"))
+            return true
+        } catch (e: Exception) {
+            VoicePilotLog.add(appContext.getString(R.string.log_search_map_fail, q, e.message ?: e.javaClass.simpleName))
+            return openUrl("https://www.google.com/search?q=$encoded")
+        }
+    }
+
+    /**
+     * 0.6.0: 카메라로 비춘 가게·식당이 맛집인지 확인합니다.
+     * 1) GeminiClient.checkPlaceWithSearch (Google Search 그라운딩)로 가게명·평점·평판을 짧게 받아
+     *    다이나믹 아일랜드 말풍선(subtitleCallback)에 crisp 하게 보여 줍니다.
+     * 2) 그라운딩이 안 되면(키 없음·모델 미지원·타임아웃 등) 조용히 Google Maps 검색으로 대체합니다.
+     */
+    fun checkPlace(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, "check_place"))
+            return false
+        }
+        val key = GeminiPrefs.getApiKey(appContext)
+        val model = GeminiPrefs.getModel(appContext)
+        val lang = replyLanguage.ifEmpty { "ko" }
+        val res = if (key.isNotEmpty()) {
+            try {
+                GeminiClient.checkPlaceWithSearch(key, model, q, lang)
+            } catch (e: Exception) {
+                GeminiClient.PlaceCheck(false, error = e.message ?: e.javaClass.simpleName)
+            }
+        } else {
+            GeminiClient.PlaceCheck(false, error = "missing Gemini API key")
+        }
+        if (res.ok && res.text.isNotBlank()) {
+            val summary = res.text.trim()
+            VoicePilotLog.add(appContext.getString(R.string.log_place_check_ok_fmt, q, summary))
+            val pill = appContext.getString(R.string.place_check_pill_fmt, q, summary)
+            try {
+                subtitleCallback?.invoke(pill)
+            } catch (e: Exception) {
+                // 말풍선 표시에 실패해도 결과 로그는 남아 있습니다.
+            }
+            return true
+        }
+        VoicePilotLog.add(appContext.getString(R.string.log_place_check_fail_fmt, q, res.error ?: "unknown"))
+        try {
+            subtitleCallback?.invoke(appContext.getString(R.string.place_check_fallback_pill, q))
+        } catch (e: Exception) {
+            // 무시합니다.
+        }
+        return searchMap(q)
+    }
+
     // ------------------------------------------------------------ JSON 액션 실행
 
     /**
@@ -942,6 +1239,52 @@ class ActionExecutor(context: Context) {
                 "volume_up", "volumeup", "volume_raise", "louder" -> volumeUp()
                 "volume_down", "volumedown", "volume_lower", "quieter" -> volumeDown()
                 "volume_mute", "volumemute", "mute", "toggle_mute", "unmute" -> volumeMute()
+                // 0.6.0: 드래그(정규화 좌표) · 핀치 줌 · 클립보드 · 분할 화면 · 캡처 · 카메라/갤러리 · 지도/가게 확인
+                "drag_pct", "dragpct", "drag", "drag_and_drop_pct" -> {
+                    val x1 = json.optDouble("x1_pct", json.optDouble("x1", Double.NaN))
+                    val y1 = json.optDouble("y1_pct", json.optDouble("y1", Double.NaN))
+                    val x2 = json.optDouble("x2_pct", json.optDouble("x2", Double.NaN))
+                    val y2 = json.optDouble("y2_pct", json.optDouble("y2", Double.NaN))
+                    if (x1.isNaN() || y1.isNaN() || x2.isNaN() || y2.isNaN()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        val duration = json.optLong("duration_ms", json.optLong("duration", DRAG_DEFAULT_DURATION_MS))
+                        dragPct(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), duration)
+                    }
+                }
+                "pinch_zoom", "pinchzoom", "pinch", "zoom", "zoom_in_out" -> {
+                    val dir = firstNonEmpty(json, "direction", "dir", "zoom", "direction_value", "mode", "value")
+                        .lowercase(Locale.ROOT)
+                    val zoomIn = when {
+                        dir.startsWith("out") || dir.contains("out") || dir.contains("축소") || dir.contains("缩小") || dir.contains("縮小") || dir.contains("out") -> false
+                        dir.startsWith("in") || dir.contains("in") || dir.contains("확대") || dir.contains("放大") || dir.contains("拡大") -> true
+                        json.optBoolean("zoom_out", false) -> false
+                        !json.optDouble("scale", Double.NaN).isNaN() -> json.optDouble("scale", 1.0) >= 1.0
+                        else -> true
+                    }
+                    val xPct = json.optDouble("x_pct", json.optDouble("x", 500.0)).toFloat()
+                    val yPct = json.optDouble("y_pct", json.optDouble("y", 500.0)).toFloat()
+                    pinchZoom(zoomIn, xPct, yPct)
+                }
+                "clipboard_copy", "clipboardcopy", "copy_text", "copytext", "copy", "copy_selection" -> {
+                    val text = firstNonEmpty(json, "text", "value", "content", "query", "url", "link")
+                    clipboardCopy(text)
+                }
+                "clipboard_paste", "clipboardpaste", "paste_text", "pastetext", "paste", "paste_clipboard" -> clipboardPaste()
+                "split_screen", "splitscreen", "screen_split", "toggle_split_screen", "split_screen_toggle" -> splitScreen()
+                "screen_capture", "screencapture", "screenshot", "take_screenshot", "capture_screen", "screen_shot" -> screenCapture()
+                "open_camera", "opencamera", "open_camera_app" -> openCamera()
+                "take_photo", "takephoto", "take_picture", "takepicture", "capture_photo", "shutter", "press_shutter" -> takePhoto()
+                "open_gallery", "opengallery", "open_photos", "openphotos", "gallery" -> openGallery()
+                "search_map", "searchmap", "map_search", "find_on_map", "find_place_on_map", "open_map", "openmap", "maps", "open_maps" -> {
+                    val query = firstNonEmpty(json, "query", "q", "name", "place", "store", "text", "address")
+                    searchMap(query)
+                }
+                "check_place", "checkplace", "place_check", "placecheck", "restaurant_check", "check_restaurant", "check_store", "is_good_restaurant" -> {
+                    val query = firstNonEmpty(json, "query", "q", "name", "place", "store", "shop", "text")
+                    checkPlace(query)
+                }
                 else -> {
                     VoicePilotLog.add(appContext.getString(R.string.log_action_unknown, actionJson))
                     false
@@ -1013,6 +1356,18 @@ class ActionExecutor(context: Context) {
         private const val WAIT_MAX_MS = 3000L
 
         /** 0.5.8: 스크롤 거리(화면 높이 대비 비율). 일반 44% · 조금만 30% */
+        /** 0.6.0: drag_pct 기본·최소·최대 시간(ms) 과 take_photo 대체 탭 높이 비율 */
+        private const val DRAG_DEFAULT_DURATION_MS = 350L
+        private const val DRAG_MIN_DURATION_MS = 50L
+        private const val DRAG_MAX_DURATION_MS = 3000L
+        private const val SHUTTER_FALLBACK_Y = 0.87f
+
+        /** 0.6.0: 카메라 셔터 버튼으로 보이는 글자·설명들 (한국어·일본어·영어·중국어) */
+        private val SHUTTER_LABELS = listOf(
+            "셔터", "촬영", "사진 촬영", "사진찍기", "Shutter", "Take photo", "Capture", "Take picture",
+            "シャッター", "撮影", "写真を撮る", "拍照", "拍摄"
+        )
+
         private const val NORMAL_SCROLL_FRACTION = 0.44f
         private const val SMALL_SCROLL_FRACTION = 0.30f
         private const val NORMAL_SCROLL_DURATION_MS = 320L

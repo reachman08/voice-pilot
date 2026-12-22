@@ -512,4 +512,36 @@
     <string name="fp_speech_notifications">알림창을 열어요</string>
     <string name="fp_speech_quick_settings">빠른 설정을 열어요</string>
     <string name="log_local_fastpath_fmt">즉답(로컬 빠른 길): %1$s · %2$dms</string>
+
+    <!-- 0.6.0 · Joyride 업그레이드: 다국어 음성 · 카메라 가게(맛집) 확인 · 사진/영상 편집 · 미세 조작 -->
+    <string name="fp_speech_split_screen">화면을 분할해요</string>
+    <string name="fp_speech_screen_capture">화면을 캡처해요</string>
+    <string name="fp_speech_open_camera">카메라를 열게요</string>
+    <string name="fp_speech_open_map">구글 맵을 열게요</string>
+    <string name="fp_speech_copy">클립보드에 복사해요</string>
+    <string name="fp_speech_paste">붙여넣어요</string>
+    <string name="fp_speech_zoom_in">확대해요</string>
+    <string name="fp_speech_zoom_out">축소해요</string>
+    <string name="log_drag_pct">드래그 (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) 전송: %5$s</string>
+    <string name="log_pinch_in">두 손가락 확대(핀치 인) 전송: %1$s</string>
+    <string name="log_pinch_out">두 손가락 축소(핀치 아웃) 전송: %1$s</string>
+    <string name="log_pinch_action">핀치 제스처 전송: %1$s</string>
+    <string name="log_clipboard_copy_ok">클립보드에 복사: %1$s</string>
+    <string name="log_clipboard_copy_fail">복사할 내용이 없습니다: %1$s</string>
+    <string name="log_clipboard_paste_ok">클립보드에서 붙여넣었어요</string>
+    <string name="log_clipboard_paste_fail">붙여넣을 입력칸이 없습니다</string>
+    <string name="log_split_screen">분할 화면 전환: %1$s</string>
+    <string name="log_screen_capture">화면 캡처: %1$s</string>
+    <string name="log_open_camera_ok">카메라 앱 열기 완료</string>
+    <string name="log_open_camera_fail">카메라를 열지 못했습니다: %1$s</string>
+    <string name="log_take_photo_shutter">셔터 버튼 누름: %1$s</string>
+    <string name="log_take_photo_fallback">셔터 자리 대신 탭 전송: %1$s</string>
+    <string name="log_open_gallery_ok">갤러리 열기 완료</string>
+    <string name="log_open_gallery_fail">갤러리를 열지 못했습니다: %1$s</string>
+    <string name="log_search_map_ok">구글 맵에서 \"%1$s\" 검색 열기 (%2$s)</string>
+    <string name="log_search_map_fail">지도 검색 열기 실패 \"%1$s\": %2$s</string>
+    <string name="log_place_check_ok_fmt">가게 확인 \"%1$s\" → %2$s</string>
+    <string name="log_place_check_fail_fmt">가게 확인 \"%1$s\" 실패(%2$s) → 구글 맵으로 대신 엽니다</string>
+    <string name="place_check_pill_fmt">🍽️ %1$s · %2$s</string>
+    <string name="place_check_fallback_pill">🍽️ %1$s · 검색 확인이 안 돼 지도에서 찾아볼게요</string>
 </resources>

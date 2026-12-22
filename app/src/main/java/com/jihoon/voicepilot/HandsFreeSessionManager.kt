@@ -102,6 +102,16 @@ class HandsFreeSessionManager(
         if (engine == Engine.LIVE) releaseMediaFocus()
     }
 
+    /**
+     * 0.6.0: 발화 캡처 중 유튜브 등 미디어를 잠깐 duck 으로 낮춰 둔 포커스가 어떤 이유로 해제되지 못하더라도
+     * 재생이 영구히 작아진 채로 남지 않도록 일정 시간(20초) 뒤 자동으로 풀어 주는 안전장치입니다.
+     */
+    private val duckWatchdogRunnable = Runnable {
+        if (engine == Engine.VAD && state != State.SPEAKING && !TtsSpeaker.isSpeaking) {
+            releaseMediaFocus()
+        }
+    }
+
     // ------------------------------------------------------------------ 시작 / 종료
 
     fun start(): Boolean {
@@ -256,6 +266,11 @@ class HandsFreeSessionManager(
             } else {
                 MediaAudioFocus.MODE_DUCK
             }
+            // 0.6.0: duck 은 잠깐만 유지 — 20초 뒤 자동 해제 안전장치를 겁니다. (재생이 영구히 작아지지 않게)
+            mainHandler.removeCallbacks(duckWatchdogRunnable)
+            if (mediaFocusMode == MediaAudioFocus.MODE_DUCK) {
+                mainHandler.postDelayed(duckWatchdogRunnable, DUCK_WATCHDOG_MS)
+            }
             listener.onLog(
                 context.getString(
                     if (mediaFocusMode == MediaAudioFocus.MODE_PAUSE) R.string.log_hf_focus_pause
@@ -270,6 +285,7 @@ class HandsFreeSessionManager(
     /** 포커스를 해제해 유튜브 등이 원래 소리로 돌아오게 합니다. */
     private fun releaseMediaFocus() {
         mainHandler.removeCallbacks(releaseLiveFocusRunnable)
+        mainHandler.removeCallbacks(duckWatchdogRunnable)
         if (mediaFocusMode == MediaAudioFocus.MODE_NONE && mediaFocus.currentMode == MediaAudioFocus.MODE_NONE) return
         mediaFocusMode = MediaAudioFocus.MODE_NONE
         try {
@@ -1143,13 +1159,14 @@ class HandsFreeSessionManager(
     /**
      * 5.0: VAD 모드에서 Gemini REST 응답 한 턴을 처리합니다. (메인 스레드)
      * continue_loop 가 true 면 중간 턴으로 보고 액션 실행 → 450ms 대기 → 새 화면으로 다시 확인합니다.
-     * 최대 3턴(MAX_AUTONOMOUS_TURNS)이며, 마지막 턴에서만 최종 답을 TTS 로 읽습니다.
+     * 0.6.0: 최대 6턴(MAX_AUTONOMOUS_TURNS)이며, 마지막 턴에서만 최종 답을 TTS 로 읽습니다.
      */
     private fun handleVadTurn(
         reply: GeminiClient.Reply,
         turn: Int,
         originalHeard: String,
-        actionSummary: String
+        actionSummary: String,
+        languageHint: String = ""
     ) {
         if (!running || engine != Engine.VAD) return
         if (pausedForSensitive) {
@@ -1255,8 +1272,9 @@ class HandsFreeSessionManager(
             if (speech.isNotEmpty()) {
                 notifySubtitle(GeminiClient.formatWithHeard(said, speech, reply.provider))
             }
-            runActionsInBackground(actions) { _, summary ->
-                continueVadLoop(turn + 1, originalHeard, (actionSummary + " " + summary).trim())
+            val replyLang = reply.lang.ifEmpty { languageHint }
+            runActionsInBackground(actions, replyLang) { _, summary ->
+                continueVadLoop(turn + 1, originalHeard, (actionSummary + " " + summary).trim(), replyLang)
             }
             return
         }
@@ -1279,7 +1297,7 @@ class HandsFreeSessionManager(
         // (0.5.6: 음성 답변이 꺼져 있으면 TTS 를 기다리지 않고 말풍선을 읽을 짧은 여유 뒤 바로 다음 듣기로 돌아갑니다)
         val thread = Thread({
             if (actions.isNotEmpty()) {
-                executeActionsInBackground(actions, said, speech, reply.provider)
+                executeActionsInBackground(actions, said, speech, reply.provider, reply.lang.ifEmpty { languageHint })
             }
             if (speech.isNotEmpty()) {
                 if (speakAloud) {
@@ -1319,12 +1337,28 @@ class HandsFreeSessionManager(
     }
 
     /**
+     * 0.6.0: 이번 턴 언어(lang)를 기억하고, 가게 확인 결과 같은 긴 안내를 메인 스레드의 다이나믹 아일랜드 말풍선으로
+     * 보여 줄 수 있는 ActionExecutor 를 만듭니다.
+     */
+    private fun newActionExecutor(lang: String): ActionExecutor {
+        return ActionExecutor(context) { text ->
+            mainHandler.post { notifySubtitle(text) }
+        }.also { it.replyLanguage = lang }
+    }
+
+    /**
      * 5.0: 최종 턴의 액션 목록을 백그라운드 스레드에서 순서대로 실행합니다.
      * 각 액션 결과는 로그·상태·자막에 남깁니다. (메인 스레드가 아닌 곳에서 호출)
      */
-    private fun executeActionsInBackground(actions: List<String>, said: String, speech: String, provider: String): Boolean {
+    private fun executeActionsInBackground(
+        actions: List<String>,
+        said: String,
+        speech: String,
+        provider: String,
+        lang: String = ""
+    ): Boolean {
         if (actions.isEmpty()) return true
-        val executor = ActionExecutor(context)
+        val executor = newActionExecutor(lang)
         var allOk = true
         for (actionJson in actions.take(MAX_ACTIONS_PER_TURN)) {
             if (pausedForSensitive || !running) break
@@ -1352,13 +1386,17 @@ class HandsFreeSessionManager(
     }
 
     /** 5.0: 중간 턴의 액션을 백그라운드에서 실행하고 결과 요약과 함께 onDone(메인 스레드)을 부릅니다. */
-    private fun runActionsInBackground(actions: List<String>, onDone: (Boolean, String) -> Unit) {
+    private fun runActionsInBackground(
+        actions: List<String>,
+        lang: String = "",
+        onDone: (Boolean, String) -> Unit
+    ) {
         if (actions.isEmpty()) {
             onDone(true, "")
             return
         }
         val thread = Thread({
-            val executor = ActionExecutor(context)
+            val executor = newActionExecutor(lang)
             var allOk = true
             val doneNames = ArrayList<String>()
             for (actionJson in actions.take(MAX_ACTIONS_PER_TURN)) {
@@ -1392,7 +1430,12 @@ class HandsFreeSessionManager(
     }
 
     /** 5.0: 자율 루프 다음 턴 — 450ms 기다린 뒤 최신 스크린샷과 UI 트리로 Gemini 에게 다시 확인합니다. */
-    private fun continueVadLoop(nextTurn: Int, originalHeard: String, actionSummary: String) {
+    private fun continueVadLoop(
+        nextTurn: Int,
+        originalHeard: String,
+        actionSummary: String,
+        languageHint: String = ""
+    ) {
         if (!running || engine != Engine.VAD) {
             vadLoop?.finishProcessing()
             return
@@ -1459,11 +1502,12 @@ class HandsFreeSessionManager(
                     loopTurn = nextTurn,
                     originalCommand = originalHeard,
                     previousActionsSummary = actionSummary,
-                    allowContinueLoop = true
+                    allowContinueLoop = true,
+                    detectedLanguage = languageHint
                 )
             ) { reply ->
                 if (running && engine == Engine.VAD) {
-                    handleVadTurn(reply, nextTurn, originalHeard, actionSummary)
+                    handleVadTurn(reply, nextTurn, originalHeard, actionSummary, languageHint)
                 } else {
                     vadLoop?.finishProcessing()
                 }
@@ -1564,6 +1608,7 @@ class HandsFreeSessionManager(
         private const val RELATIVE_END_SILENCE_MS = 700 // 4.2: 발화 피크 대비 에너지 급하강 시 더 빨리 종료
         private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주
         private const val LIVE_FORCE_FOCUS_MS = 8_000L // 4.2: Live 모드 더블탭 시 미디어 일시정지 유지 시간
+        private const val DUCK_WATCHDOG_MS = 20_000L // 0.6.0: duck(재생 소리만 잠깐 낮춤) 최대 유지 시간 — 넘으면 자동 해제
         private const val MIN_ACTIVE_MS = 180 // 0.5.3: 240 → 180 (짧은 대답도 받아들이게)
         private const val MIN_UTTERANCE_MS = 300 // 0.5.3: 420 → 300
         private const val MIN_NOISE_FLOOR = 30.0
@@ -1577,8 +1622,9 @@ class HandsFreeSessionManager(
         private const val VAD_ERROR_RETRY_DELAY_MS = 800L
         private const val MAX_VAD_ERROR_RETRIES = 3
         private const val VAD_HEALTHY_FRAMES = 10 // 30ms × 10 = 약 0.3초 동안 정상으로 읽히면 복구 성공으로 간주
-        // 5.0: 다중 스텝 자율 루프
-        private const val MAX_AUTONOMOUS_TURNS = 3
+        // 5.0: 다중 스텝 자율 루프 · 0.6.0: Joyride 식 다단계 흐름(카메라→간판→지도→가게 확인, 편집→자르기→자막→재생)을
+        //      끝까지 마칠 수 있도록 3 → 6턴으로 늘렸습니다.
+        private const val MAX_AUTONOMOUS_TURNS = 6
 
         private const val MAX_ACTIONS_PER_TURN = 5
         private const val RECHECK_DELAY_MS = 450L

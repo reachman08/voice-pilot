@@ -512,4 +512,36 @@
     <string name="fp_speech_notifications">通知パネルを開きます</string>
     <string name="fp_speech_quick_settings">クイック設定を開きます</string>
     <string name="log_local_fastpath_fmt">即答（ローカル近道）: %1$s · %2$dms</string>
+
+    <!-- 0.6.0 · Joyride アップグレード: 多言語音声 · カメラでお店(人気店)確認 · 写真/動画編集 · 細かな操作 -->
+    <string name="fp_speech_split_screen">画面を分割します</string>
+    <string name="fp_speech_screen_capture">スクリーンショットを撮ります</string>
+    <string name="fp_speech_open_camera">カメラを開きます</string>
+    <string name="fp_speech_open_map">グーグルマップを開きます</string>
+    <string name="fp_speech_copy">クリップボードにコピーします</string>
+    <string name="fp_speech_paste">貼り付けます</string>
+    <string name="fp_speech_zoom_in">拡大します</string>
+    <string name="fp_speech_zoom_out">縮小します</string>
+    <string name="log_drag_pct">ドラッグ (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) 送信: %5$s</string>
+    <string name="log_pinch_in">2本指で拡大（ピンチイン）送信: %1$s</string>
+    <string name="log_pinch_out">2本指で縮小（ピンチアウト）送信: %1$s</string>
+    <string name="log_pinch_action">ピンチジェスチャー送信: %1$s</string>
+    <string name="log_clipboard_copy_ok">クリップボードにコピー: %1$s</string>
+    <string name="log_clipboard_copy_fail">コピーする内容がありません: %1$s</string>
+    <string name="log_clipboard_paste_ok">クリップボードから貼り付けました</string>
+    <string name="log_clipboard_paste_fail">貼り付ける入力欄がありません</string>
+    <string name="log_split_screen">画面分割の切り替え: %1$s</string>
+    <string name="log_screen_capture">スクリーンショット: %1$s</string>
+    <string name="log_open_camera_ok">カメラアプリを開きました</string>
+    <string name="log_open_camera_fail">カメラを開けませんでした: %1$s</string>
+    <string name="log_take_photo_shutter">シャッターボタンをタップ: %1$s</string>
+    <string name="log_take_photo_fallback">シャッター位置を代わりにタップ: %1$s</string>
+    <string name="log_open_gallery_ok">ギャラリーを開きました</string>
+    <string name="log_open_gallery_fail">ギャラリーを開けませんでした: %1$s</string>
+    <string name="log_search_map_ok">グーグルマップで「%1$s」を検索して開く (%2$s)</string>
+    <string name="log_search_map_fail">地図検索を開けませんでした「%1$s」: %2$s</string>
+    <string name="log_place_check_ok_fmt">お店チェック「%1$s」→ %2$s</string>
+    <string name="log_place_check_fail_fmt">お店チェック「%1$s」失敗(%2$s) → グーグルマップで代わりに開きます</string>
+    <string name="place_check_pill_fmt">🍽️ %1$s · %2$s</string>
+    <string name="place_check_fallback_pill">🍽️ %1$s · 検索確認ができないため地図で探します</string>
 </resources>

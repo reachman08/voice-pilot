@@ -36,21 +36,62 @@ object GroqClient {
     /**
      * 0.5.7: Whisper 받아쓰기 힌트(prompt). 자주 쓰는 한국어 앱·명령 단어를 미리 알려 주어
      * 낮은 목소리·배경 소음 속에서도 "유튜브, 일시정지, 아래로 내려, 위로 올려" 같은 말을 정확히 받아쓰게 합니다.
+     * 0.6.0: 명령 언어가 auto 면 어떤 언어로 말해도 그 언어 그대로 받아쓰도록 중립 다국어 힌트를 씁니다.
+     *        (한국어 힌트를 늘 보내면 Whisper 가 일본어·영어·중국어 발화까지 한국어로 바꿔 적는 경향이 있었습니다.)
+     *        ko/ja/en 을 고른 경우에는 그 언어에 맞는 힌트를 보강합니다.
      */
-    private const val WHISPER_PROMPT =
+    private const val WHISPER_PROMPT_KO =
         "유튜브, 유튜브 열어, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
             "조금만 내려, 조금만 올려, 살짝 내려, 살짝 올려, 광고 빼고, " +
             "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 이전 영상, 볼륨 올려, 볼륨 내려, 음소거, " +
-            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인. YouTube, play, pause, scroll down, scroll up, " +
-            "scroll down a little, scroll up a little, skip the ad."
+            "뒤로, 홈, 알림창, 설정, 카카오톡, 라인, " +
+            "카메라 열어, 사진 찍어, 분할 화면, 화면 캡처, 복사해, 붙여넣어, " +
+            "맛집이야, 맛집인지 확인해줘, 간판 무슨 뜻이야, 보정해줘, 필름 느낌, 자막 추가, 여기 잘라줘."
+
+    private const val WHISPER_PROMPT_JA =
+        "ユーチューブ, 再生, 一時停止, 止めて, 少し下に, 少し上に, スクロール, 全画面, " +
+            "次の動画, 前の動画, 音量を上げて, 音量を下げて, ミュート, 戻る, ホーム, 通知, 設定, " +
+            "カメラ開いて, 写真を撮って, 画面分割, スクリーンショット, コピーして, 貼り付けて, " +
+            "この店は人気, 看板, 補正して, フィルム風, 字幕を追加, ここで切って."
+
+    private const val WHISPER_PROMPT_EN =
+        "YouTube, play, pause, scroll down, scroll up, scroll down a little, scroll up a little, skip the ad, " +
+            "fullscreen, next video, previous video, volume up, volume down, mute, back, home, notifications, " +
+            "settings, open camera, take a photo, split screen, screenshot, copy, paste, " +
+            "is this restaurant good, read the sign, edit photo, film look, add caption, cut here."
+
+    private const val WHISPER_PROMPT_AUTO =
+        "Transcribe exactly what is spoken, word for word, in whatever language it is — Korean, Japanese, English, " +
+            "Chinese, Spanish, French, German, etc. — and NEVER translate or change the language. " +
+            "Common voice commands in any language: YouTube, play, pause, scroll down, scroll up, " +
+            "일시정지, 아래로 내려, 위로 올려, 再生, 一時停止, 少し下に, open camera, 카메라 열어, " +
+            "split screen, 분할 화면, screenshot, 화면 캡처, 맛집, 人気, sign, 看板, edit photo, caption, subtitle."
+
+    private fun whisperPrompt(languageHint: String): String = when (normalizeLanguageHint(languageHint)) {
+        "ko" -> WHISPER_PROMPT_KO
+        "ja" -> WHISPER_PROMPT_JA
+        "en" -> WHISPER_PROMPT_EN
+        else -> WHISPER_PROMPT_AUTO
+    }
+
+    /** "ko"/"ja"/"en" 처럼 명시 언어만 힌트로 인정합니다. 그 밖(빈값·auto)은 빈 문자열 → Whisper 자동 감지. */
+    private fun normalizeLanguageHint(languageHint: String): String {
+        val code = languageHint.trim().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+        return when (code) {
+            GeminiPrefs.LANG_KO, GeminiPrefs.LANG_JA, GeminiPrefs.LANG_EN -> code
+            else -> ""
+        }
+    }
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** 받아쓰기 결과 */
+    /** 받아쓰기 결과. 0.6.0: 감지된 발화 언어(language, ISO 코드)와 HTTP 코드(httpCode)를 함께 돌려줍니다. */
     data class Transcription(
         val ok: Boolean,
         val text: String = "",
-        val error: String? = null
+        val error: String? = null,
+        val language: String = "",
+        val httpCode: Int = 0
     )
 
     // ------------------------------------------------------------------ 연결 테스트 (비동기)
@@ -241,16 +282,45 @@ object GroqClient {
 
     /**
      * Groq Whisper 로 WAV 음성을 받아씁니다.
-     * 멀티파트(form-data)로 model·response_format·file 을 보냅니다.
+     * 멀티파트(form-data)로 model·response_format·prompt·(명시 언어일 때만) language·file 을 보냅니다.
+     * 0.6.0: languageHint 가 비어 있으면(명령 언어 auto) language 필드를 아예 보내지 않아
+     *        Whisper 가 한국어·일본어·영어·중국어·스페인어 등 어떤 언어든 자동 감지해 그 언어 그대로 받아씁니다.
+     *        response_format=verbose_json 으로 받아 감지된 언어(language)도 함께 돌려줍니다.
+     *        (verbose_json 이 거부되면 HTTP 400 일 때만 기본 json 으로 한 번 더 시도합니다.)
      */
-    fun transcribe(apiKey: String, wav: ByteArray, model: String = GeminiPrefs.GROQ_WHISPER_MODEL): Transcription {
+    fun transcribe(
+        apiKey: String,
+        wav: ByteArray,
+        model: String = GeminiPrefs.GROQ_WHISPER_MODEL,
+        languageHint: String = ""
+    ): Transcription {
         val key = apiKey.trim()
         if (key.isEmpty()) return Transcription(false, error = "missing Groq API key")
         if (wav.isEmpty()) return Transcription(false, error = "empty audio")
         if (wav.size > MAX_AUDIO_BYTES) return Transcription(false, error = "audio too large (${wav.size / 1024} KB)")
+        val hint = normalizeLanguageHint(languageHint)
+        val verbose = transcribeOnce(key, wav, model, hint, verbose = true)
+        if (verbose.ok || verbose.httpCode != 400) return verbose
+        return transcribeOnce(key, wav, model, hint, verbose = false)
+    }
 
+    /** Whisper 요청 한 번 (verbose=true 면 verbose_json + 감지 언어 포함, false 면 json). */
+    private fun transcribeOnce(
+        key: String,
+        wav: ByteArray,
+        model: String,
+        hint: String,
+        verbose: Boolean
+    ): Transcription {
         val boundary = "----NoahVoiceBoundary" + System.currentTimeMillis()
-        val multipart = buildTranscriptionBody(boundary, model, wav)
+        val multipart = buildTranscriptionBody(
+            boundary = boundary,
+            model = model,
+            wav = wav,
+            prompt = whisperPrompt(hint),
+            language = hint,
+            responseFormat = if (verbose) "verbose_json" else "json"
+        )
 
         var conn: HttpURLConnection? = null
         try {
@@ -269,15 +339,20 @@ object GroqClient {
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (code !in 200..299) {
-                return Transcription(false, error = describeHttpError(code, text))
+                return Transcription(false, error = describeHttpError(code, text), httpCode = code)
             }
-            val transcript = try {
-                JSONObject(text).optString("text", "").trim()
+            var transcript = ""
+            var language = ""
+            try {
+                val obj = JSONObject(text)
+                transcript = obj.optString("text", "").trim()
+                language = languageCodeFromResponse(obj.optString("language", ""))
             } catch (e: Exception) {
-                ""
+                transcript = ""
             }
-            if (transcript.isEmpty()) return Transcription(false, error = "empty transcript")
-            return Transcription(true, text = transcript)
+            if (transcript.isEmpty()) return Transcription(false, error = "empty transcript", httpCode = code)
+            if (language.isEmpty()) language = guessLanguageFromText(transcript)
+            return Transcription(true, text = transcript, language = language, httpCode = code)
         } catch (e: IOException) {
             return Transcription(false, error = describeIoError(e, TRANSCRIBE_READ_TIMEOUT_MS))
         } catch (e: Exception) {
@@ -291,7 +366,14 @@ object GroqClient {
         }
     }
 
-    private fun buildTranscriptionBody(boundary: String, model: String, wav: ByteArray): ByteArray {
+    private fun buildTranscriptionBody(
+        boundary: String,
+        model: String,
+        wav: ByteArray,
+        prompt: String,
+        language: String,
+        responseFormat: String
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         fun partHeader(name: String) {
             out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
@@ -301,11 +383,17 @@ object GroqClient {
         out.write(model.toByteArray(Charsets.UTF_8))
         out.write("\r\n".toByteArray(Charsets.UTF_8))
         partHeader("response_format")
-        out.write("json".toByteArray(Charsets.UTF_8))
+        out.write(responseFormat.toByteArray(Charsets.UTF_8))
         out.write("\r\n".toByteArray(Charsets.UTF_8))
-        // 0.5.7: Whisper 에게 자주 쓰는 한국어 앱·명령 단어를 미리 알려 주어 작은 목소리에서도 받아쓰기 정확도를 높입니다.
+        // 0.6.0: 명시 언어(ko/ja/en)를 고른 경우에만 language 를 고정합니다. auto 면 보내지 않아 자동 감지합니다.
+        if (language.isNotEmpty()) {
+            partHeader("language")
+            out.write(language.toByteArray(Charsets.UTF_8))
+            out.write("\r\n".toByteArray(Charsets.UTF_8))
+        }
+        // 0.5.7 · 0.6.0: 자주 쓰는 앱·명령 단어(또는 다국어 중립 힌트)를 미리 알려 주어 받아쓰기 정확도를 높입니다.
         partHeader("prompt")
-        out.write(WHISPER_PROMPT.toByteArray(Charsets.UTF_8))
+        out.write(prompt.toByteArray(Charsets.UTF_8))
         out.write("\r\n".toByteArray(Charsets.UTF_8))
         out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
         out.write("Content-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\n".toByteArray(Charsets.UTF_8))
@@ -314,6 +402,55 @@ object GroqClient {
         out.write("\r\n".toByteArray(Charsets.UTF_8))
         out.write("--$boundary--\r\n".toByteArray(Charsets.UTF_8))
         return out.toByteArray()
+    }
+
+    /** Whisper 응답의 language(예: "korean", "japanese", "en")를 두 글자 ISO 코드로 바꿉니다. */
+    fun languageCodeFromResponse(raw: String): String {
+        val name = raw.trim().lowercase(Locale.ROOT)
+        if (name.isEmpty()) return ""
+        val full = when (name) {
+            "korean", "한국어", "ko" -> "ko"
+            "japanese", "日本語", "ja" -> "ja"
+            "english", "en" -> "en"
+            "chinese", "zh", "mandarin", "中文" -> "zh"
+            "spanish", "es", "español" -> "es"
+            "french", "fr", "français" -> "fr"
+            "german", "de", "deutsch" -> "de"
+            "italian", "it" -> "it"
+            "portuguese", "pt" -> "pt"
+            "russian", "ru" -> "ru"
+            "vietnamese", "vi" -> "vi"
+            "thai", "th" -> "th"
+            "indonesian", "id" -> "id"
+            "arabic", "ar" -> "ar"
+            "hindi", "hi" -> "hi"
+            "turkish", "tr" -> "tr"
+            "dutch", "nl" -> "nl"
+            "polish", "pl" -> "pl"
+            else -> name.take(2)
+        }
+        return full
+    }
+
+    /** 언어 코드가 비어 있을 때 글자 모양으로 대략 추정합니다. (한글 → ko, 가나 → ja, 한자만 → zh, 그 밖 → en) */
+    fun guessLanguageFromText(text: String): String {
+        var hasHangul = false
+        var hasKana = false
+        var hasHan = false
+        for (ch in text) {
+            val code = ch.code
+            when {
+                code in 0xAC00..0xD7A3 || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hasHangul = true
+                code in 0x3040..0x30FF -> hasKana = true
+                code in 0x4E00..0x9FFF -> hasHan = true
+            }
+        }
+        return when {
+            hasHangul -> "ko"
+            hasKana -> "ja"
+            hasHan -> "zh"
+            else -> "en"
+        }
     }
 
     // ------------------------------------------------------------------ 응답 도우미
@@ -393,5 +530,11 @@ object GroqClient {
             "0.5.8 YouTube ads — ALWAYS SKIP ADS: when asked to click, play or open a video, NEVER click a sponsored item. In the UI tree every line ending with [AD-SKIP] is a YouTube sponsored ad. Also treat anything labeled \"광고\", \"스폰서\", \"Sponsored\", \"Ad\", \"AD\", \"PR\", \"プロモーション\", \"広告\", \"지금 설치\", \"더 알아보기\", \"Install\", \"Shop now\", \"Learn more\", \"구매하기\", \"Visit advertiser\", \"앱 설치\" or an ad-badge card (no view count, no duration) as an ad. " +
             "Pick the FIRST organic video (channel name + view count/upload time + duration badge like 12:34) and use click_pct or click_text on it (its title/bounds center). " +
             "If the top of the screen shows only ads before any organic video, run {\"actions\":[{\"type\":\"scroll_down_small\"}],\"continue_loop\":true} first, then on the fresh screen click the first organic video. " +
-            "Only click an ad if the user explicitly asks for the ad/sponsor by name."
+            "Only click an ad if the user explicitly asks for the ad/sponsor by name.\n" +
+            "0.6.0 multilingual + camera check + editing rules:\n" +
+            "- MULTILINGUAL: Understand and act on commands in ANY language (Korean, Japanese, English, Chinese, Spanish, French, German, ... or mixed). Write \"heard\" in the original language and answer (\"speech\", \"lang\") in the language the user actually spoke.\n" +
+            "- CAMERA / STOREFRONT / SIGN: When the user asks \"이 가게 맛집이야?\" / \"맛집인지 확인해줘\" on the camera screen, identify the shop name from the UI tree (or ask the user to hold the camera closer if it cannot be read) and use {\"type\":\"check_place\",\"query\":\"<shop name>\"} (Google Search check shown in the top reply pill). For location/map questions use {\"type\":\"search_map\",\"query\":\"<shop name>\"}. For \"저 간판 무슨 뜻이야?\" explain/translate the sign text briefly in \"speech\".\n" +
+            "- New 0.6.0 actions: drag_pct(x1_pct,y1_pct,x2_pct,y2_pct,duration_ms 350 default; tiny nudge = delta 60-80), pinch_zoom(direction in/out), clipboard_copy(text), clipboard_paste, split_screen, screen_capture, open_camera, take_photo, open_gallery, search_map(query), check_place(query).\n" +
+            "- PHOTO / VIDEO EDITING: for \"인스타 감성으로 보정해줘\" / \"따뜻하게\" / \"필름 느낌\" guide step by step (click_text 편집/Edit → 필터/자동/보정 → drag_pct on 밝기/대비/따뜻함/채도 sliders → 저장/완료). For video editing (CapCut/Edits/InShot/Samsung Studio): 새 프로젝트, 최근 영상 불러오기, 자막 추가, 잘라줘/분할, 재생 — one step per turn with continue_loop true when the screen must change. For \"조금만 아래로/위로/오른쪽으로/왼쪽으로\" while a caption/sticker is selected use a short drag_pct nudge of 60-80.\n" +
+            "- Multi-step loop: up to 6 turns total (turn 1..6); on the final turn set continue_loop false and give the short final speech."
 }

@@ -44,6 +44,12 @@ object GeminiClient {
     /** 0.5.1: 한 번에 시도하는 예비 모델 최대 개수 */
     private const val MAX_FALLBACK_MODELS = 3
 
+    /** 0.6.0: 가게·식당 평판 Google Search 그라운딩 확인의 읽기 타임아웃 (20초) */
+    private const val PLACE_CHECK_TIMEOUT_MS = 20_000
+
+    /** 0.6.0: 자율 재확인 루프 최대 턴 수 (프롬프트 안내용 · HandsFreeSessionManager.MAX_AUTONOMOUS_TURNS 와 같은 값) */
+    private const val MAX_LOOP_TURNS_PROMPT = 6
+
     /** Gemini 에 보낼 질문 한 건 */
     data class Query(
         /** 0.5.4: AiRouter가 제공자별로 채웁니다. 직접 GeminiClient.ask 에 넘길 때만 지정합니다. */
@@ -63,7 +69,9 @@ object GeminiClient {
         /** 5.0: 이미 실행한 동작 요약 */
         val previousActionsSummary: String = "",
         /** 5.0: 이 호출에서 continue_loop 자율 루프를 지원하는지 (핸즈프리 VAD만 true) */
-        val allowContinueLoop: Boolean = false
+        val allowContinueLoop: Boolean = false,
+        /** 0.6.0: Whisper 등이 감지한 사용자의 실제 발화 언어 코드 (ko/ja/en/es/zh…) — 답변 언어를 맞추는 데 씁니다. */
+        val detectedLanguage: String = ""
     )
 
     /** Gemini 가 돌려준 (정제된) 대답 */
@@ -94,18 +102,18 @@ object GeminiClient {
 
     /** 시스템 프롬프트: 짧고 친절하게, 질문과 같은 언어로, 반드시 JSON 하나로 답하게 합니다. (5.0: 다중 액션·자율 루프) */
     private const val SYSTEM_PROMPT = """You are NoahVoice (formerly VoicePilot), a friendly voice assistant that controls the user's Android phone by voice.
-You receive: (1) the user's question — either an audio recording or typed text — which may be Korean, Japanese, English, or a mix of languages; understand the audio directly in whatever language is spoken, (2) optionally a screenshot of the phone's current screen, (3) a text dump of the current screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds), and (4) the phone's real screen size in pixels, given as screen: {W}x{H}.
+You receive: (1) the user's question — either an audio recording or typed text — which may be in ANY language (Korean, Japanese, English, Chinese, Spanish, French, German, etc.) or a mix of languages; understand the audio directly in whatever language is spoken, (2) optionally a screenshot of the phone's current screen, (3) a text dump of the current screen's accessibility UI tree (buttons, text, clickable elements and their pixel bounds), and (4) the phone's real screen size in pixels, given as screen: {W}x{H}.
 
 The phone's real screen size is always given in the prompt as screen: {W}x{H}. The attached screenshot may be scaled down, so NEVER estimate pixel coordinates from the image's own resolution. For pixel coordinates, use the bounds from the UI tree. For any position you judge from the screenshot, use normalized click_pct coordinates (0 to 1000 on each axis: 0,0 = top-left, 500,500 = center, 1000,1000 = bottom-right).
 
-Answer in the SAME language as the user's question, briefly (1 to 3 short sentences), kindly, and in simple words. The user hears your answer through text-to-speech, so write natural spoken language without markdown, lists, emoji or URLs.
+Answer in the SAME language the user actually spoke (detect it from the audio or from "heard" — never default to Korean when the user spoke another language), briefly (1 to 3 short sentences), kindly, and in simple words. The user hears your answer through text-to-speech, so write natural spoken language without markdown, lists, emoji or URLs.
 
 Respond with ONLY one JSON object, exactly in this shape:
 {"lang":"ko|ja|en|...","speech":"short answer to read aloud","actions":[],"continue_loop":false,"heard":"the user's words transcribed verbatim","stop":false}
 
 HOW ACTIONS WORK:
 - "actions" is an array of 0 to 5 action objects that the phone executes IN ORDER. Put every phone action the user asked for in this array (for example a click_text followed by a wait). When no phone action is requested, use [].
-- "continue_loop": set it to true ONLY when you must look at the screen again after this step before you can finish the task (for example: tap the video so the controls appear, then tap the fullscreen button; or open a menu and then pick an item). When continue_loop is true, the phone executes your actions, waits about 0.45 seconds, takes a FRESH screenshot and FRESH UI tree, and asks you again. You can do this for up to 3 turns in total. On the final turn set "continue_loop": false and put the short final answer the user hears in "speech". Only the final turn's speech is read aloud, so keep intermediate speech empty or very short.
+- "continue_loop": set it to true ONLY when you must look at the screen again after this step before you can finish the task (for example: tap the video so the controls appear, then tap the fullscreen button; or open a menu and then pick an item). When continue_loop is true, the phone executes your actions, waits about 0.45 seconds, takes a FRESH screenshot and FRESH UI tree, and asks you again. You can do this for up to 6 turns in total (turn 1 to turn 6). On the final turn set "continue_loop": false and put the short final answer the user hears in "speech". Only the final turn's speech is read aloud, so keep intermediate speech empty or very short.
 - If one step is enough (scroll, open an app, tap a button that is already visible, media keys, volume, open settings, open a URL), set "continue_loop": false and finish in this single turn to keep the response fast.
 - Add {"type":"wait","ms":500} when you need a short pause (100 to 3000 ms) between steps.
 
@@ -127,6 +135,13 @@ Allowed action objects:
 - {"type":"launch_app","app":"<app name or package name>"}
 - {"type":"open_settings","section":"<section>"}  = open a phone settings screen directly. section is one of: wifi, bluetooth, sound, display, battery, accessibility, or settings (main settings page). Examples: "와이파이 열어줘" / "Wi-Fi settings" → wifi; "소리 설정" → sound; "화면 밝기" → display; "배터리" → battery; "접근성" → accessibility.
 - {"type":"open_url","url":"https://..."}  = open a website in the browser. For a web search, use {"type":"open_url","url":"https://www.google.com/search?q=<URL-encoded query>"} (or {"type":"open_url","query":"<search words>"}).
+- {"type":"drag_pct","x1_pct":..,"y1_pct":..,"x2_pct":..,"y2_pct":..,"duration_ms":350}  = drag one finger from (x1,y1) to (x2,y2) using 0-1000 normalized screen coordinates (350 ms default). Use it for sliders (brightness, warmth, saturation, contrast, timeline scrubbers), moving captions/stickers, and dragging timeline clips. For a tiny nudge ("조금만 아래로") use a delta of only 60 to 80 (about 6-8% of the screen).
+- {"type":"pinch_zoom","direction":"in"} or {"direction":"out"}  = two-finger pinch to zoom in/out (camera 2x zoom, photo zoom, timeline zoom in video editors). Optional "x_pct","y_pct" (default 500,500) set the pinch center.
+- {"type":"clipboard_copy","text":"<text>"}  = copy text to the clipboard (when "text" is empty, copies the selected or focused text). {"type":"clipboard_paste"}  = paste the clipboard into the focused text field.
+- {"type":"split_screen"}  = toggle split screen ("분할 화면", "화면 반으로 나눠", "split screen", "画面分割"). {"type":"screen_capture"}  = take a screenshot ("화면 캡처", "스크린샷", "screenshot").
+- {"type":"open_camera"}  = open the camera app. {"type":"take_photo"}  = press the camera shutter to take a photo. {"type":"open_gallery"}  = open the gallery / Google Photos.
+- {"type":"search_map","query":"<store or place name>"}  = open Google Maps search for that place (geo: intent, web fallback).
+- {"type":"check_place","query":"<store name>"}  = the app checks this restaurant/shop with Google Search grounding (rating and reputation) and shows the crisp result ("가게명 · 평점/평판 요약") in the top Dynamic Island reply pill; if grounding is unavailable it opens Google Maps search instead.
 - Media playback controls. When a video or music is playing (YouTube fullscreen, the YouTube player, a music app) and the user says pause/play, PREFER the OS-level media keys below directly — they work whether the screen is ON or OFF, in fullscreen or background, and never stop hands-free mode: for "일시정지", "일시 정지", "잠깐 멈춰", "영상 멈춰", "멈춰", "정지해", "pause", "stop video" → {"type":"media_pause"}; for "재생해", "틀어줘", "계속 재생", "다시 틀어", "play", "resume" → {"type":"media_play"}. Only if the video clearly ignores the media key (still playing after you used media_pause), fall back to tapping the player: tap the center of the video with {"type":"click_pct","x_pct":500,"y_pct":400} and "continue_loop": true, then on the next turn click the visible pause button ("일시정지" / "Pause" / "一時停止") or the fullscreen button ("전체화면" / "Full screen" / "拡大") with click_text. In a web browser or a player with custom controls that has no visible pause control, use click_text("일시정지"/"Pause") first when that label is listed in the UI tree:
   {"type":"media_play"}  = start or resume playback of the current video/music (e.g. "재생해", "다시 틀어", "이어서 재생", "틀어줘", "play", "resume", "再生して", "続きを再生").
   {"type":"media_pause"}  = pause playback (e.g. "일시정지", "일시 정지", "멈춰", "pause", "一時停止"). "일시정지" / "멈춰" / "pause" mean media_pause, NOT stopping hands-free mode.
@@ -157,7 +172,18 @@ Scroll direction always means the part of the CONTENT the user wants to see, NOT
 
 Only include actions when the user explicitly wants something done on the phone. Never invent actions. If you cannot tell the answer, say so briefly in "speech" with "actions": []. If the user asks for something phone actions cannot do, explain briefly.
 "lang" is the ISO language code of your answer (for example ko, ja, en).
-"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). Keep "heard" short: at most 50 characters (a short excerpt is fine if the user spoke longer). Write Korean, Japanese and any non-Latin text directly as UTF-8 characters (for example "오버나"), NEVER as \uXXXX unicode escapes. Always output one complete, valid JSON object — never cut off the closing brace. "stop" must be true ONLY when the user clearly asks to end hands-free mode or NoahVoice itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech"."""
+"heard" is a verbatim transcription of what the user actually said in the audio, in its original language (empty string if there is no audio). Keep "heard" short: at most 50 characters (a short excerpt is fine if the user spoke longer). Write Korean, Japanese and any non-Latin text directly as UTF-8 characters (for example "오버나"), NEVER as \uXXXX unicode escapes. Always output one complete, valid JSON object — never cut off the closing brace. "stop" must be true ONLY when the user clearly asks to end hands-free mode or NoahVoice itself (for example: "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼", "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了"). NEVER set "stop" to true for video, music, or action stop requests such as "영상 정지", "그만", "그만해", "스톱", "멈춰", "stop", "정지", "ストップ", "やめて", "일시정지", "pause" — for those use the matching media/action (media_pause, click_text, etc.) or just answer, and keep "stop" false. Otherwise "stop" must be false. When "stop" is true, set "actions" to [] and give a very short goodbye in "speech".
+
+0.6.0 MULTILINGUAL VOICE, CAMERA STOREFRONT / RESTAURANT CHECK, EMOTIONAL PHOTO EDITING, VIDEO EDITING, MICRO-CONTROLS (follow strictly):
+- MULTILINGUAL: Understand and act on commands spoken in ANY language (Korean, Japanese, English, Chinese, Spanish, French, German, etc., or a mix of them). Always put the verbatim words in "heard" (any script), and write "speech" and "lang" in the language the user actually spoke. A request spoken while YouTube or other media is playing must still be recognized and acted on — only stay silent for audio that is clearly background video dialogue with no request addressed to the assistant.
+- CAMERA STOREFRONT / SIGN / MENU / RESTAURANT CHECK: The screenshot may be a live camera view of a shop front, signboard, menu, dish or interior — it may be small, vertical, rotated 90/180 degrees or upside-down. Read Japanese/Korean/English/Chinese text as accurately as you can.
+  · "저 간판 무슨 뜻이야?" / "이 간판 읽어줘" / "what does this sign say" → read the sign text and translate or explain it briefly in "speech" with "actions": []. If the sign is too blurry to read, say you cannot read it clearly and ask to move closer.
+  · "이 가게 맛집이야?" / "맛집인지 확인해줘" / "2층 가게 맛집인지 찾아줘" / "is this restaurant good" → identify the shop name from the sign/menu/storefront and reply {"actions":[{"type":"check_place","query":"<shop name>"}],"continue_loop":false,"speech":"<shop name> 맛집인지 확인해볼게요."} — the app runs a Google Search check and shows the crisp result in the top reply pill. When the user instead asks where it is or to find it on the map ("지도에서 찾아줘", "어디야", "길찾아줘"), use {"type":"search_map","query":"<shop name>"}. If the shop name is Japanese, keep the Japanese name in the query, and add the nearest station or area if it is visible on screen. Never invent a shop name — if you cannot read it, ask the user to hold the camera closer.
+- EMOTIONAL PHOTO EDITING: When the user wants a photo enhanced ("인스타 감성으로 보정해줘", "따뜻하게 보정해줘", "필름 느낌으로", "화사하게", "make it warm / film / vintage"), guide the edit step by step in whichever app is open (Gallery, Google Photos, Instagram, Snapseed): turn 1 click_text "편집" or "Edit" (or the adjust/filter control) with continue_loop true; next turns click_text "필터" / "자동" / "보정" ("Filter" / "Adjust"), then move the sliders with {"type":"drag_pct"}: brightness/exposure +6-12%, contrast +4-8%, warmth/temperature +8-15%, saturation +5-10% for a warm Instagram or film look (slightly darker and lower saturation for moody film), then click_text "저장" / "완료" / "Save". Then say briefly what you did (for example "따뜻한 필름 감성으로 보정했어요.").
+- VIDEO EDITING: In CapCut, Edits, InShot, or Samsung Studio (Roman) Studio: "새 프로젝트" → click_text "새 프로젝트" / "New project"; "최근 영상 불러오기" → click_text the latest clip or "최근 항목" / "최근 동영상" then click_text "추가" / "Add"; "자막 추가" → click_text "텍스트" / "자막" / "Text" → "텍스트 추가" → {"type":"type","text":"<caption>"} → confirm; "여기 잘라줘" → tap the timeline near the moment the user wants, click_text "분할" / "Split" / "자르기" / "Trim" and remove the unwanted part if asked; "재생" → click_text "재생" / "Play". Work one step per turn with continue_loop true whenever the screen must change before the next step.
+- TEXT / STICKER FINE POSITIONING: When a caption or sticker is selected and the user says "조금만 아래로 / 위로 / 오른쪽으로 / 왼쪽으로" (a little down/up/right/left) → use {"type":"drag_pct"} with a small 60 to 80 delta on the right axis (down: x1_pct 500,y1_pct 500 → x2_pct 500,y2_pct 575; right: 500,500 → 575,500; up: 500 → 425; left: 500 → 425). Never drag the caption or sticker off screen.
+- SUMMARIZE / TRANSLATE ON SCREEN: "이거 번역해줘" / "번역해줘" / "translate this" → translate the main text on screen into the language the user spoke and put the short translation in "speech" (actions []). "요약해줘" / "summarize" → give a 1-2 sentence summary of the screen content in "speech".
+- MICRO-CONTROLS: "분할 화면" → {"type":"split_screen"}; "화면 캡처" / "스크린샷" → {"type":"screen_capture"}; "카메라 열어" → {"type":"open_camera"}; "사진 찍어" → {"type":"take_photo"}; "갤러리 열어" → {"type":"open_gallery"}; "확대해" / "줌인" → {"type":"pinch_zoom","direction":"in"}; "축소해" / "줌아웃" → {"type":"pinch_zoom","direction":"out"}; "복사해" → {"type":"clipboard_copy"}; "붙여넣어" → {"type":"clipboard_paste"}."""
 
     /**
      * 질문을 백그라운드 스레드에서 Gemini 로 보내고, 결과를 메인 스레드의 [callback] 으로 돌려줍니다.
@@ -543,7 +569,12 @@ Only include actions when the user explicitly wants something done on the phone.
         when {
             hasAudio -> {
                 sb.append("The attached audio is the user's spoken question. Listen to it directly ")
-                sb.append("(it may be Korean, Japanese, English, or mixed) and answer it.")
+                sb.append("(it may be any language — Korean, Japanese, English, Chinese, Spanish, etc. — or mixed) and answer it.")
+                val detected = query.detectedLanguage.trim()
+                if (detected.isNotEmpty()) {
+                    sb.append(" Detected spoken language code: ").append(detected)
+                    sb.append(" — write \"speech\" and \"lang\" in that same language.")
+                }
                 val typed = query.questionText?.trim().orEmpty()
                 if (typed.isNotEmpty()) sb.append("\nAdditional typed context: ").append(typed)
             }
@@ -578,7 +609,7 @@ Only include actions when the user explicitly wants something done on the phone.
 
         // 5.0: 자율 루프 재확인 턴 — 직전 동작 결과를 알려 주고 새 화면을 판단하게 합니다.
         if (query.loopTurn > 1) {
-            sb.append("\n\nFOLLOW-UP CHECK (turn ").append(query.loopTurn).append(" of 3). ")
+            sb.append("\n\nFOLLOW-UP CHECK (turn ").append(query.loopTurn).append(" of ").append(MAX_LOOP_TURNS_PROMPT).append("). ")
             sb.append("You already executed the previous step on the phone and the app waited about 0.45 seconds before taking this fresh screenshot and fresh UI tree. ")
             if (query.originalCommand.isNotBlank()) {
                 sb.append("The user's original spoken command was: \"").append(query.originalCommand).append("\". ")
@@ -664,6 +695,98 @@ Only include actions when the user explicitly wants something done on the phone.
             sb.toString().trim()
         } catch (e: Exception) {
             null
+        }
+    }
+
+    // ------------------------------------------------------------------ 0.6.0: Google Search 그라운딩 가게 확인
+
+    /** 0.6.0: 가게/식당 평판 확인 결과 */
+    data class PlaceCheck(
+        val ok: Boolean,
+        val text: String = "",
+        val error: String? = null
+    )
+
+    /**
+     * 0.6.0: Google Search 그라운딩(tools: [{"google_search": {}}])으로 가게·식당의 평점/평판을 짧게 확인합니다.
+     * 실패(모델·키에서 그라운딩 미지원, 타임아웃 등)해도 예외 없이 PlaceCheck(ok=false) 를 돌려주어
+     * ActionExecutor 가 Google Maps 검색으로 자연스럽게 대체할 수 있게 합니다.
+     */
+    fun checkPlaceWithSearch(
+        apiKey: String,
+        model: String,
+        storeName: String,
+        languageCode: String = "ko"
+    ): PlaceCheck {
+        val key = apiKey.trim()
+        val name = storeName.trim()
+        if (key.isEmpty()) return PlaceCheck(false, error = "missing API key")
+        if (name.isEmpty()) return PlaceCheck(false, error = "empty place name")
+        val cleanModel = normalizeModel(model)
+        val code = languageCode.trim().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+        val languageName = when (code) {
+            "ko" -> "Korean"
+            "ja" -> "Japanese"
+            "en" -> "English"
+            "zh" -> "Chinese"
+            "" -> "Korean"
+            else -> code
+        }
+        val prompt = "Use Google Search to check this restaurant or shop: \"$name\". " +
+            "Reply in plain text only (no JSON, no markdown, no bullet points), in ONE or TWO very short sentences, in $languageName: " +
+            "the store name, its rating or reputation (for example Google rating, Tabelog score, review count, or \"맛집\" / \"有名\" / \"人気\" if it is well known) " +
+            "and whether it looks good or not. If several places match, pick the best match for a storefront sign with this name. " +
+            "If you cannot find it, say briefly that no information was found."
+        val body = JSONObject().apply {
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject()
+                        .put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                )
+            )
+            put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+            put(
+                "generationConfig",
+                JSONObject().put("temperature", 0.2).put("maxOutputTokens", 300)
+            )
+        }
+        val payload = body.toString().toByteArray(Charsets.UTF_8)
+        val encodedModel = URLEncoder.encode(cleanModel, "UTF-8").replace("+", "%20")
+        val encodedKey = URLEncoder.encode(key, "UTF-8").replace("+", "%20")
+        val url = URL("$API_BASE$encodedModel:generateContent?key=$encodedKey")
+        var connection: HttpURLConnection? = null
+        try {
+            val conn = url.openConnection() as HttpURLConnection
+            connection = conn
+            conn.requestMethod = "POST"
+            conn.connectTimeout = CONNECT_TIMEOUT_MS
+            conn.readTimeout = PLACE_CHECK_TIMEOUT_MS
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("Accept", "application/json")
+            conn.outputStream.use { out -> out.write(payload) }
+
+            val codeHttp = conn.responseCode
+            val stream = if (codeHttp in 200..299) conn.inputStream else conn.errorStream
+            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (codeHttp !in 200..299) {
+                return PlaceCheck(false, error = describeHttpError(codeHttp, responseText))
+            }
+            val text = extractCandidateText(responseText)?.trim().orEmpty()
+            if (text.isEmpty()) {
+                return PlaceCheck(false, error = describeEmptyCandidate(responseText))
+            }
+            return PlaceCheck(true, text = text)
+        } catch (e: Exception) {
+            return PlaceCheck(false, error = e.message ?: e.javaClass.simpleName)
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (e: Exception) {
+                // 연결 해제 실패는 무시합니다.
+            }
         }
     }
 

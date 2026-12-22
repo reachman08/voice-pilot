@@ -43,6 +43,8 @@ object CursorOverlay {
     const val KIND_LONG_PRESS = "long_press"
     /** 스와이프·스크롤 (손가락이 움직이는 방향으로 미끄러지는 궤적) */
     const val KIND_SCROLL = "scroll"
+    /** 0.6.0: 두 손가락 핀치 줌 (화면 중앙으로 순간이동해 파란 리플을 보여 줌) */
+    const val KIND_PINCH = "pinch"
 
     // 색
     private const val COLOR_ARROW_STROKE = 0xFF1F2937.toInt()

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NoahVoice 0.5.8: 런처 아이콘 배경 — 깊은 매트 차콜/슬레이트(#0E1621 · #0F172A)에 에메랄드 빛 은은한 광채 -->
+<!-- NoahVoice 0.6.0: 오브시디언 → 미드나이트 인디고 유리 배경 (#0B1020 → #141B34) + 은은한 시안/틸 오라 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -7,33 +7,33 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 바탕: 매트 슬레이트 대각선 그라데이션 -->
+    <!-- 바탕: 오브시디언 → 미드나이트 인디고 대각선 그라데이션 -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="0" android:startY="0" android:endX="108" android:endY="108" android:type="linear">
-                <item android:offset="0.0" android:color="#FF111C2C" />
-                <item android:offset="0.55" android:color="#FF0E1621" />
-                <item android:offset="1.0" android:color="#FF0B121B" />
+                <item android:offset="0.0" android:color="#FF0B1020" />
+                <item android:offset="0.5" android:color="#FF101630" />
+                <item android:offset="1.0" android:color="#FF141B34" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- 이퀄라이저 뒤 은은한 에메랄드 방사형 광채 -->
+    <!-- 보이스 오브 뒤 은은한 시안/틸 오라 -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:centerX="54" android:centerY="58" android:gradientRadius="44" android:type="radial">
-                <item android:offset="0.0" android:color="#3D10B981" />
-                <item android:offset="0.55" android:color="#1A0F766E" />
-                <item android:offset="1.0" android:color="#000E1621" />
+            <gradient android:centerX="54" android:centerY="54" android:gradientRadius="46" android:type="radial">
+                <item android:offset="0.0" android:color="#4D2DD4BF" />
+                <item android:offset="0.5" android:color="#3338BDF8" />
+                <item android:offset="1.0" android:color="#00141B34" />
             </gradient>
         </aapt:attr>
     </path>
 
     <!-- 위쪽 유리 같은 은은한 광택 -->
-    <path android:pathData="M0,0h108v60h-108z">
+    <path android:pathData="M0,0h108v56h-108z">
         <aapt:attr name="android:fillColor">
-            <gradient android:startX="54" android:startY="0" android:endX="54" android:endY="60" android:type="linear">
-                <item android:offset="0.0" android:color="#12FFFFFF" />
+            <gradient android:startX="54" android:startY="0" android:endX="54" android:endY="56" android:type="linear">
+                <item android:offset="0.0" android:color="#14FFFFFF" />
                 <item android:offset="1.0" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>

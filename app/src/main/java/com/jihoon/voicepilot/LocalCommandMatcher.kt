@@ -22,6 +22,9 @@ import java.util.Locale
  * - 0.5.8 조금만 스크롤: "조금만 내려"/"살짝 내려"/"조금 아래로" → scroll_down_small, "조금만 올려"/"살짝 올려"/"조금 위로" → scroll_up_small
  * - 영상·음악: 재생/일시정지/다음/이전, 볼륨 올리기/줄이기/음소거
  * - 내비게이션: 뒤로, 홈, 최근 앱, 알림창, 빠른 설정
+ * - 0.6.0 미세 조작: 분할 화면(split_screen), 화면 캡처(screen_capture), 카메라 열어(open_camera),
+ *   구글 맵 열어(open_map), 복사해(clipboard_copy), 붙여넣어(clipboard_paste),
+ *   줌인/확대(pinch_zoom in), 줌아웃/축소(pinch_zoom out)
  */
 object LocalCommandMatcher {
 
@@ -42,7 +45,15 @@ object LocalCommandMatcher {
     /** 이보다 긴 문장은 단순 명령 한 개가 아니라고 보고 AI 에게 맡깁니다. */
     private const val MAX_NORMALIZED_LENGTH = 28
 
-    private data class Spec(val type: String, val speechRes: Int)
+    /**
+     * 0.6.0: exactJson 이 있으면 그 JSON 을 그대로 쓰고(방향 같은 추가 값 포함), label 은 로그용 이름입니다.
+     */
+    private data class Spec(
+        val type: String,
+        val speechRes: Int,
+        val exactJson: String? = null,
+        val label: String? = null
+    )
 
     private val SCROLL_DOWN = Spec("scroll_down", R.string.fp_speech_scroll_down)
     private val SCROLL_UP = Spec("scroll_up", R.string.fp_speech_scroll_up)
@@ -61,6 +72,21 @@ object LocalCommandMatcher {
     private val NOTIFICATIONS = Spec("notifications", R.string.fp_speech_notifications)
     private val QUICK_SETTINGS = Spec("quick_settings", R.string.fp_speech_quick_settings)
     private val LAUNCH_APP = Spec("launch_app", R.string.fp_speech_launch_app)
+    // 0.6.0: Joyride 미세 조작 단축 명령
+    private val SPLIT_SCREEN = Spec("split_screen", R.string.fp_speech_split_screen)
+    private val SCREEN_CAPTURE = Spec("screen_capture", R.string.fp_speech_screen_capture)
+    private val OPEN_CAMERA = Spec("open_camera", R.string.fp_speech_open_camera)
+    private val OPEN_MAP = Spec("open_map", R.string.fp_speech_open_map)
+    private val CLIPBOARD_COPY = Spec("clipboard_copy", R.string.fp_speech_copy)
+    private val CLIPBOARD_PASTE = Spec("clipboard_paste", R.string.fp_speech_paste)
+    private val ZOOM_IN = Spec(
+        "pinch_zoom", R.string.fp_speech_zoom_in,
+        "{\"type\":\"pinch_zoom\",\"direction\":\"in\"}", "pinch_zoom:in"
+    )
+    private val ZOOM_OUT = Spec(
+        "pinch_zoom", R.string.fp_speech_zoom_out,
+        "{\"type\":\"pinch_zoom\",\"direction\":\"out\"}", "pinch_zoom:out"
+    )
 
     /**
      * 받아쓴 문장 전체가 단순한 명령 하나와 정확히 맞으면 [Match] 를, 아니면 null 을 돌려줍니다.
@@ -178,10 +204,10 @@ object LocalCommandMatcher {
         app: String?,
         appLabel: String?
     ): Match {
-        val actionJson = if (app != null) {
-            "{\"type\":\"${spec.type}\",\"app\":\"$app\"}"
-        } else {
-            "{\"type\":\"${spec.type}\"}"
+        val actionJson = when {
+            app != null -> "{\"type\":\"${spec.type}\",\"app\":\"$app\"}"
+            spec.exactJson != null -> spec.exactJson
+            else -> "{\"type\":\"${spec.type}\"}"
         }
         val speech = try {
             when {
@@ -197,7 +223,7 @@ object LocalCommandMatcher {
             actionType = spec.type,
             speech = speech,
             lang = lang,
-            label = if (app != null) "${spec.type}:$app" else spec.type
+            label = if (app != null) "${spec.type}:$app" else (spec.label ?: spec.type)
         )
     }
 
@@ -388,6 +414,75 @@ object LocalCommandMatcher {
             "빠른 설정", "빠른 설정 열어", "빠른 설정 열기", "퀵 패널", "퀵 설정", "퀵 세팅", "상단바",
             "クイック設定", "クイックパネル",
             "quick settings", "quick settings panel", "open quick settings"
+        )
+
+        // 0.6.0: 분할 화면
+        add(
+            SPLIT_SCREEN,
+            "분할 화면", "분할화면", "화면 분할", "화면분할", "화면 반으로 나눠", "화면을 반으로 나눠",
+            "화면 반으로", "반으로 나눠", "화면 나눠", "화면을 나눠", "화면 둘로 나눠", "화면 두 개로",
+            "画面分割", "画面を分割", "画面を半分に", "画面半分に", "分割画面", "画面を二つに",
+            "split screen", "split the screen", "split screen mode", "split the screen in half", "screen split"
+        )
+
+        // 0.6.0: 화면 캡처(스크린샷)
+        add(
+            SCREEN_CAPTURE,
+            "화면 캡처", "화면캡처", "스크린샷", "스크린 샷", "화면 찍어", "화면을 찍어", "스크린샷 찍어",
+            "스크린샷 찍어줘", "화면 저장", "캡처해", "캡처", "스샷", "화면 스크린샷",
+            "スクリーンショット", "画面を撮って", "画面キャプチャ", "キャプチャ", "画面保存",
+            "screenshot", "screen shot", "screen capture", "take a screenshot", "take screenshot", "capture screen"
+        )
+
+        // 0.6.0: 카메라 열기 (앱 열기 문형보다 먼저 잡음)
+        add(
+            OPEN_CAMERA,
+            "카메라 열어", "카메라 켜", "카메라 실행", "카메라", "카메라 켜줘", "카메라 열기",
+            "カメラ開いて", "カメラを開いて", "カメラ起動", "カメラ", "カメラつけて",
+            "open camera", "camera", "launch camera", "start camera"
+        )
+
+        // 0.6.0: 구글 맵(지도) 열기
+        add(
+            OPEN_MAP,
+            "구글 맵 열어", "구글 맵", "구글 지도 열어", "구글 지도", "지도 열어", "지도 켜", "맵 열어",
+            "지도", "맵", "구글맵", "구글맵 열어",
+            "グーグルマップ開いて", "グーグルマップ", "マップ開いて", "マップを開いて", "地図開いて", "地図を開いて", "地図", "マップ",
+            "open google maps", "google maps", "open maps", "open map", "maps", "map"
+        )
+
+        // 0.6.0: 클립보드 복사
+        add(
+            CLIPBOARD_COPY,
+            "복사해", "복사", "복사하기", "복사해줘", "클립보드 복사", "복사해 줘",
+            "コピーして", "コピー", "コピーする", "クリップボードにコピー",
+            "copy", "copy this", "copy text", "copy that"
+        )
+
+        // 0.6.0: 클립보드 붙여넣기
+        add(
+            CLIPBOARD_PASTE,
+            "붙여넣어", "붙여넣기", "붙여 넣어", "붙여넣어줘", "붙여넣기 해줘", "붙여", "페이스트",
+            "ペーストして", "ペースト", "貼り付け", "貼り付けて", "はりつけ",
+            "paste", "paste text", "paste it", "paste here"
+        )
+
+        // 0.6.0: 핀치 줌인(확대) — "더 크게" 는 볼륨이라 그대로 두고, 화면·카메라·사진·확대·줌인만 줌으로 보냅니다.
+        add(
+            ZOOM_IN,
+            "줌인", "줌 인", "줌인해", "확대", "확대해", "화면 확대", "카메라 확대", "사진 확대",
+            "화면 더 크게", "카메라 더 크게", "사진 더 크게", "화면 크게", "카메라 크게", "사진 크게",
+            "ズームイン", "拡大", "拡大して", "画面を拡大", "カメラを大きく", "大きく映して", "大きくして",
+            "zoom in", "zoom in please", "camera zoom in", "photo zoom in"
+        )
+
+        // 0.6.0: 핀치 줌아웃(축소) — "더 작게" 는 볼륨이라 그대로 둡니다.
+        add(
+            ZOOM_OUT,
+            "줌아웃", "줌 아웃", "줌아웃해", "축소", "축소해", "화면 축소", "카메라 축소", "사진 축소",
+            "화면 더 작게", "카메라 더 작게", "사진 더 작게", "화면 작게", "카메라 작게", "사진 작게",
+            "ズームアウト", "縮小", "縮小して", "画面を縮小", "カメラを小さく", "小さく映して",
+            "zoom out", "zoom out please", "camera zoom out", "photo zoom out"
         )
 
         return map

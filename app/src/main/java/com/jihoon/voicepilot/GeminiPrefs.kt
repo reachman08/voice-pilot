@@ -190,24 +190,39 @@ object GeminiPrefs {
 
     /**
      * 4.2: 사용자가 고른 명령 언어를 Gemini 시스템 프롬프트에 덧붙일 지시문으로 만듭니다.
-     * "auto" 면 빈 문자열(추가 지시 없음).
+     * 0.6.0: "auto" 일 때도 빈 문자열 대신 다국어(한국어·일본어·영어·중국어·스페인어 등 + 섞인 말) 규칙을 돌려줍니다.
+     *        명시 언어(ko/ja/en)에서도 다른 언어·섞인 말이 섞인 짧은 명령은 알아듣고 실행하도록 넓혔습니다.
      */
     fun commandLanguageInstruction(context: Context): String {
         val label = when (getCommandLanguage(context)) {
             LANG_KO -> "Korean (ko)"
             LANG_JA -> "Japanese (ja)"
             LANG_EN -> "English (en)"
-            else -> return ""
+            else -> return "LANGUAGE RULE (multilingual auto): The user may speak ANY language — Korean, Japanese, " +
+                "English, Chinese, Spanish, French, German, etc. — or a mix of languages (for example Konglish or " +
+                "Japanglish). Always write what the user actually said in \"heard\" in its original language, run the " +
+                "matching command in \"actions\" when it is a request, and write \"speech\" and \"lang\" in the SAME " +
+                "language the user actually spoke (for example if the user spoke Japanese, answer in Japanese — do not " +
+                "default to Korean). NEVER discard or ignore a command just because it is in another language. Even " +
+                "while YouTube or other media is playing, if the user says a request (any language, any volume), " +
+                "recognize and act on it. If the words are unclear or ambiguous, reply briefly asking to say it again " +
+                "in the user's language instead of staying silent. Set \"speech\" to an empty string ONLY when the " +
+                "audio is pure noise or clearly background video/YouTube dialogue with no request addressed to the " +
+                "assistant."
         }
-        return "LANGUAGE RULE: The user speaks ONLY in $label. Ignore background media/YouTube speech in other " +
-            "languages (or pure noise) — for that, leave \"heard\" empty and stay silent. NEVER stay silent when you " +
-            "hear ANY speech in $label, even if it is faint, short or unclear: always write what you heard in " +
-            "\"heard\", run the matching command in \"actions\" if it is a request, and put a short reply in " +
-            "\"speech\". If the words in $label are unclear or ambiguous, do NOT set \"speech\" to an empty string — " +
+        return "LANGUAGE RULE: The user usually speaks $label, but short commands, app names and mixed-language " +
+            "words may also appear in other languages (Korean, Japanese, English, Chinese, Spanish, etc.) — " +
+            "always understand and act on them, and answer in the language the user actually spoke. Ignore only " +
+            "background media/YouTube dialogue that has no request addressed to the assistant (or pure noise) — " +
+            "for that, leave \"heard\" empty and stay silent. NEVER stay silent when you " +
+            "hear ANY speech in $label or any directed request, even if it is faint, short or unclear: always write what " +
+            "you heard in \"heard\", run the matching command in \"actions\" if it is a request, and put a short reply in " +
+            "\"speech\". If the words are unclear or ambiguous, do NOT set \"speech\" to an empty string — " +
             "reply briefly asking to say it again (for example \"잘 못 들었어요, 한 번만 다시 말씀해 주세요\" in Korean, " +
             "\"よく聞き取れませんでした。もう一度お願いします\" in Japanese, \"I didn't catch that, please say it again\" " +
             "in English). Set \"speech\" to an empty string \"\" ONLY when the audio contains only background " +
-            "video/YouTube dialogue in another language or pure noise — never when $label speech is present."
+            "video/YouTube dialogue in another language or pure noise — never when $label speech or any spoken " +
+            "request is present."
     }
 
     /** Context 없이 부르는 버전 (GeminiClient 전용) */

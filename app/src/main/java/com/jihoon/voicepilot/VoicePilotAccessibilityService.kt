@@ -493,6 +493,34 @@ class VoicePilotAccessibilityService : AccessibilityService() {
         return sent
     }
 
+    /**
+     * 0.6.0: 두 손가락 핀치 줌 제스처. zoomIn=true 면 두 손가락을 바깥으로 벌려 확대, false 면 안쪽으로 모아 축소합니다.
+     * 카메라 2배 확대, 사진 확대, 영상 편집 타임라인 줌에 씁니다.
+     */
+    fun pinchAt(cx: Float, cy: Float, zoomIn: Boolean, durationMs: Long = 320L): Boolean {
+        val size = getScreenSize()
+        val span = minOf(size.x, size.y) * 0.16f
+        val start = (if (zoomIn) span * 0.35f else span * 1.10f).coerceAtMost(size.x / 2f - 8f)
+        val end = (if (zoomIn) span * 1.10f else span * 0.35f).coerceAtMost(size.x / 2f - 8f)
+        val x = cx.coerceIn(end + 4f, maxOf(end + 4f, size.x - end - 4f))
+        val y = cy.coerceIn(4f, maxOf(4f, size.y - 4f))
+        val p1 = Path().apply {
+            moveTo(x - start, y)
+            lineTo(x - end, y)
+        }
+        val p2 = Path().apply {
+            moveTo(x + start, y)
+            lineTo(x + end, y)
+        }
+        val dur = durationMs.coerceIn(80L, 1500L)
+        val stroke1 = GestureDescription.StrokeDescription(p1, 0L, dur)
+        val stroke2 = GestureDescription.StrokeDescription(p2, 0L, dur)
+        val gesture = GestureDescription.Builder().addStroke(stroke1).addStroke(stroke2).build()
+        val sent = dispatchGesture(gesture, null, null)
+        VoicePilotLog.add(getString(R.string.log_pinch_action, sent.toString()))
+        return sent
+    }
+
     /** 여러 줄 글자를 한 줄 요약에 넣기 위해 줄바꿈만 공백으로 바꿉니다. 글자 자체는 바꾸지 않습니다. */
     private fun String.toSingleLine(): String =
         replace('\n', ' ').replace('\r', ' ').trim()

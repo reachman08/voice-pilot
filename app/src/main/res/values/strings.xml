@@ -516,4 +516,36 @@
     <string name="fp_speech_notifications">Opening notifications</string>
     <string name="fp_speech_quick_settings">Opening quick settings</string>
     <string name="log_local_fastpath_fmt">Instant command (local fast-path): %1$s · %2$dms</string>
+
+    <!-- 0.6.0 · Joyride 업그레이드: 다국어 음성 · 카메라 가게(맛집) 확인 · 사진/영상 편집 · 미세 조작 -->
+    <string name="fp_speech_split_screen">Splitting the screen</string>
+    <string name="fp_speech_screen_capture">Taking a screenshot</string>
+    <string name="fp_speech_open_camera">Opening the camera</string>
+    <string name="fp_speech_open_map">Opening Google Maps</string>
+    <string name="fp_speech_copy">Copying to the clipboard</string>
+    <string name="fp_speech_paste">Pasting from the clipboard</string>
+    <string name="fp_speech_zoom_in">Zooming in</string>
+    <string name="fp_speech_zoom_out">Zooming out</string>
+    <string name="log_drag_pct">Drag (%1$.0f, %2$.0f) → (%3$.0f, %4$.0f) sent: %5$s</string>
+    <string name="log_pinch_in">Two-finger zoom in (pinch in) sent: %1$s</string>
+    <string name="log_pinch_out">Two-finger zoom out (pinch out) sent: %1$s</string>
+    <string name="log_pinch_action">Pinch gesture sent: %1$s</string>
+    <string name="log_clipboard_copy_ok">Copied to clipboard: %1$s</string>
+    <string name="log_clipboard_copy_fail">Nothing to copy: %1$s</string>
+    <string name="log_clipboard_paste_ok">Pasted from the clipboard</string>
+    <string name="log_clipboard_paste_fail">No text field to paste into</string>
+    <string name="log_split_screen">Toggle split screen: %1$s</string>
+    <string name="log_screen_capture">Take screenshot: %1$s</string>
+    <string name="log_open_camera_ok">Camera app opened</string>
+    <string name="log_open_camera_fail">Could not open the camera: %1$s</string>
+    <string name="log_take_photo_shutter">Shutter tapped: %1$s</string>
+    <string name="log_take_photo_fallback">Shutter fallback tap sent: %1$s</string>
+    <string name="log_open_gallery_ok">Gallery opened</string>
+    <string name="log_open_gallery_fail">Could not open the gallery: %1$s</string>
+    <string name="log_search_map_ok">Opened Google Maps search for \"%1$s\" (%2$s)</string>
+    <string name="log_search_map_fail">Could not open map search for \"%1$s\": %2$s</string>
+    <string name="log_place_check_ok_fmt">Place check \"%1$s\" → %2$s</string>
+    <string name="log_place_check_fail_fmt">Place check \"%1$s\" failed (%2$s) → opening Google Maps instead</string>
+    <string name="place_check_pill_fmt">🍽️ %1$s · %2$s</string>
+    <string name="place_check_fallback_pill">🍽️ %1$s · opening Google Maps to check</string>
 </resources>

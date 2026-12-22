@@ -204,10 +204,15 @@ object AiRouter {
         val model = GeminiPrefs.getGroqModel(context)
         var effectiveQuery = query
         var transcriptForHeard: String? = null
+        var transcriptLanguage: String = ""
         val audio = query.audioWav
         if (audio != null && audio.isNotEmpty()) {
             val started = System.nanoTime()
-            val tr = GroqClient.transcribe(apiKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL)
+            // 0.6.0: 명령 언어가 auto 면 language 필드를 보내지 않아 Whisper 가 어떤 언어든 자동 감지합니다.
+            //        ko/ja/en 을 고르면 그 언어 힌트를 보강합니다.
+            val commandLang = GeminiPrefs.getCommandLanguage(context)
+            val languageHint = if (commandLang == GeminiPrefs.LANG_AUTO) "" else commandLang
+            val tr = GroqClient.transcribe(apiKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL, languageHint)
             val ms = (System.nanoTime() - started) / 1_000_000L
             if (!tr.ok || tr.text.isBlank()) {
                 val err = tr.error ?: context.getString(R.string.ai_error_unknown)
@@ -220,6 +225,7 @@ object AiRouter {
             }
             val transcript = tr.text.trim()
             transcriptForHeard = transcript
+            transcriptLanguage = tr.language.trim()
             VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, ms))
 
             // 0.5.7: 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 Groq 채팅 호출을 건너뛰고 즉시 실행합니다.
@@ -231,10 +237,19 @@ object AiRouter {
             }
 
             // 오디오 대신 받아쓴 글자를 질문 텍스트로 넣고 Groq 채팅으로 보냅니다.
+            // 0.6.0: Whisper 가 감지한 발화 언어를 함께 알려 주어 AI 가 그 언어로 답하게 합니다.
+            val detected = tr.language.trim()
+            val langLine = if (detected.isNotEmpty()) {
+                "Detected spoken language: $detected — answer in that same language and put \"$detected\" in \"lang\".\n"
+            } else {
+                ""
+            }
             val spokenPrompt = "The user's spoken words, transcribed from audio by speech recognition:\n\"$transcript\"\n" +
+                langLine +
                 "Use this as the user's question and put the transcribed words in \"heard\"."
             effectiveQuery = query.copy(
                 audioWav = null,
+                detectedLanguage = detected.ifEmpty { query.detectedLanguage },
                 questionText = if (query.questionText.isNullOrBlank()) {
                     spokenPrompt
                 } else {
@@ -248,6 +263,10 @@ object AiRouter {
         // 모델이 heard 를 비워 두었으면 받아쓴 말을 heard 로 채웁니다. (정지 명령 감지·자막 표시에 필요)
         if (out.heard.isBlank() && transcriptForHeard != null) {
             out = out.copy(heard = transcriptForHeard.take(200))
+        }
+        // 0.6.0: 모델이 lang 을 비워 두었으면 감지한 발화 언어로 채웁니다.
+        if (out.lang.isBlank() && transcriptLanguage.isNotEmpty()) {
+            out = out.copy(lang = transcriptLanguage)
         }
         return out
     }

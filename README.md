@@ -1,6 +1,8 @@
-# NoahVoice · 0.5.8 (조금만 스크롤 · 유튜브 광고 회피 · 새 점 행렬 런처 아이콘)
+# NoahVoice · 0.6.0 (Joyride 업그레이드 · 다국어 음성 · 카메라 가게/맛집 확인 · 감성 사진·영상 편집 · 새 보이스 오브 아이콘)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.0에서는 오브시디언→미드나이트 인디고 유리 배경에 아이스 화이트→시안→틸(#38BDF8→#2DD4BF)의 **빛나는 보이스 오브 링 + 음성 파형 리본**을 올린 새 적응형 런처 아이콘으로 완전히 바꾸고, 명령 언어 auto 일 때 Whisper 가 **한국어·일본어·영어·중국어·스페인어 등 어떤 언어든 자동 감지**해 그 언어 그대로 받아쓰고 답하게 했습니다(유튜브 재생 중에도 다른 언어·섞인 말 명령을 실행, 발화 중 미디어 duck 은 20초 자동 해제). 카메라로 비춘 **간판·메뉴·가게가 맛집인지 확인**(`check_place` Google Search 그라운딩 → 다이나믹 아일랜드 말풍선에 '가게명 · 평점/평판 요약', 실패 시 `search_map` 으로 Google Maps 자동 대체, `search_map` 은 geo: 인텐트 → 웹 지도 → 구글 검색 폴백)하고, 자율 재확인 루프를 **3턴→6턴**으로 늘려 Joyride 식 다단계 흐름(카메라→간판→지도→가게 확인 / 편집→필터→보정→저장 / 새 프로젝트→최근 영상 불러오기→자막 추가→잘라내기→재생)을 끝까지 마칩니다. 새 미세 조작 액션 `drag_pct`(350ms 정규화 좌표 드래그), `pinch_zoom`(두 손가락 핀치 인/아웃), `clipboard_copy`/`clipboard_paste`, `split_screen`, `screen_capture`, `open_camera`, `take_photo`, `open_gallery`, `open_map` 과 로컬 즉답 명령(분할 화면·화면 캡처·카메라 열어·구글 맵 열어·복사해·붙여넣어·줌인·줌아웃)을 추가했습니다.
+
 0.5.8에서는 유튜브에서 영상을 지나치지 않도록 **조금만 내리고 조금만 올리는 스크롤**(`scroll_down_small`·`scroll_up_small`, 화면 높이의 약 30%를 360ms 동안 천천히)을 더했고, 유튜브에서 **광고를 피해 일반 영상만 클릭**하도록 UI 트리의 스폰서 카드에 `[AD-SKIP]` 표시를 붙이고 Gemini·Groq 규칙을 강화했습니다. 앱 아이콘도 깊은 차콜 바탕에 에메랄드 점 행렬 이퀄라이저와 상태 점이 빛나는 적응형 벡터 아이콘으로 바꿨습니다.
 
 0.5.7에서는 말로 지시하면 누르는 자리로 **순간이동하는 커서**가 나타나고, 한국어·영어·일본어 음성 명령 인식을 한층 더 다듬었습니다. 화면을 조작할 때마다 작고 또렷한(세로 약 23dp) 흰색 화살표 커서가 목표 위치로 즉시 이동해 클릭 리플(14→32dp, 280ms)을 보여 주고, 스크롤("아래로 내려"·"위로 올려")은 시작점에서 손가락이 움직이는 방향을 따라 초록 궤적과 화살촉으로 미끄러져 방향을 한눈에 확인할 수 있습니다. 커서 창은 `FLAG_NOT_TOUCHABLE` 에 투명도 0.78 인 오버레이라 실제 터치나 접근성 제스처를 절대 가로막지 않고, 약 1.8초 뒤 부드럽게 사라집니다. 음성은 Groq Whisper 받아쓰기에 한국어 명령 힌트(유튜브·재생·일시정지·아래로 내려·위로 올려 등)를 넣어 더 정확해졌고, 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 AI 채팅 호출 없이 즉시 실행합니다(예: "유튜브 열어"→앱 열기, "아래로 내려"→`scroll_down`, "위로 올려"→`scroll_up`, "일시정지/멈춰/정지해"→`media_pause`, "재생해/틀어줘/계속 재생"→`media_play`). "유튜브 열어서 아래로 내려" 같은 복합 명령은 AI가 2턴으로 끝까지 처리하도록 규칙을 강화했습니다.
@@ -20,12 +22,22 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 16 / versionName 0.5.8**
+- 버전: **versionCode 17 / versionName 0.6.0**
 - 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
 - 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
 
 ---
+
+## 0.6.0 변경 사항 (Joyride 업그레이드 · 다국어 음성 · 카메라 가게/맛집 확인 · 감성 사진·영상 편집 · 새 보이스 오브 아이콘)
+
+- **새 런처 아이콘**: `ic_launcher_background.xml`(오브시디언→미드나이트 인디고 #0B1020→#141B34 + 시안/틸 오라 + 유리 광택), `ic_launcher_foreground.xml`(아이스 화이트→시안→틸 #F2FCFF→#38BDF8→#2DD4BF 그라데이션 보이스 오브 링 + 음성 파형 리본 + 하이라이트 점), `ic_launcher_monochrome.xml`. 모두 66dp 안전 영역 안. 미리보기 `downloads/NoahVoice-v060-icon-preview.png`.
+- **다국어 음성 인식**: `GroqClient.transcribe(apiKey, wav, model, languageHint)` — auto 면 `language` 필드를 보내지 않고 중립 다국어 프롬프트 + `response_format=verbose_json` 으로 감지 언어를 함께 받아옵니다(400 이면 json 재시도). ko/ja/en 은 언어별 프롬프트·language 고정. `AiRouter` 가 감지 언어를 `Query.detectedLanguage` 와 `Reply.lang` 에 넘기고, `GeminiPrefs.commandLanguageInstruction` 은 auto 일 때도 다국어 규칙을 돌려주며 명시 언어도 섞인 말을 허용합니다.
+- **카메라 가게 확인**: `GeminiClient.checkPlaceWithSearch(apiKey, model, storeName, lang)` (tools: [{"google_search": {}}], 실패 시 예외 없이 PlaceCheck(false)), `ActionExecutor.checkPlace` → 다이나믹 아일랜드 말풍선(`place_check_pill_fmt`)에 '🍽️ 가게명 · 평점/평판 요약', 실패 시 `searchMap` 자동 대체. 새 `search_map` / `open_map` 액션(geo: → https://www.google.com/maps/search → Google 검색).
+- **Joyride 6턴 루프**: `HandsFreeSessionManager.MAX_AUTONOMOUS_TURNS = 6`, 프롬프트도 6턴 안내. 발화 중 미디어 duck 은 `DUCK_WATCHDOG_MS = 20s` 자동 해제.
+- **새 액션**: `drag_pct`, `pinch_zoom`(VoicePilotAccessibilityService.pinchAt 두 손가락 스트로크), `clipboard_copy`, `clipboard_paste`, `split_screen`(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN), `screen_capture`(GLOBAL_ACTION_TAKE_SCREENSHOT), `open_camera`, `take_photo`, `open_gallery`, `open_map`. 모두 `CursorOverlay`(KIND_PINCH 포함)로 보입니다.
+- **로컬 즉답**: `LocalCommandMatcher` 에 분할 화면·화면 캡처·카메라 열어·구글 맵 열어·복사해·붙여넣어·줌인(확대)·줌아웃(축소) 추가, `Spec.exactJson`/`label` 지원.
+- **감성 사진·영상 편집**: `GeminiClient` 시스템 프롬프트·`GroqClient` 노트·`releases/config.json` `extraPromptRules` 에 보정 슬라이더(drag_pct)·CapCut/Edits/InShot/Samsung Studio 단계·자막/스티커 6~8% 미세 이동·화면 번역/요약 규칙 추가.
 
 ## 0.5.8 변경 사항 (조금만 스크롤 · 유튜브 광고 회피 · 새 점 행렬 런처 아이콘)
 
