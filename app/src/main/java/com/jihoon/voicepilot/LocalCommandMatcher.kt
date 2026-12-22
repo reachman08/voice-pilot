@@ -63,6 +63,8 @@ object LocalCommandMatcher {
     private val MEDIA_PAUSE = Spec("media_pause", R.string.fp_speech_media_pause)
     private val MEDIA_NEXT = Spec("media_next", R.string.fp_speech_media_next)
     private val MEDIA_PREV = Spec("media_previous", R.string.fp_speech_media_prev)
+    // 0.6.2: 광고 건너뛰기 — AppContextProfile 이 화면의 Skip 버튼/프로필별 대체 동작을 처리합니다.
+    private val SKIP_AD = Spec("skip_ad", R.string.fp_speech_skip_ad)
     private val VOLUME_UP = Spec("volume_up", R.string.fp_speech_volume_up)
     private val VOLUME_DOWN = Spec("volume_down", R.string.fp_speech_volume_down)
     private val VOLUME_MUTE = Spec("volume_mute", R.string.fp_speech_volume_mute)
@@ -305,8 +307,15 @@ object LocalCommandMatcher {
             "이어서", "이어 재생", "틀어", "다시 틀어", "다시 재생", "플레이", "영상 틀어",
             "비디오 재생", "노래 재생", "음악 재생", "재생시켜", "계속 틀어", "이어서 틀어",
             "다시 시작", "돌려",
+            // 0.6.2: 숏폼 피드(쇼츠·릴스·틱톡) 재생
+            "쇼츠 재생", "쇼츠 플레이", "쇼츠 다시 틀어", "쇼츠 계속 재생", "쇼츠 이어서",
+            "숏츠 재생", "유튜브 쇼츠 재생", "릴스 재생", "릴스 플레이", "릴스 다시 틀어",
+            "틱톡 재생", "틱톡 플레이",
             "再生", "再生して", "続きを再生", "再生を開始", "プレイ", "再開",
-            "play", "resume", "play video", "play it", "start playback", "continue", "resume video", "play again"
+            "ショート 再生", "ショート再生", "リール 再生", "リール再生",
+            "play", "resume", "play video", "play it", "start playback", "continue", "resume video", "play again",
+            "shorts play", "play shorts", "play the shorts", "resume shorts", "reels play", "play reels",
+            "play reel", "tiktok play", "play tiktok"
         )
 
         // 일시정지 (핸즈프리 종료가 아닙니다!)
@@ -315,18 +324,40 @@ object LocalCommandMatcher {
             "일시정지", "일시 정지", "잠깐 멈춰", "잠깐만 멈춰", "잠시 멈춰", "잠시만 멈춰", "영상 멈춰", "멈춰", "멈춤",
             "정지", "중지", "영상 정지", "재생 멈춰", "재생 정지", "스톱", "스탑",
             "일시 멈춤", "비디오 멈춰", "영상 일시정지", "잠깐 정지", "잠깐 스톱", "영상 정지해",
+            // 0.6.2: 숏폼 피드(쇼츠·릴스·틱톡) 일시정지
+            "쇼츠 일시정지", "쇼츠 일시 정지", "쇼츠 멈춰", "쇼츠 멈춰줘", "쇼츠 정지", "쇼츠 스톱", "쇼츠 스탑",
+            "쇼츠 영상 멈춰", "쇼츠 영상 일시정지", "숏츠 일시정지", "숏츠 멈춰", "숏츠 정지",
+            "유튜브 쇼츠 일시정지", "유튜브 쇼츠 멈춰", "유튜브 쇼츠 정지",
+            "릴스 일시정지", "릴스 멈춰", "릴스 정지", "인스타 릴스 멈춰", "인스타 릴스 일시정지",
+            "틱톡 일시정지", "틱톡 멈춰", "틱톡 정지",
             "一時停止", "一時停止して", "止めて", "とめて", "停止", "停止して", "ポーズ",
             "再生停止", "ストップ",
-            "pause", "pause video", "pause it", "stop video", "stop playback", "freeze"
+            "ショート 一時停止", "ショートを一時停止", "ショート停止", "ショートを止めて", "ショート ポーズ",
+            "リール 一時停止", "リール停止", "リールを止めて",
+            "pause", "pause video", "pause it", "stop video", "stop playback", "freeze",
+            "shorts pause", "pause shorts", "pause the shorts", "pause this short", "stop shorts",
+            "shorts stop", "pause short", "reels pause", "pause reels", "pause reel", "tiktok pause",
+            "pause tiktok", "pause the reel"
         )
 
-        // 다음 영상 / 다음 곡
+        // 0.6.2: 광고 건너뛰기 / 스킵 — 화면의 건너뛰기·Skip 버튼을 누르고, 없으면 프로필별 대체 동작
+        add(
+            SKIP_AD,
+            "광고 건너뛰기", "광고 건너뛰어", "광고를 건너뛰어", "광고 건너뛰어줘", "광고 건너뛰기 해줘",
+            "광고 스킵", "광고스킵", "광고 스킵해", "광고 스킵해줘", "광고 넘기기", "광고 넘어가", "광고 건너",
+            "건너뛰기", "건너뛰어", "건너뛰어줘", "건너 뛰어", "스킵", "스킵해", "스킵해줘", "스킵 해줘",
+            "広告をスキップ", "広告スキップ", "スキップ", "スキップして", "広告を飛ばして",
+            "跳过广告", "跳過廣告", "跳过", "跳過",
+            "skip", "skip ad", "skip ads", "skip ad please", "skip it", "skip this ad", "skip advertisement"
+        )
+
+        // 다음 영상 / 다음 곡 (0.6.2: "스킵·건너뛰기·skip·スキップ" 은 광고 건너뛰기(skip_ad)로 이동)
         add(
             MEDIA_NEXT,
             "다음 영상", "다음 곡", "다음 노래", "다음 거", "다음 동영상", "다음 트랙",
-            "다음 영상 틀어", "다음 곡 틀어", "다음 노래 틀어", "넥스트", "스킵", "건너뛰기", "건너뛰어",
-            "次の曲", "次の動画", "次の映像", "次へ", "次", "スキップ", "次の",
-            "next", "next video", "next track", "next song", "skip", "skip to next"
+            "다음 영상 틀어", "다음 곡 틀어", "다음 노래 틀어", "넥스트",
+            "次の曲", "次の動画", "次の映像", "次へ", "次", "次の",
+            "next", "next video", "next track", "next song", "skip to next"
         )
 
         // 이전 영상 / 이전 곡

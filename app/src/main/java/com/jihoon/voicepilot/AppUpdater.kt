@@ -28,7 +28,7 @@ object AppUpdater {
     private const val PREFS_NAME = "voicepilot_updater"
     private const val KEY_PENDING_APK = "pending_apk_path"
     private const val APK_DIR_NAME = "apk"
-    private const val APK_FILE_NAME = "VoicePilot-update.apk"
+    private const val APK_FILE_NAME = "NoahVoice-update.apk"
 
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000

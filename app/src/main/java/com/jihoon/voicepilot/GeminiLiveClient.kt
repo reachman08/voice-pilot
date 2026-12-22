@@ -594,6 +594,17 @@ class GeminiLiveClient(
                 null
             )
         )
+        // 0.6.2: 광고 건너뛰기 — 화면의 Skip/건너뛰기 버튼을 누르고, 없으면 프로필별 대체 동작
+        declarations.put(
+            declaration(
+                "skip_ad",
+                "Skip a video ad: taps the visible Skip / 건너뛰기 / スキップ button first; if none is visible it falls " +
+                    "back by app profile (Shorts/Reels/TikTok swipe up to the next video, YouTube fast-forwards, others next media key). " +
+                    "Phrases: \"광고 건너뛰기\", \"광고 스킵\", \"스킵\", \"건너뛰기\", \"skip ad\", \"skip\", \"スキップ\", \"広告をスキップ\".",
+                JSONObject(),
+                null
+            )
+        )
         declarations.put(
             declaration(
                 "volume_up",
@@ -833,6 +844,8 @@ class GeminiLiveClient(
             "media_toggle" -> JSONObject().put("action", "media_toggle")
             "media_next" -> JSONObject().put("action", "media_next")
             "media_previous" -> JSONObject().put("action", "media_previous")
+            // 0.6.2: 광고 건너뛰기 툴 → ActionExecutor.skip_ad (프로필별 처리)
+            "skip_ad" -> JSONObject().put("action", "skip_ad")
             "volume_up" -> JSONObject().put("action", "volume_up")
             "volume_down" -> JSONObject().put("action", "volume_down")
             "volume_mute" -> JSONObject().put("action", "volume_mute")
@@ -869,10 +882,21 @@ class GeminiLiveClient(
         }
         if (ui.isBlank()) return
         val clipped = ui.take(MAX_UI_TREE_CHARS)
+        // 0.6.2: 지금 앱의 [AppProfile: …] 안내 줄을 UI 트리와 함께 보내 Live 모델도 앱 종류에 맞게 동작하게 합니다.
+        val profileLine = try {
+            AppContextProfileClassifier.promptLine()
+        } catch (e: Exception) {
+            ""
+        }
+        val treeText = if (profileLine.isNotEmpty()) {
+            "Current screen UI tree (buttons, text, bounds):\n$clipped\n\n$profileLine"
+        } else {
+            "Current screen UI tree (buttons, text, bounds):\n$clipped"
+        }
         val message = JSONObject()
             .put(
                 "realtimeInput",
-                JSONObject().put("text", "Current screen UI tree (buttons, text, bounds):\n$clipped")
+                JSONObject().put("text", treeText)
             )
             .toString()
         sendJson(message)

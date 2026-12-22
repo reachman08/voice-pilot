@@ -121,14 +121,51 @@ object AiRouter {
             }
         }
 
+        // 0.6.2: 음성 입력이면 선택한 모드(AUTO_ALTERNATE · FAILOVER_GEMINI_FIRST · GEMINI_ONLY · GROQ_ONLY)와
+        //        상관없이 Groq 키가 있을 때 Whisper 로 먼저 받아씁니다. (약 0.25~0.4초)
+        //        받아쓴 말이 "일시정지"·"쇼츠 멈춰"·"스킵" 같은 단일 명령이면 AI 채팅을 건너뛰고 즉시 실행하고,
+        //        아니면 그 받아쓴 글자를 선택된 제공자(Gemini 또는 Groq)에게 그대로 넘깁니다.
+        var preTranscript: GroqClient.Transcription? = null
+        val audio = query.audioWav
+        if (audio != null && audio.isNotEmpty() && query.loopTurn <= 1 && GeminiPrefs.hasGroqApiKey(context)) {
+            val groqKey = GeminiPrefs.getGroqApiKey(context)
+            val commandLang = GeminiPrefs.getCommandLanguage(context)
+            val languageHint = if (commandLang == GeminiPrefs.LANG_AUTO) "" else commandLang
+            val started = System.nanoTime()
+            val tr = try {
+                GroqClient.transcribe(groqKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL, languageHint)
+            } catch (e: Exception) {
+                GroqClient.Transcription(false, error = e.message ?: e.javaClass.simpleName)
+            }
+            val preMs = (System.nanoTime() - started) / 1_000_000L
+            if (tr.ok && tr.text.isNotBlank()) {
+                val transcript = tr.text.trim()
+                preTranscript = tr
+                VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, preMs))
+                val fast = LocalCommandMatcher.match(transcript, context)
+                if (fast != null) {
+                    VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, preMs))
+                    return fastPathReply(fast, transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                }
+            } else {
+                // 받아쓰기를 못 해도 계속 진행합니다. (Gemini 는 오디오를 직접 들을 수 있고, Groq 차례면 아래에서 한 번 더 시도합니다.)
+                VoicePilotLog.add(
+                    context.getString(
+                        R.string.log_groq_transcribe_fail_fmt,
+                        tr.error ?: context.getString(R.string.ai_error_unknown)
+                    )
+                )
+            }
+        }
+
         var lastError = context.getString(R.string.ai_error_unknown)
         var lastProvider = order.firstOrNull() ?: PROVIDER_GEMINI
         var lastModel = ""
         for ((index, provider) in order.withIndex()) {
             val started = System.nanoTime()
             val result = when (provider) {
-                PROVIDER_GROQ -> askGroq(context, query)
-                else -> askGemini(context, query)
+                PROVIDER_GROQ -> askGroq(context, query, preTranscript)
+                else -> askGemini(context, queryWithTranscript(query, preTranscript))
             }
             val elapsedMs = (System.nanoTime() - started) / 1_000_000L
             if (result.ok) {
@@ -186,6 +223,19 @@ object AiRouter {
 
     // ------------------------------------------------------------------ 제공자별 실행
 
+    /** 0.6.2: Whisper 로 미리 받아쓴 말을 Gemini 질문 글에 참고용으로 붙여 줍니다. (오디오는 그대로 함께 보냅니다.) */
+    private fun queryWithTranscript(query: GeminiClient.Query, tr: GroqClient.Transcription?): GeminiClient.Query {
+        if (tr == null || !tr.ok || tr.text.isBlank()) return query
+        val transcript = tr.text.trim()
+        val detected = tr.language.trim()
+        val spoken = "Speech-recognition transcript of the audio (for reference; it may contain small recognition errors): \"$transcript\""
+        val qt = if (query.questionText.isNullOrBlank()) spoken else query.questionText.trim() + "\n" + spoken
+        return query.copy(
+            questionText = qt,
+            detectedLanguage = detected.ifEmpty { query.detectedLanguage }
+        )
+    }
+
     private fun askGemini(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
         val apiKey = GeminiPrefs.getApiKey(context)
         if (apiKey.isEmpty()) {
@@ -196,7 +246,11 @@ object AiRouter {
         return if (reply.ok) reply.copy(model = model) else reply.copy(model = model)
     }
 
-    private fun askGroq(context: Context, query: GeminiClient.Query): GeminiClient.Reply {
+    private fun askGroq(
+        context: Context,
+        query: GeminiClient.Query,
+        pre: GroqClient.Transcription? = null
+    ): GeminiClient.Reply {
         val apiKey = GeminiPrefs.getGroqApiKey(context)
         if (apiKey.isEmpty()) {
             return GeminiClient.Reply(false, error = context.getString(R.string.ai_error_missing_groq_key))
@@ -206,16 +260,19 @@ object AiRouter {
         var transcriptForHeard: String? = null
         var transcriptLanguage: String = ""
         val audio = query.audioWav
-        if (audio != null && audio.isNotEmpty()) {
+        // 0.6.2: routeBlocking 이 Whisper 로 이미 받아쓴 결과(pre)가 있으면 다시 받아쓰지 않고 그대로 씁니다.
+        val tr: GroqClient.Transcription? = if (pre != null && pre.ok && pre.text.isNotBlank()) {
+            pre
+        } else if (audio != null && audio.isNotEmpty()) {
             val started = System.nanoTime()
             // 0.6.0: 명령 언어가 auto 면 language 필드를 보내지 않아 Whisper 가 어떤 언어든 자동 감지합니다.
             //        ko/ja/en 을 고르면 그 언어 힌트를 보강합니다.
             val commandLang = GeminiPrefs.getCommandLanguage(context)
             val languageHint = if (commandLang == GeminiPrefs.LANG_AUTO) "" else commandLang
-            val tr = GroqClient.transcribe(apiKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL, languageHint)
+            val fresh = GroqClient.transcribe(apiKey, audio, GeminiPrefs.GROQ_WHISPER_MODEL, languageHint)
             val ms = (System.nanoTime() - started) / 1_000_000L
-            if (!tr.ok || tr.text.isBlank()) {
-                val err = tr.error ?: context.getString(R.string.ai_error_unknown)
+            if (!fresh.ok || fresh.text.isBlank()) {
+                val err = fresh.error ?: context.getString(R.string.ai_error_unknown)
                 VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fail_fmt, err))
                 return GeminiClient.Reply(
                     false,
@@ -223,19 +280,24 @@ object AiRouter {
                     model = model
                 )
             }
+            VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, fresh.text.trim().length, ms))
+            fresh
+        } else {
+            null
+        }
+        if (tr != null) {
             val transcript = tr.text.trim()
             transcriptForHeard = transcript
             transcriptLanguage = tr.language.trim()
-            VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, ms))
-
             // 0.5.7: 받아쓴 말이 단순한 명령 하나와 정확히 맞으면 Groq 채팅 호출을 건너뛰고 즉시 실행합니다.
-            //       (Whisper 받아쓰기 값만으로 약 0.4초대 즉답 · 복합 명령은 그대로 채팅으로 넘어갑니다.)
-            val fast = LocalCommandMatcher.match(transcript, context)
-            if (fast != null) {
-                VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, ms))
-                return fastPathReply(fast, transcript, PROVIDER_GROQ)
+            //       (0.6.2: routeBlocking 에서 이미 확인한 pre 결과면 여기서는 다시 확인하지 않습니다.)
+            if (pre == null) {
+                val fast = LocalCommandMatcher.match(transcript, context)
+                if (fast != null) {
+                    VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, fast.label, 0L))
+                    return fastPathReply(fast, transcript, PROVIDER_GROQ)
+                }
             }
-
             // 오디오 대신 받아쓴 글자를 질문 텍스트로 넣고 Groq 채팅으로 보냅니다.
             // 0.6.0: Whisper 가 감지한 발화 언어를 함께 알려 주어 AI 가 그 언어로 답하게 합니다.
             val detected = tr.language.trim()

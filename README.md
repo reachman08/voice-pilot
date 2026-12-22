@@ -1,6 +1,7 @@
-# NoahVoice · 0.6.1 (슬림 다이나믹 아일랜드 · 카메라 펀치홀 바로 아래 초슬림 블랙 응답 알약)
+# NoahVoice · 0.6.2 (앱별 맞춤 동작 · 쇼츠·릴스·틱톡 일시정지/스킵 · Whisper 우선 즉답 · 더 얇아진 다이나믹 아일랜드)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **NoahVoice**(예전 이름 VoicePilot)입니다.
+0.6.2에서는 **앱마다 특성에 맞게 동작**하도록 `AppContextProfile` 이 지금 화면의 앱을 자동으로 분류합니다. **YouTube Shorts·Instagram Reels·TikTok**(세로 숏폼 피드)에서는 "일시정지"·"재생"이 영상 가운데를 직접 탭하고(누르는 자리에 커서 표시), "다음 영상"은 위로 스와이프, "이전 영상"은 아래로 스와이프하며, "광고 건너뛰기"는 화면의 건너뛰기/Skip 버튼을 먼저 찾아 누릅니다. **일반 YouTube 동영상**은 OS 미디어 키로 재생/일시정지하고 광고 건너뛰기는 "건너뛰기·Skip·スキップ" 버튼을 먼저 찾아 누르며(없으면 10초 빨리감기), **Spotify·YouTube Music·Apple Music·Samsung Music·MelOn·Genie·LINE Music·팟캐스트**는 OS 미디어 키로 재생/일시정지·다음/이전을 하고(화면 꺼짐도 동작), 그 밖의 앱은 화면에 맞는 일반 동작을 하며 AI 프롬프트에 `[AppProfile: GENERAL_APP]` 안내를 붙입니다. 또한 Gemini·Groq 모드와 상관없이 **Groq Whisper 로 먼저 받아써** "일시정지"·"쇼츠 멈춰"·"스킵" 같은 단순 명령을 0.5초 안팎에 즉시 실행하고(받아쓴 말이 명령이 아니면 Gemini/Groq 로 그대로 전달), 다이나믹 아일랜드 응답 알약은 한 줄 **24dp** · 화면 폭 **88%** · **11sp** · 최대 **2줄** · 순수 피치 블랙(#000000) · 카메라 구멍 아래 끝 + 2dp 로 더 얇아졌습니다. 앱·알림·접근성 서비스 이름은 모두 **NoahVoice** 이고, APK 파일 이름도 `NoahVoice-app-debug.apk` 로 제공합니다(기존 `VoicePilot-app-debug.apk` 링크도 계속 유효).
 0.6.1에서는 화면 맨 위 응답 말풍선인 **다이나믹 아일랜드 알약을 아이폰처럼 초슬림**으로 다듬었습니다. 순수 피치 블랙(#000000) 몸통에 눈에 띄지 않을 만큼 옅은 헤어라인(#14FFFFFF)만 남기고, 전면 카메라 펀치홀 **바로 아래(구멍 아래 끝 + 2.5dp)**에 상태 표시줄과 나란히 바짝 붙입니다. 한 줄 답변은 높이 30dp 안팎의 납작한 반원 알약(좌우 여백 12dp · 6dp 상태 점 · 아주 작은 한 글자 제공자 표시 G/Q · 12sp 흰색 글자)이고, 두세 줄 답변은 화면 폭 84%까지 부드럽게 넓어지며 위아래 6dp 여백만 남기고 꼭 필요한 만큼만 커집니다(최대 3줄). 카메라 구멍 점에서 알약으로 감속 스프링처럼 쏙 커지고, 닫힐 때는 카메라 구멍 쪽으로 빨려 들어갑니다(프레임마다 레이아웃 갱신 없이 다시 그리기만).
 
 0.6.0에서는 오브시디언→미드나이트 인디고 유리 배경에 아이스 화이트→시안→틸(#38BDF8→#2DD4BF)의 **빛나는 보이스 오브 링 + 음성 파형 리본**을 올린 새 적응형 런처 아이콘으로 완전히 바꾸고, 명령 언어 auto 일 때 Whisper 가 **한국어·일본어·영어·중국어·스페인어 등 어떤 언어든 자동 감지**해 그 언어 그대로 받아쓰고 답하게 했습니다(유튜브 재생 중에도 다른 언어·섞인 말 명령을 실행, 발화 중 미디어 duck 은 20초 자동 해제). 카메라로 비춘 **간판·메뉴·가게가 맛집인지 확인**(`check_place` Google Search 그라운딩 → 다이나믹 아일랜드 말풍선에 '가게명 · 평점/평판 요약', 실패 시 `search_map` 으로 Google Maps 자동 대체, `search_map` 은 geo: 인텐트 → 웹 지도 → 구글 검색 폴백)하고, 자율 재확인 루프를 **3턴→6턴**으로 늘려 Joyride 식 다단계 흐름(카메라→간판→지도→가게 확인 / 편집→필터→보정→저장 / 새 프로젝트→최근 영상 불러오기→자막 추가→잘라내기→재생)을 끝까지 마칩니다. 새 미세 조작 액션 `drag_pct`(350ms 정규화 좌표 드래그), `pinch_zoom`(두 손가락 핀치 인/아웃), `clipboard_copy`/`clipboard_paste`, `split_screen`, `screen_capture`, `open_camera`, `take_photo`, `open_gallery`, `open_map` 과 로컬 즉답 명령(분할 화면·화면 캡처·카메라 열어·구글 맵 열어·복사해·붙여넣어·줌인·줌아웃)을 추가했습니다.
@@ -24,10 +25,26 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 18 / versionName 0.6.1**
-- 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일 이름도 `releases/VoicePilot-app-debug.apk` 그대로 유지)
-- 최신 APK 바로 받기: [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk)
+- 버전: **versionCode 19 / versionName 0.6.2**
+- 앱 이름: **NoahVoice** (패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/NoahVoice-app-debug.apk` 와 `releases/VoicePilot-app-debug.apk` 둘 다 같은 파일로 제공)
+- 최신 APK 바로 받기: [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.6.2 변경 사항 (앱별 맞춤 동작 · 쇼츠·릴스·틱톡 일시정지/스킵 · Whisper 우선 즉답 · 더 얇아진 다이나믹 아일랜드)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 앱 종류 자동 분류 | `AppContextProfile.kt` (신규) | `AppContextProfile` enum — `YOUTUBE_SHORTS`, `YOUTUBE_VIDEO`, `INSTAGRAM_REELS`, `TIKTOK`, `MUSIC_AUDIO`, `GENERAL_APP`. 포그라운드 패키지 + 접근성 UI 표시("Shorts/쇼츠", "리믹스/Remix", "사운드/Sound/원본 오디오", 화면 오른쪽(x≥65%) 세로 액션바의 좋아요·싫어요·댓글·공유, Reels/릴스/リール 표시 등)로 판별합니다. 일반 YouTube 좋아요 줄(왼쪽 아래 가로 배치)과 Shorts/Reels 를 구분합니다. |
+| 쇼츠·릴스·틱톡 동작 | `ActionExecutor.kt` | `media_pause` / `media_play` / `media_toggle` → 영상 가운데 `(500, 450)` 탭 + `CursorOverlay` 커서. `media_next` → 위로 스와이프(다음 영상), `media_previous` → 아래로 스와이프(이전 영상). |
+| 일반 YouTube + 광고 건너뛰기 | `ActionExecutor.kt`, `LocalCommandMatcher.kt` | `media_pause` / `media_play` 는 OS 미디어 키. 새 `skip_ad` 액션: 화면에서 "광고 건너뛰기 / 건너뛰기 / Skip Ad / Skip / 스킵 / スキップ …" 노드를 찾아 `click_text` 로 누르고, 없으면 YouTube 는 오른쪽 두 번 탭(10초 빨리감기), 세로 피드는 위로 스와이프(다음 영상), 그 밖은 `KEYCODE_MEDIA_NEXT`. 로컬 즉답 문구에도 "광고 건너뛰기·광고 스킵·스킵·건너뛰기·skip·skip ad·스킵·スキップ·広告をスキップ" 추가. |
+| 음악·팟캐스트 앱 | `AppContextProfile.kt` | Spotify·YouTube Music·Apple Music·Samsung Music·MelOn·Genie·LINE Music·Podcasts 등은 `MUSIC_AUDIO` — 재생/일시정지/다음/이전 모두 OS 미디어 키(화면 꺼짐·잠금 상태도 동작). |
+| AI 프롬프트에 앱 안내 | `GeminiClient.kt`, `GroqClient.kt`, `GeminiLiveClient.kt` | 질문 글에 `[AppProfile: <NAME>]` 안내 줄을 붙여 Gemini·Groq·Live 모델이 지금 앱에 맞는 액션을 고르게 합니다. `skip_ad` 액션·툴을 시스템 프롬프트와 Live 툴 목록에 추가. |
+| Whisper 우선 즉답 | `AiRouter.kt` | 음성 입력이면 모드(AUTO_ALTERNATE·FAILOVER_GEMINI_FIRST·GEMINI_ONLY·GROQ_ONLY)와 상관없이 Groq 키가 있을 때 `GroqClient.transcribe()` 로 먼저 받아씁니다. `LocalCommandMatcher` 가 단일 명령을 찾으면 채팅 완성 호출 없이 즉시 실행(약 0.3~0.5초), 아니면 받아쓴 글자를 Gemini 질문에 참고용으로 붙이거나 Groq 채팅에 그대로 넘깁니다(중복 받아쓰기 없음). |
+| 더 얇아진 다이나믹 아일랜드 | `IslandReplyOverlay.kt` | 한 줄 높이 **24dp**, 위아래 여백 **3.5dp**, 좌우 **10dp**, **5dp 상태 점**, **8.5sp** G/Q, **11sp** 흰색 글자(sans-serif-medium, 줄 간격 1.05), 최대 **2줄** 말줄임, 최대 폭 **화면의 88%**, 순수 피치 블랙(#000000) + 옅은 헤어라인(#10FFFFFF 0.5dp), 전면 카메라 구멍 아래 끝 + **2dp**. 그림자 1.2dp. |
+| 앱 이름 NoahVoice | `AppUpdater.kt`, `releases/` | 내려받는 업데이트 APK 이름을 `NoahVoice-update.apk` 로 바꾸고, `releases/NoahVoice-app-debug.apk` 로도 배포합니다. 앱 이름·알림·접근성 서비스 라벨은 모든 언어에서 `NoahVoice` (아래 이름 점검 참고). |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json` | `versionCode 19`, `versionName "0.6.2"`. v0.6.1과 같은 로컬 디버그 서명 키라 그대로 덮어쓰기 설치됩니다. `vadSilenceMs` 750·`fallbackModels` 유지, `extraPromptRules` 에 0.6.2 프로필·skip_ad 규칙 추가. |
 
 ---
 

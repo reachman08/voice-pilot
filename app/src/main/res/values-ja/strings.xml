@@ -449,6 +449,11 @@
     <!-- 4.3 · 画面オフ・ロック中でも動くメディアと音量の操作 -->
     <string name="log_media_no_audio">メディア操作に失敗：オーディオサービスが見つかりません</string>
     <string name="log_media_failed_fmt">メディア操作に失敗：%1$s</string>
+    <string name="log_feed_center_tap">[%1$s] 動画の中央をタップして一時停止/再生</string>
+    <string name="log_feed_next">[%1$s] 上にスワイプ → 次の動画</string>
+    <string name="log_feed_prev">[%1$s] 下にスワイプ → 前の動画</string>
+    <string name="log_skip_ad_button_ok">広告スキップ：&quot;%1$s&quot; ボタンを押しました</string>
+    <string name="log_skip_ad_fallback">広告スキップ：スキップボタンがないため代わりの動作（%1$s）</string>
 
     <!-- 4.3 · 呼び出しワードモード（「ノア」） -->
     <string name="label_wake_word_mode">呼び出しワードモード（文の前に「ノア」を付けたときだけ反応）</string>
@@ -502,6 +507,7 @@
     <string name="fp_speech_media_pause">一時停止します</string>
     <string name="fp_speech_media_next">次に進みます</string>
     <string name="fp_speech_media_prev">前の動画に戻ります</string>
+    <string name="fp_speech_skip_ad">広告をスキップします</string>
     <string name="fp_speech_volume_up">音量を上げます</string>
     <string name="fp_speech_volume_down">音量を下げます</string>
     <string name="fp_speech_volume_mute">ミュートします</string>

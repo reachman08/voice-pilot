@@ -30,15 +30,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * NoahVoice 0.6.1: 전면 카메라 펀치홀 **바로 아래에 붙는** 초슬림 아이폰 다이나믹 아일랜드 풍 응답 알약입니다.
+ * NoahVoice 0.6.2: 전면 카메라 펀치홀 **바로 아래에 붙는** 초슬림 아이폰 다이나믹 아일랜드 풍 응답 알약입니다.
  *
- * - 색: 순수 피치 블랙(#000000). 흐린 회색 기운 없이, 아주 옅은 헤어라인(#14FFFFFF, 0.75dp)만 두릅니다.
- * - 모양: 위아래가 반원인 알약(단일 줄은 cornerRadius = 높이/2, 여러 줄은 min(24dp, 높이/2)).
- * - 위치: `DisplayCutout.boundingRects` 의 전면 카메라 구멍 **아래 끝 + 2.5dp** 에서 시작해
+ * - 색: 순수 피치 블랙(#000000). 흐린 회색 기운 없이, 거의 안 보이는 헤어라인(#10FFFFFF, 0.5dp)만 두릅니다.
+ * - 모양: 위아래가 반원인 알약(단일 줄은 cornerRadius = 높이/2, 여러 줄은 min(16dp, 높이/2)).
+ * - 위치: `DisplayCutout.boundingRects` 의 전면 카메라 구멍 **아래 끝 + 2dp** 에서 시작해
  *   렌즈를 가리지 않고 상태 표시줄 바로 밑에 납작하게 붙습니다. 컷아웃이 없으면 상태 표시줄 아래에 붙습니다.
- * - 크기: 한 줄은 높이 30dp 안팎, 좌우 여백 12dp, 6dp 상태 점 + 아주 작은 한 글자 제공자 표시(G/Q) +
- *   12sp 흰색 글자. 두세 줄이면 최대 화면 폭의 84%까지 부드럽게 넓어지고, 위아래 여백 6dp로 꽉 차게
- *   (빈 공간 없이) 커집니다.
+ * - 크기: 한 줄은 높이 **24dp** (위아래 여백 3.5dp), 좌우 여백 10dp, **5dp 상태 점** + 아주 작은 한 글자
+ *   제공자 표시(G/Q, 8.5sp) + **11sp 흰색 글자**. 두 줄이면 최대 화면 폭의 **88%**까지 넓어지고,
+ *   최대 2줄에서 말줄임(더 이상 두꺼워지지 않음)으로 위아래 여백 3.5dp만 남기고 꼭 필요한 만큼만 커집니다.
  * - 등장: 카메라 구멍 크기의 점에서 알약으로 **쏙 커지고**, 사라짐: 알약이 카메라 구멍 쪽으로
  *   **빨려 들어가듯** 줄어듭니다. 애니메이션 프레임마다 `requestLayout()` / `updateViewLayout()` 는 한 번도
  *   부르지 않고 `postInvalidateOnAnimation()` 만 사용합니다.
@@ -57,31 +57,33 @@ class IslandReplyOverlay(
 
         /** 0.6.1: 순수 피치 블랙 */
         private const val FILL_COLOR = 0xFF000000.toInt()
-        /** 0.6.1: 눈에 띄지 않을 만큼 옅은 헤어라인 테두리 */
-        private const val HAIRLINE_COLOR = 0x14FFFFFF
+        /** 0.6.2: 거의 보이지 않을 만큼 옅은 헤어라인 테두리 */
+        private const val HAIRLINE_COLOR = 0x10FFFFFF
         private const val GLYPH_COLOR = 0x8CFFFFFF.toInt()
         private const val TEXT_COLOR = 0xFFFFFFFF.toInt()
 
-        private const val MAX_TEXT_LINES = 3
+        /** 0.6.2: 최대 2줄 + 말줄임 — 3~4줄 두꺼운 상자로 부풀지 않게 */
+        private const val MAX_TEXT_LINES = 2
         private const val BASE_SHOW_MS = 8_000L
         private const val MAX_SHOW_MS = 12_000L
         private const val EMERGE_MS = 300L
         private const val HIDE_MS = 220L
         private const val RETARGET_MS = 170L
 
-        private const val COMPACT_HEIGHT_DP = 30f
-        private const val PAD_H_DP = 12f
-        private const val PAD_V_DP = 6f
-        private const val DOT_DP = 6f
-        private const val DOT_GAP_DP = 6f
-        private const val GLYPH_GAP_DP = 4f
-        private const val TEXT_SP = 12f
-        private const val GLYPH_SP = 9.5f
-        private const val MAX_PILL_WIDTH_PERCENT = 0.84f
-        private const val MIN_PILL_WIDTH_DP = 64f
-        private const val MULTILINE_CORNER_DP = 24f
-        private const val LENS_GAP_DP = 2.5f
-        private const val HALO_DP = 3f
+        /** 0.6.2: 한 줄 높이 24dp · 위아래 3.5dp · 좌우 10dp · 5dp 점 · 11sp 글자 · 폭 88% · 2줄 */
+        private const val COMPACT_HEIGHT_DP = 24f
+        private const val PAD_H_DP = 10f
+        private const val PAD_V_DP = 3.5f
+        private const val DOT_DP = 5f
+        private const val DOT_GAP_DP = 5f
+        private const val GLYPH_GAP_DP = 3.5f
+        private const val TEXT_SP = 11f
+        private const val GLYPH_SP = 8.5f
+        private const val MAX_PILL_WIDTH_PERCENT = 0.88f
+        private const val MIN_PILL_WIDTH_DP = 56f
+        private const val MULTILINE_CORNER_DP = 16f
+        private const val LENS_GAP_DP = 2f
+        private const val HALO_DP = 2f
         private const val FALLBACK_STATUS_BAR_DP = 24f
     }
 
@@ -449,7 +451,7 @@ class IslandReplyOverlay(
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = dp(0.75f)
+            strokeWidth = dp(0.5f)
         }
         private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -535,7 +537,7 @@ class IslandReplyOverlay(
             val layout = StaticLayout.Builder
                 .obtain(text, 0, text.length, bodyPaint, ceil(textMaxW).toInt())
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(0f, 1.15f)
+                .setLineSpacing(0f, 1.05f)
                 .setIncludePad(false)
                 .setMaxLines(MAX_TEXT_LINES)
                 .setEllipsize(TextUtils.TruncateAt.END)
@@ -552,7 +554,7 @@ class IslandReplyOverlay(
             )
             val textH = layout.height.toFloat()
             val multiline = layout.lineCount > 1
-            // 한 줄은 슬림하게 30dp 안팎, 여러 줄은 위아래 6dp 여백만 남기고 꼭 필요한 만큼만
+            // 0.6.2: 한 줄은 24dp 초슬림, 두 줄은 위아래 3.5dp 여백만 남기고 꼭 필요한 만큼만
             val pillH = if (multiline) {
                 ceil(textH + padV * 2f)
             } else {
@@ -733,9 +735,9 @@ class IslandReplyOverlay(
             val r = shapeRadius.coerceIn(0f, min(w, h) / 2f)
             pillRect.set(shapeLeft, shapeTop, shapeRight, shapeBottom)
 
-            // 1) 아주 옅은 부드러운 그림자 (아이폰 아일랜드처럼 가볍게만)
-            val shadow = dp(1.6f)
-            haloPaint.color = blackWithAlpha(0.20f * shapeAlpha)
+            // 1) 아주 옅은 부드러운 그림자 (아이폰 아일랜드처럼 가볍게만 — 두께감을 더하지 않게 1.2dp)
+            val shadow = dp(1.2f)
+            haloPaint.color = blackWithAlpha(0.16f * shapeAlpha)
             canvas.drawRoundRect(
                 pillRect.left - shadow, pillRect.top - shadow * 0.3f,
                 pillRect.right + shadow, pillRect.bottom + shadow * 1.2f,
@@ -779,7 +781,7 @@ class IslandReplyOverlay(
                     canvas.drawText(glyph, baseLeft + glyphX, baseTop + glyphBaseline, glyphPaint)
                 }
 
-                // 본문 글자 (12sp 흰색, 최대 3줄, 말줄임)
+                // 본문 글자 (11sp 흰색, 최대 2줄, 말줄임)
                 bodyPaint.color = withAlpha(TEXT_COLOR, a)
                 val bodySaved = canvas.save()
                 canvas.translate(baseLeft + textLeft, baseTop + textTop)

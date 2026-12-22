@@ -409,20 +409,118 @@ class ActionExecutor(
         }
     }
 
-    /** 4.3: 재생 / 재개 (KEYCODE_MEDIA_PLAY) */
-    fun mediaPlay(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+    /** 4.3 · 0.6.2: 재생/재개 — 숏폼 피드(쇼츠·릴스·틱톡)는 가운데 탭, 그 외는 KEYCODE_MEDIA_PLAY */
+    fun mediaPlay(): Boolean = mediaPlayPause(MediaKeyKind.PLAY)
 
-    /** 4.3: 일시정지 (KEYCODE_MEDIA_PAUSE) */
-    fun mediaPause(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+    /** 4.3 · 0.6.2: 일시정지 — 숏폼 피드(쇼츠·릴스·틱톡)는 가운데 탭, 그 외는 KEYCODE_MEDIA_PAUSE */
+    fun mediaPause(): Boolean = mediaPlayPause(MediaKeyKind.PAUSE)
 
-    /** 4.3: 재생/일시정지 토글 (KEYCODE_MEDIA_PLAY_PAUSE) */
-    fun mediaToggle(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+    /** 4.3 · 0.6.2: 재생/일시정지 토글 — 숏폼 피드는 가운데 탭 */
+    fun mediaToggle(): Boolean = mediaPlayPause(MediaKeyKind.TOGGLE)
 
-    /** 4.3: 다음 곡 / 다음 영상 (KEYCODE_MEDIA_NEXT) */
-    fun mediaNext(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    /** 0.6.2: 세로 숏폼 피드(쇼츠·릴스·틱톡)는 OS 미디어 키를 무시하므로 화면 가운데를 직접 탭하고,
+     * 그 밖의 앱(일반 유튜브·음악·화면 꺼짐)은 기존처럼 OS 미디어 키를 보냅니다. */
+    private enum class MediaKeyKind { PLAY, PAUSE, TOGGLE }
 
-    /** 4.3: 이전 곡 / 이전 영상 (KEYCODE_MEDIA_PREVIOUS) */
-    fun mediaPrevious(): Boolean = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    /** 0.6.2: 지금 화면의 앱 프로필 (접근성 서비스가 없으면 GENERAL_APP) */
+    private fun currentProfile(svc: VoicePilotAccessibilityService?): AppContextProfile =
+        try {
+            AppContextProfileClassifier.current(svc)
+        } catch (e: Exception) {
+            AppContextProfile.GENERAL_APP
+        }
+
+    private fun mediaPlayPause(kind: MediaKeyKind): Boolean {
+        val svc = service
+        val profile = currentProfile(svc)
+        if (svc != null && profile.isVerticalFeed) {
+            return tapFeedCenter(profile)
+        }
+        val keyCode = when (kind) {
+            MediaKeyKind.PLAY -> KeyEvent.KEYCODE_MEDIA_PLAY
+            MediaKeyKind.PAUSE -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            MediaKeyKind.TOGGLE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        return dispatchMediaKey(keyCode)
+    }
+
+    /** 0.6.2: 숏폼 피드 영상 가운데(500, 450)를 탭해 일시정지/재생합니다. 누르는 자리에 커서도 표시됩니다. */
+    private fun tapFeedCenter(profile: AppContextProfile): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val x = size.x * FEED_CENTER_X_PCT / 1000f
+        val y = size.y * FEED_CENTER_Y_PCT / 1000f
+        VoicePilotLog.add(appContext.getString(R.string.log_feed_center_tap, profile.displayName))
+        return clickAt(x, y)
+    }
+
+    /** 0.6.2: 세로 피드에서 위로 스와이프(toNext=true, 다음 영상) 또는 아래로 스와이프(이전 영상) */
+    private fun swipeFeed(profile: AppContextProfile, toNext: Boolean): Boolean {
+        val svc = service ?: return failNoAccessibility()
+        val size = svc.getScreenSize()
+        val cx = size.x / 2f
+        val fromY = size.y * if (toNext) FEED_SWIPE_BOTTOM_Y else FEED_SWIPE_TOP_Y
+        val toY = size.y * if (toNext) FEED_SWIPE_TOP_Y else FEED_SWIPE_BOTTOM_Y
+        val sent = svc.swipe(cx, fromY, cx, toY, FEED_SWIPE_MS)
+        showCursorSwipe(cx, fromY, cx, toY)
+        VoicePilotLog.add(
+            appContext.getString(if (toNext) R.string.log_feed_next else R.string.log_feed_prev, profile.displayName)
+        )
+        return sent
+    }
+
+    /** 4.3 · 0.6.2: 다음 곡 / 다음 영상 — 숏폼 피드는 위로 스와이프, 그 외는 KEYCODE_MEDIA_NEXT */
+    fun mediaNext(): Boolean {
+        val svc = service
+        val profile = currentProfile(svc)
+        if (svc != null && profile.isVerticalFeed) return swipeFeed(profile, toNext = true)
+        return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    }
+
+    /** 4.3 · 0.6.2: 이전 곡 / 이전 영상 — 숏폼 피드는 아래로 스와이프, 그 외는 KEYCODE_MEDIA_PREVIOUS */
+    fun mediaPrevious(): Boolean {
+        val svc = service
+        val profile = currentProfile(svc)
+        if (svc != null && profile.isVerticalFeed) return swipeFeed(profile, toNext = false)
+        return dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    }
+
+    /**
+     * 0.6.2: 광고 건너뛰기 — 화면에 보이는 "건너뛰기 / 광고 건너뛰기 / Skip / Skip Ad / スキップ" 버튼을
+     * 먼저 찾아 누릅니다. 버튼이 없으면 프로필에 맞는 대체 동작을 합니다:
+     *   · 숏폼 피드(쇼츠·릴스·틱톡) → 위로 스와이프(다음 영상)
+     *   · YouTube 일반 동영상 → 오른쪽을 두 번 탭해 10초 빨리감기
+     *   · 그 밖 → 다음 미디어 키(KEYCODE_MEDIA_NEXT)
+     */
+    fun skipAd(): Boolean {
+        val svc = service
+        if (svc != null) {
+            for (label in SKIP_BUTTON_LABELS) {
+                val node = try {
+                    svc.findBestNodeByText(label)
+                } catch (e: Exception) {
+                    null
+                }
+                if (node == null) continue
+                val ok = try {
+                    clickText(label)
+                } catch (e: Exception) {
+                    false
+                }
+                if (ok) {
+                    VoicePilotLog.add(appContext.getString(R.string.log_skip_ad_button_ok, label))
+                    return true
+                }
+            }
+        }
+        val profile = currentProfile(svc)
+        VoicePilotLog.add(appContext.getString(R.string.log_skip_ad_fallback, profile.displayName))
+        return when {
+            svc != null && profile.isVerticalFeed -> swipeFeed(profile, toNext = true)
+            profile == AppContextProfile.YOUTUBE_VIDEO -> doubleTapPct(850f, 500f)
+            else -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+        }
+    }
 
     /**
      * 4.3: 미디어 음량을 조절합니다. 화면이 꺼져 있어도 STREAM_MUSIC 을 바로 바꿉니다.
@@ -1236,6 +1334,8 @@ class ActionExecutor(
                 "media_toggle", "mediatoggle", "play_pause", "toggle_media", "media_play_pause" -> mediaToggle()
                 "media_next", "medianext", "next_media", "next_track" -> mediaNext()
                 "media_previous", "mediaprevious", "media_prev", "prev_media", "previous_track" -> mediaPrevious()
+                // 0.6.2: 광고 건너뛰기 — 화면의 건너뛰기/Skip 버튼을 먼저 누르고, 없으면 프로필에 맞게 대체
+                "skip_ad", "skipad", "skip_ads", "skipads", "skip_advert", "skip_advertisement", "skip", "건너뛰기", "광고건너뛰기", "스킵" -> skipAd()
                 "volume_up", "volumeup", "volume_raise", "louder" -> volumeUp()
                 "volume_down", "volumedown", "volume_lower", "quieter" -> volumeDown()
                 "volume_mute", "volumemute", "mute", "toggle_mute", "unmute" -> volumeMute()
@@ -1372,6 +1472,22 @@ class ActionExecutor(
         private const val SMALL_SCROLL_FRACTION = 0.30f
         private const val NORMAL_SCROLL_DURATION_MS = 320L
         private const val SMALL_SCROLL_DURATION_MS = 360L
+
+        /** 0.6.2: 숏폼 피드(쇼츠·릴스·틱톡) 가운데 탭 좌표(0~1000) · 위/아래 스와이프 높이 비율 · 시간 */
+        private const val FEED_CENTER_X_PCT = 500f
+        private const val FEED_CENTER_Y_PCT = 450f
+        private const val FEED_SWIPE_TOP_Y = 0.24f
+        private const val FEED_SWIPE_BOTTOM_Y = 0.76f
+        private const val FEED_SWIPE_MS = 260L
+
+        /** 0.6.2: 광고 건너뛰기 버튼으로 찾을 글자들 (한국어·영어·일본어·중국어·스페인어·프랑스어) */
+        private val SKIP_BUTTON_LABELS = listOf(
+            "광고 건너뛰기", "건너뛰기", "광고 스킵", "스킵",
+            "Skip Ad", "Skip ad", "Skip ads", "Skip Ads", "Skip",
+            "スキップ", "広告をスキップ", "広告スキップ",
+            "跳过广告", "跳过", "跳過廣告", "跳過",
+            "Saltar anuncio", "Saltar", "Passer l'annonce", "Passer", "Überspringen", "Ignorar"
+        )
 
         /** 0.5.8: scroll_down/scroll_up 의 amount 값으로 조금만 스크롤을 고르는 말들 */
         private val SMALL_AMOUNT_WORDS = setOf(

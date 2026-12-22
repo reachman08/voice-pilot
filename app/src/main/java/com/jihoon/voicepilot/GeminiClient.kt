@@ -148,6 +148,7 @@ Allowed action objects:
   {"type":"media_toggle"}  = toggle play/pause when the user says "재생", "재생 멈춰" ambiguously or "play or pause", "再生／一時停止".
   {"type":"media_next"}  = next track / next video (e.g. "다음 곡", "다음 영상", "다음 거", "넥스트", "next", "skip", "次の曲", "次の動画").
   {"type":"media_previous"}  = previous track / previous video (e.g. "이전 곡", "이전 영상", "previous", "前の曲", "前の動画").
+- {"type":"skip_ad"}  = skip a video ad (e.g. "광고 건너뛰기", "광고 스킵", "스킵", "건너뛰기", "skip ad", "skip", "スキップ", "広告をスキップ"). The app taps the on-screen Skip / 건너뛰기 button first; if no button is visible it falls back by app profile (vertical feeds swipe to the next video, YouTube fast-forwards). Use it for ad-skip requests in ANY app (YouTube, Shorts, Reels, TikTok, games, browsers).
 - Media volume controls (STREAM_MUSIC, also work while the screen is off or locked):
   {"type":"volume_up"}  = raise media volume (e.g. "소리 키워", "소리 올려", "볼륨 올려", "더 크게", "louder", "volume up", "音量を上げて").
   {"type":"volume_down"}  = lower media volume (e.g. "소리 줄여", "소리 내려", "볼륨 내려", "더 작게", "quieter", "volume down", "音量を下げて").
@@ -582,6 +583,14 @@ Only include actions when the user explicitly wants something done on the phone.
                 sb.append("User question (text): ")
                 sb.append(query.questionText?.trim().orEmpty())
             }
+        }
+
+        // 0.6.2: 지금 화면의 앱 종류(프로필) — AppContextProfileClassifier 가 만든 [AppProfile: …] 안내 줄을 그대로 넣습니다.
+        //       AI 는 이 줄을 보고 쇼츠·릴스·틱톡(세로 피드)·일반 유튜브·음악 앱·일반 앱에 맞는 액션을 고릅니다.
+        try {
+            sb.append("\n\n").append(AppContextProfileClassifier.promptLine())
+        } catch (e: Exception) {
+            // 프로필을 못 붙여도 나머지 프롬프트는 그대로 보냅니다.
         }
 
         // 5.0: 실제 폰 화면 크기 — 스크린샷 해상도와 폰 해상도가 달라 생기는 좌표 오차를 막습니다.

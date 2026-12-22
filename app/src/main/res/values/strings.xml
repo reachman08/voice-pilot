@@ -453,6 +453,11 @@
     <!-- 4.3 · Media and volume controls that also work with the screen off or locked -->
     <string name="log_media_no_audio">Media control failed: audio service not found</string>
     <string name="log_media_failed_fmt">Media control failed: %1$s</string>
+    <string name="log_feed_center_tap">[%1$s] Tapped the video center to play/pause</string>
+    <string name="log_feed_next">[%1$s] Swipe up → next video</string>
+    <string name="log_feed_prev">[%1$s] Swipe down → previous video</string>
+    <string name="log_skip_ad_button_ok">Skip ad: tapped &quot;%1$s&quot;</string>
+    <string name="log_skip_ad_fallback">Skip ad: no Skip button found — fallback (%1$s)</string>
 
     <!-- 4.3 · Wake-word mode ("Noah") -->
     <string name="label_wake_word_mode">Wake-word mode (react only when \'Noah\' comes first)</string>
@@ -506,6 +511,7 @@
     <string name="fp_speech_media_pause">Paused</string>
     <string name="fp_speech_media_next">Next</string>
     <string name="fp_speech_media_prev">Previous</string>
+    <string name="fp_speech_skip_ad">Skipping the ad</string>
     <string name="fp_speech_volume_up">Volume up</string>
     <string name="fp_speech_volume_down">Volume down</string>
     <string name="fp_speech_volume_mute">Muted</string>

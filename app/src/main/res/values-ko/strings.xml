@@ -449,6 +449,11 @@
     <!-- 4.3 · 화면 꺼짐·잠금 상태에서도 동작하는 미디어·음량 제어 -->
     <string name="log_media_no_audio">미디어 제어 실패: 오디오 서비스를 찾을 수 없습니다</string>
     <string name="log_media_failed_fmt">미디어 제어 실패: %1$s</string>
+    <string name="log_feed_center_tap">[%1$s] 영상 가운데를 눌러 일시정지/재생</string>
+    <string name="log_feed_next">[%1$s] 위로 스와이프 → 다음 영상</string>
+    <string name="log_feed_prev">[%1$s] 아래로 스와이프 → 이전 영상</string>
+    <string name="log_skip_ad_button_ok">광고 건너뛰기: &quot;%1$s&quot; 버튼을 눌렀어요</string>
+    <string name="log_skip_ad_fallback">광고 건너뛰기: 건너뛰기 버튼이 없어 대체 동작(%1$s)</string>
 
     <!-- 4.3 · 호출어 모드 ("노아") -->
     <string name="label_wake_word_mode">호출어 모드 (말 앞에 \'노아\' 붙일 때만 반응)</string>
@@ -502,6 +507,7 @@
     <string name="fp_speech_media_pause">일시정지해요</string>
     <string name="fp_speech_media_next">다음으로 넘겨요</string>
     <string name="fp_speech_media_prev">이전으로 돌아가요</string>
+    <string name="fp_speech_skip_ad">광고를 건너뛰어요</string>
     <string name="fp_speech_volume_up">소리를 키워요</string>
     <string name="fp_speech_volume_down">소리를 줄여요</string>
     <string name="fp_speech_volume_mute">음소거해요</string>
