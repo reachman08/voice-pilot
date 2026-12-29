@@ -74,6 +74,8 @@ object LocalCommandMatcher {
     private val NOTIFICATIONS = Spec("notifications", R.string.fp_speech_notifications)
     private val QUICK_SETTINGS = Spec("quick_settings", R.string.fp_speech_quick_settings)
     private val LAUNCH_APP = Spec("launch_app", R.string.fp_speech_launch_app)
+    // 0.7.1: "유튜브 홈으로" 같은 '<앱> 홈으로' 명령 — 앱 안의 홈 탭을 누르거나 앱을 엽니다.
+    private val APP_HOME = Spec("app_home", R.string.fp_speech_app_home_fmt)
     // 0.6.0: Joyride 미세 조작 단축 명령
     private val SPLIT_SCREEN = Spec("split_screen", R.string.fp_speech_split_screen)
     private val SCREEN_CAPTURE = Spec("screen_capture", R.string.fp_speech_screen_capture)
@@ -111,6 +113,11 @@ object LocalCommandMatcher {
         }
 
         // 2) 앱 열기 — "<앱 이름> 열어/켜/실행", "open <app>" …
+        // 0.7.1: '<앱 이름> 홈으로/홈/홈 화면' → app_home (예: "유튜브 홈으로")
+        val homeAlias = matchAppHome(cores)
+        if (homeAlias != null) {
+            return buildMatch(APP_HOME, context, lang, app = homeAlias.app, appLabel = homeAlias.label)
+        }
         val alias = matchLaunchApp(cores)
         if (alias != null) {
             return buildMatch(LAUNCH_APP, context, lang, app = alias.app, appLabel = alias.label)
@@ -150,8 +157,26 @@ object LocalCommandMatcher {
             while (start < text.length && isWakeSeparator(text[start])) start++
             return text.substring(start).trim()
         }
+        // 0.7.1: Whisper 가 '다온'을 '다운·다원·타온·단온·당온'처럼 잘못 받아쓴 경우.
+        //        첫 낱말이 그 변형이고 바로 뒤에 구분(공백·문장부호)이 있으며, 나머지가 알려진 단일 명령일 때만 호출어로 인정합니다.
+        //        ("다운로드 열어"·"다운 아무말"처럼 '다운'으로 시작하는 다른 낱말·문장은 건드리지 않습니다)
+        val sepIdx = text.indexOfFirst { isWakeSeparator(it) }
+        if (sepIdx > 0) {
+            val firstTok = text.substring(0, sepIdx).filter { it.isLetterOrDigit() }.lowercase(Locale.ROOT)
+            if (firstTok in WAKE_TOKEN_FUZZY_KO) {
+                var start = sepIdx
+                while (start < text.length && isWakeSeparator(text[start])) start++
+                val rest = text.substring(start).trim()
+                if (rest.isNotEmpty() && match(rest, null) != null) return rest
+            }
+        }
         return null
     }
+
+    /** 0.7.1: '다온'의 흔한 Whisper 오인식 첫 낱말 (구분 뒤에 알려진 명령이 올 때만 호출어로 인정) */
+    private val WAKE_TOKEN_FUZZY_KO = setOf(
+        "다운", "다운아", "다운님", "다원", "다원아", "타온", "타온아", "단온", "당온"
+    )
 
     /** 말 앞에 호출어가 있는지 */
     fun hasWakeWord(rawText: String): Boolean = stripWakeWord(rawText) != null
@@ -164,9 +189,10 @@ object LocalCommandMatcher {
     /** 호출어 목록을 글자·숫자만 남기고 소문자로 바꿔 긴 것부터 정렬한 것 (0.7.0: '다온' 기본 + 예전 '노아' 보조) */
     private val WAKE_PREFIX_COMPACT: List<String> by lazy {
         val raw = listOf(
-            // 한국어 — 0.7.0 기본 호출어 '다온'
+            // 한국어 — 0.7.0 기본 호출어 '다온' (+ 0.7.1: Whisper 오인식 '다운' 계열의 명확한 변형)
             "헤이 다온", "헤이다온", "오케이 다온", "오케이다온", "다온보이스", "다온 보이스",
             "다온님", "다온아", "다온",
+            "헤이 다운", "오케이 다운", "다운보이스", "다운 보이스",
             // 영어 — 0.7.0 기본 호출어 'Daon'
             "hey daon", "hey, daon", "ok daon", "okay daon", "ok, daon", "daon voice",
             "daonvoice", "daon",
@@ -222,7 +248,7 @@ object LocalCommandMatcher {
         // 1) 호출어 → 떼어 내고 통과
         val stripped = stripWakeWord(text)
         if (stripped != null) {
-            val cmdText = stripped.trim()
+            val cmdText = cleanTranscript(stripped)
             if (cmdText.isEmpty()) return VoiceDecision.Ignore(text, "wake_only")
             val cmd = match(cmdText, context)
             if (cmd != null) return VoiceDecision.Command(cmd, hadWakeWord = true)
@@ -230,16 +256,113 @@ object LocalCommandMatcher {
         }
 
         // 2) 호출어 없이도 알려진 단일 명령이면 즉시 실행 (유튜브 소리 위에서도 즉답)
-        val direct = match(text, context)
+        //    0.7.1: 끝 문장부호(쉼표·마침표 등)를 떼어 낸 문장으로 먼저 확인합니다.
+        //           예) "유튜브 홈으로," → "유튜브 홈으로" → app_home(youtube)
+        val cleaned = cleanTranscript(text)
+        val direct = match(cleaned, context) ?: match(text, context)
         if (direct != null) return VoiceDecision.Command(direct, hadWakeWord = false)
 
-        // 3) 차단 게이트 — 미디어 재생 중이거나 호출어 전용이면 나머지는 조용히 무시
-        if (wakeWordOnlyOn) return VoiceDecision.Ignore(text, "wake-word-only")
-        if (noiseIsolationOn && mediaActive) return VoiceDecision.Ignore(text, "media-dialogue")
+        // 2b) 0.7.1: 단일 명령 표에 없어도 '명령처럼 생긴 말'이면 미디어 재생 중에도 버리지 않고 AI 로 넘깁니다.
+        //     (v0.7.0 실제 폰 버그: 미디어 재생 중 "유튜브 홈으로," 같은 진짜 명령을 배경 대사로 오인해 조용히 버림)
+        val commandLike = isCommandLike(cleaned)
 
-        // 4) 조용한 환경 → 자유 발화·복합 명령을 AI 로
-        return VoiceDecision.Freeform(text, hadWakeWord = false)
+        // 3) 차단 게이트 — 호출어 전용이거나 미디어 재생 중이면 나머지는 조용히 무시 (이유 코드를 함께 남깁니다)
+        if (wakeWordOnlyOn) return VoiceDecision.Ignore(text, "wake-word-only")
+        if (noiseIsolationOn && mediaActive && !commandLike) return VoiceDecision.Ignore(text, "media-dialogue")
+
+        // 4) 조용한 환경 또는 명령처럼 생긴 말 → 자유 발화·복합 명령을 AI 로
+        return VoiceDecision.Freeform(cleaned.ifEmpty { text }, hadWakeWord = false)
     }
+
+    // ------------------------------------------------------------------ 0.7.1: 명령형 문장 판별 · 진단
+
+    /** 끝·앞의 문장부호와 빈칸을 정리합니다. 예) "유튜브 홈으로," → "유튜브 홈으로" */
+    fun cleanTranscript(rawText: String): String {
+        var s = rawText.trim()
+        while (s.isNotEmpty() && isTrailingPunctuation(s.first())) s = s.substring(1).trim()
+        while (s.isNotEmpty() && isTrailingPunctuation(s.last())) s = s.dropLast(1).trim()
+        return s.replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun isTrailingPunctuation(ch: Char): Boolean =
+        ch.isWhitespace() || ch in ".,!?:;~·…\"'“”‘’「」『』、。，！？・"
+
+    /**
+     * 0.7.1: 받아쓴 말이 '사용자가 시킨 명령'처럼 생겼는지 보수적으로 판단합니다.
+     * 미디어(유튜브 등) 재생 중에만 차단 게이트를 통과시키는 데 쓰이며, 대화 문장은 false 가 되도록
+     * 강한 명령 어미·목적지·앱 이름만 인정합니다.
+     * 예) "유튜브 열어서 아래로 내려" · "카톡 열어줘" · "볼륨 올려줘" · "유튜브 홈으로 가줘" → true
+     *     "오늘 정말 맛있네요" · "이제 다음 단계로 넘어가 볼게요" → false
+     */
+    fun isCommandLike(rawText: String): Boolean {
+        val cleaned = cleanTranscript(rawText)
+        if (cleaned.isEmpty()) return false
+        val norm = normalize(cleaned)
+        if (norm.isEmpty() || norm.length > MAX_COMMAND_LIKE_LENGTH) return false
+        val cores = coreVariants(norm)
+        for (c in cores) {
+            if (EXACT_INDEX.containsKey(c)) return true
+        }
+        if (matchAppHome(cores) != null) return true
+        if (matchLaunchApp(cores) != null) return true
+        for (c in cores) {
+            for (suffix in COMMAND_ENDINGS) {
+                if (c.length > suffix.length && c.endsWith(suffix)) return true
+            }
+            for (dest in COMMAND_DESTINATIONS) {
+                if (c == dest || (c.length > dest.length && c.endsWith(dest))) return true
+            }
+        }
+        // 영어·일본어 짧은 명령문 (예: "open youtube", "go home", "turn it down", "一時停止して")
+        val lower = cleaned.lowercase(Locale.ROOT)
+        if (lower.length <= 40) {
+            if (ENGLISH_COMMAND_PREFIXES.any { lower == it || lower.startsWith("$it ") }) return true
+            if (JA_COMMAND_ENDINGS.any { lower.endsWith(it) }) return true
+        }
+        return false
+    }
+
+    /** 로그·알약에 표시할 무시 이유 코드 (기존 문자열 값은 테스트 호환을 위해 그대로 유지) */
+    fun ignoreReasonLabel(reason: String): String = when (reason.trim().lowercase(Locale.ROOT)) {
+        "media-dialogue" -> "MEDIA_SPEECH"
+        "wake-word-only" -> "NO_WAKE_WORD"
+        "wake_only" -> "WAKE_WORD_ONLY"
+        "empty" -> "EMPTY"
+        else -> reason.trim().uppercase(Locale.ROOT).ifEmpty { "IGNORED" }
+    }
+
+    private const val MAX_COMMAND_LIKE_LENGTH = 36
+
+    /** 강한 명령 어미 — 이 말로 끝나야만 명령처럼 봅니다. (대화 문장을 걸러 내기 위해 보수적으로)
+     *  한 글자 어미("해", "줘")는 앞말에 붙어 자연스러움을 해치지 않는 경우만 포함합니다. */
+    private val COMMAND_ENDINGS = listOf(
+        "해줘", "해줘요", "해주세요", "해주라", "해줄래", "해줄래요", "해봐", "해라", "하자",
+        "줘", "줘요", "줄래", "주세요",
+        "열어", "열어줘", "열어봐", "열기", "열어줄래",
+        "켜줘", "켜봐", "켜", "꺼줘", "꺼줘요", "꺼", "끄기", "꺼라",
+        "틀어", "틀어줘", "재생해", "재생", "일시정지해", "일시정지", "멈춰줘", "멈춰", "정지해", "정지",
+        "스킵해", "스킵", "건너뛰어", "건너뛰기", "넘겨", "넘겨줘",
+        "내려줘", "내려봐", "내려", "올려줘", "올려봐", "올려", "스크롤해", "스크롤", "내리", "올리",
+        "보여줘", "찾아줘", "읽어줘", "읽어", "줄여", "줄여줘", "늘려", "키워", "낮춰", "높여",
+        "가줘", "갖다줘", "바꿔줘", "바꿔", "시켜줘", "시켜",
+        "켜줘", "꺼줘", "데려다줘", "돌려줘"
+    )
+
+    /** 목적지 '~로' — 이 목적지로 끝나는 짧은 말만 명령처럼 봅니다. */
+    private val COMMAND_DESTINATIONS = listOf(
+        "홈으로", "홈화면으로", "홈화면", "뒤로", "앞으로", "위로", "아래로", "이전으로", "처음으로", "메인으로"
+    )
+
+    private val ENGLISH_COMMAND_PREFIXES = listOf(
+        "play", "pause", "stop", "next", "previous", "prev", "back", "go back", "home", "go home",
+        "open", "launch", "start", "scroll", "turn", "volume", "mute", "unmute", "skip",
+        "screenshot", "split screen", "read", "translate", "summarize", "show", "find", "search"
+    )
+
+    private val JA_COMMAND_ENDINGS = listOf(
+        "して", "して下さい", "してください", "開いて", "止めて", "戻って", "消して", "つけて",
+        "再生して", "一時停止して", "スクロールして", "教えて", "見せて"
+    )
 
     // ------------------------------------------------------------------ 정리(정규화)
 
@@ -479,7 +602,7 @@ object LocalCommandMatcher {
         add(
             MEDIA_NEXT,
             "다음 영상", "다음 곡", "다음 노래", "다음 음악", "다음 거", "다음 동영상", "다음 트랙",
-            "다음 영상 틀어", "다음 곡 틀어", "다음 노래 틀어", "넥스트",
+            "다음 영상 틀어", "다음 곡 틀어", "다음 노래 틀어", "넥스트", "다음",
             "다음 곡으로", "다음 영상으로", "다음 노래로", "다음 음악으로", "다음 걸로",
             "넘겨", "넘겨줘", "넘겨 줘", "넘겨라",
             "次の曲", "次の動画", "次の映像", "次の歌", "次へ", "次", "次の",
@@ -492,7 +615,7 @@ object LocalCommandMatcher {
             MEDIA_PREV,
             "이전 영상", "이전 곡", "이전 노래", "이전 음악", "이전 거", "이전 동영상", "이전 트랙",
             "이전 곡으로", "이전 영상으로", "이전 노래로", "이전 음악으로", "이전 곡 틀어", "이전 영상 틀어",
-            "전 곡", "전 영상", "전 노래", "전 음악", "전 동영상",
+            "전 곡", "전 영상", "전 노래", "전 음악", "전 동영상", "이전",
             "프리비어스",
             "前の曲", "前の動画", "前の映像", "前の歌", "前へ", "前の",
             "previous", "prev", "previous video", "previous track", "previous song", "previous music",
@@ -717,6 +840,25 @@ object LocalCommandMatcher {
 
     /** 앱 이름 뒤에 붙는 조사·꾸밈말 (차례대로 떼어 보며 앱 이름을 찾습니다) */
     private val APP_APPENDIXES = listOf("어플", "アプリ", "앱", "를", "을", "を", "に", "좀", "の")
+
+    /** 0.7.1: "<앱 이름> 홈으로/홈화면/홈" → 그 앱의 alias. (예: "유튜브 홈으로" → youtube) */
+    private fun matchAppHome(cores: List<String>): AppAlias? {
+        for (c in cores) {
+            for (suffix in APP_HOME_SUFFIXES) {
+                if (c.length > suffix.length && c.endsWith(suffix)) {
+                    val head = c.substring(0, c.length - suffix.length)
+                    val alias = lookupAlias(head)
+                    if (alias != null) return alias
+                }
+            }
+        }
+        return null
+    }
+
+    /** 긴 접미사부터 차례로 확인합니다. */
+    private val APP_HOME_SUFFIXES = listOf(
+        "홈화면으로가", "홈화면으로", "홈으로가", "홈화면", "홈으로", "홈"
+    )
 
     private fun matchLaunchApp(cores: List<String>): AppAlias? {
         for (c in cores) {

@@ -1,6 +1,7 @@
-# DaonVoice · 0.7.0 (이름 변경 NoahVoice→DaonVoice · 호출어 '다온' · KaiVoice 인계 수신기 · 로컬 오류 기록)
+# DaonVoice · 0.7.1 (음성 출력 1탭 ON/OFF · 음성 인식 개선 · '유튜브 홈으로,' 버그 수정 · 인식 진단)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **DaonVoice**(예전 이름 NoahVoice·VoicePilot)입니다.
+**0.7.1**에서는 ① 메인 화면 맨 위에 **음성 출력 1탭 ON/OFF 버튼**(`🔊 음성 출력 켜짐 / 🔇 음성 출력 꺼짐 (무음)`)을 넣어 한 번 누르면 모든 소리(TTS·Live 오디오·안내·오류 알림)를 끄거나 켜고, 끄는 순간 읽던 소리를 즉시 멈춥니다(플로팅 패널에도 같은 버튼, 설정 스위치와 양방향 동기화, 기본값 꺼짐 유지). ② 실제 폰 로그에서 Whisper 가 **"유튜브 홈으로,"** 를 정확히 받아썼는데도 미디어 재생 중이라는 이유로 '배경 미디어/잡음'으로 버리던 버그를 고쳤습니다 — 끝 문장부호를 떼고 단일 명령을 먼저 확인, `<앱> 홈으로` 전용 `app_home` 동작 추가(앱 안이면 홈 탭 클릭, 아니면 앱 열기), '명령처럼 생긴 말'은 미디어 중에도 AI 로 넘김, 무시 이유 코드(`MEDIA_SPEECH`/`NO_WAKE_WORD`)를 로그·알약에 표시. ③ Whisper 힌트에 호출어 '다온' 계열과 짧은 명령을 추가하고, '다운·다원·타온' 오인식 호출어(뒤에 알려진 명령이 올 때만)를 인정하며, VAD 끝 무음 500→750ms·소음 배수 완화·조용한 짧은 발화가 '클릭'으로 버려지지 않게 조정했습니다. ④ '들린 말: …'과 소리를 버린 이유를 실행 로그와 상단 알약/메인 화면에 바로 보여 줍니다. ⑤ 10분 자동 종료가 말을 듣거나 처리하는 중에 겹치면 그 턴이 끝난 뒤로 미룹니다.
 **0.7.0**에서는 앱 이름을 **DaonVoice** 로 바꾸고(화면·알림·런처 이름·프롬프트 전부, 패키지 `com.jihoon.voicepilot`·서명 키·저장된 API 키·설정은 그대로라 덮어쓰기 설치됩니다) 예전 NoahVoice v0.6.5에서 이어서 네 가지를 더했습니다. ① **호출어 '다온'**: `다온`·`다온아`·`다온님`·`다온보이스`·`헤이 다온`·`오케이 다온`, `Daon`·`Hey Daon`·`OK Daon`·`DaonVoice`, `ダオン`·`ねえダオン`·`ダオンボイス` 를 새 기본 호출어로 넣고, 예전 호출어 `노아`·`노아야`·`노아님`·`노아보이스`·`헤이 노아`·`오케이 노아`, `Noah`·`Hey Noah`·`OK Noah`·`NoahVoice`, `ノア`·`ねえノア`·`ノアボイス` 도 근육 기억이 끊기지 않게 보조로 계속 인정합니다. 설정 토글·안내·AI 지시문도 '다온'으로 바꿨습니다. ② **KaiVoice 인계 수신기 (`NOAHVOICE-2` 계약 v1)**: `com.jihoon.voicepilot.action.HANDOFF` 브로드캐스트를 받아 `app_name`(String)·`reason`(`인식 실패`/`매칭 실패`/`오류`)·`heard_text`(trim 후 200자 이하로 제한) 필수 extras를 엄격히 검사하고, 선택 extras `timestamp_ms`(지금과 5초 이내일 때만)·`lang`(`ko`/`ja`/`en`/`auto`)·`handoff_id`(최근 64개 LRU 로 같은 인계의 무한 왕복을 막음)를 확인합니다. 받아들인 인계는 **5초 쿨다운**을 두고 실행 로그·최근 인계 1건 저장·알림으로 남깁니다. 보낸 앱은 Android 14(API 34)+ 에서 `getSentFromUid()`/`getSentFromPackage()` 로 `com.kaivoice.app` allowlist 를 검사합니다(Android 13 은 시스템이 보낸 앱을 알려 주지 않아 extras 계약 검사만 적용되는 한계가 있습니다). ③ **로컬 오류 기록**: 앱이 처리되지 않은 예외로 닫히기 직전에 `files/last_crash.txt` 에 시각·버전·기기·스레드·스택을 **이 기기 안에만** 저장하고 원래 기본 처리기로 그대로 넘깁니다. 설정 화면의 **"로컬 오류 기록 (최근 1건)"** 카드에서 **복사**하거나 다른 앱으로 **공유·내보내기** 할 수 있으며 어디로도 자동 전송하지 않습니다. ④ 0.6.5의 4겹 소음·유튜브 대화 차단, 15칸 도트 이퀄라이저 알약, Gemini·Groq 번갈아 쓰기, 잠금화면 미디어 제어, 앱별 프로필은 그대로입니다.
 
 0.6.5에서는 지훈님의 요청("주변 소음과 유튜브에서 나오는 대화·말소리 청취 차단")에 맞춰 **4겹 소음·유튜브 대화 차단 센서**를 넣었습니다. ① **하드웨어 소음 억제(NoiseSuppressor)·에코 제거(AcousticEchoCanceler)**를 `주변 소음 · 유튜브 대화 차단`(기본 켜짐)일 때 `AudioRecord.audioSessionId` 에 붙이고, 실제 연결 결과(`NS=on/off, AEC=on/off, AGC=on/off`)를 실행 로그에 남깁니다. ② **적응형 소음 바닥 + 근접 발화 게이트**: 비발화 구간에서 소음 바닥을 천천히 올리고 적당히 빠르게 내리며 따라가고, `AudioManager.isMusicActive` 가 켜져 있으면 발화 임계값을 `max(기본, 소음 바닥×2.2)` 로 올려 멀리서 나는 스피커 소리는 못 넘고 가까운 목소리만 통과시킵니다(미디어 없을 때 ×1.65). 평평한 팬·모터 소리는 crest(peak/mean) 검사로, 똑똑/쿵 하고 짧게 튀는 소리는 활성 프레임 수로 걸러 Whisper 로 보내지 않고, 미디어 재생 중에는 최대 발화 길이를 **3.5초**로 제한합니다. ③ **호출어 게이트 + 유튜브 대사 필터**: 받아쓴 말이 호출어(노아·노아야·노아님·노아보이스·헤이 노아·오케이 노아·Noah·Hey Noah·OK Noah·NoahVoice·ノア·ねえノア·ノアボイス)로 시작하면 호출어를 떼어 내고 단일 명령은 즉답·자유 발화는 AI로 넘기며, 호출어 없이도 일시정지·재생·멈춰·뒤로 가·스킵·다음 곡·이전 곡·스크롤·앱 열기 같은 알려진 단일 명령은 유튜브 소리 위에서도 즉답합니다. 미디어 재생 중(또는 `호출어("노아")로만 실행` 설정이 켜짐)인데 호출어도 없고 알려진 명령도 아니면 **Gemini/Groq AI를 부르지 않고 말풍선·소리·액션 없이 조용히 버린 뒤 0.8초 보정 대기 없이 바로 다시 듣습니다**. ④ **설정 2개**: 메인 화면 4단계 카드에 `주변 소음 · 유튜브 대화 차단`(기본 켜짐)과 `호출어("노아")로만 실행`(기본 꺼짐 — 미디어가 없어도 호출어로 시작하는 말만 AI로 전달)을 en/ko/ja 로 추가했습니다. v0.6.4와 같은 로컬 디버그 서명 키로 빌드해 그대로 덮어쓰기 설치됩니다.
@@ -33,10 +34,28 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 23 / versionName 0.7.0**
+- 버전: **versionCode 24 / versionName 0.7.1**
 - 앱 이름: **DaonVoice** (예전 이름 NoahVoice·VoicePilot · 패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/DaonVoice-app-debug.apk` 이고 예전 링크 `releases/NoahVoice-app-debug.apk`·`releases/VoicePilot-app-debug.apk` 도 같은 파일로 계속 제공)
 - 최신 APK 바로 받기: [releases/DaonVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/DaonVoice-app-debug.apk) · [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (모두 같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.7.1 변경 사항 (음성 출력 1탭 ON/OFF · 음성 인식 개선 · '유튜브 홈으로,' 버그 수정 · 인식 진단)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 음성 출력 1탭 ON/OFF (메인 화면 맨 위) | `activity_main.xml`, `MainActivity.kt`, `colors.xml`, `values*/strings.xml` | 제목·부제 바로 아래에 큰 `btnVoiceOutputToggle`(>=56dp 터치) 추가. 켜짐 초록 `🔊 음성 출력 켜짐 — 누르면 끄기`, 꺼짐 회색 `🔇 음성 출력 꺼짐 (무음) — 누르면 켜기`. 설정의 `음성으로 대답하기` 스위치와 같은 `voice_reply_enabled` 값을 양방향으로 공유하고 `onResume` 에서도 다시 맞춥니다. 기본값은 꺼짐(무음) 그대로, 덮어쓰기 설치 시 기존 선택 유지. |
+| 음성 출력 1탭 ON/OFF (플로팅 패널) | `overlay_floating.xml`, `FloatingOverlayService.kt` | 패널에 `btnOverlayVoiceOutput`(>=48dp) 추가 — 핸즈프리 중에도 한 번에 끄고 켭니다. 패널을 펼칠 때마다 지금 설정으로 글자·색 갱신. |
+| 모든 소리 즉시 차단 | `TtsSpeaker.kt`, `GeminiLiveClient.kt` | `TtsSpeaker.setVoiceOutputEnabled()` 가 설정 저장 + 끄는 순간 `stop()`. `speak()` 는 앱 Context 를 모르면 fail-closed. Live 모드 `AudioTrack` 재생 루프도 매 청크마다 설정을 확인해 꺼져 있으면 대기열을 비우고 즉시 무음. (답변·자율 턴·오류 알림·안내·종료 인사 모두 같은 게이트를 통과) |
+| '유튜브 홈으로,' 오인식 차단 버그 수정 | `LocalCommandMatcher.kt`, `AiRouter.kt`, `GeminiClient.kt`, `HandsFreeSessionManager.kt` | 0.7.0 은 미디어 재생 중(`isMusicActive`)이고 단일 명령 표에 없으면 무조건 `Ignore(media-dialogue)` 했습니다. 이제 ① 끝 문장부호(`cleanTranscript`)를 떼고 단일 명령 확인 ② `<앱> 홈으로/홈화면/홈` → `app_home` 즉답 ③ `isCommandLike`(강한 명령 어미·목적지 ~로·앱 이름+동작·영어/일본어 명령)이면 미디어 중에도 `Freeform` 으로 AI 전달 ④ 무시 이유를 `MEDIA_SPEECH`/`NO_WAKE_WORD`/`WAKE_WORD_ONLY`/`EMPTY` 로 남김. `다음`·`이전` 단독 명령도 추가. |
+| `app_home` 동작 | `ActionExecutor.kt`, `values*/strings.xml`, `releases/config.json` | 그 앱이 이미 화면에 있으면 앱 안의 `홈`/`Home`/`ホーム` 탭을 누르고, 아니면 앱을 엽니다. `extraPromptRules` 에 AI 용 `app_home` 규칙도 추가. |
+| Whisper 힌트·호출어 오인식 | `GroqClient.kt`, `LocalCommandMatcher.kt` | 힌트에 `다온·다온아·다온보이스·다온님·헤이 다온`, `멈춰·일시정지·재생·다음·이전·뒤로·위로·아래로·열기·꺼·홈으로·유튜브 홈으로` 추가(ko/ja/auto). `다운·다원·타온·단온·당온`(+아/님)은 **구분 뒤에 알려진 명령이 올 때만** 호출어로 인정 — `다운로드 열어` 같은 말은 건드리지 않습니다. |
+| VAD·게이트 완화 | `HandsFreeSessionManager.kt`, `AmbientSpeechGate.kt`, `RemoteConfigManager.kt`, `releases/config.json` | `vadSilenceMs` 기본 500→750ms, 상대 종료 450→600ms, 민감도 높음 400→550ms. 소음 배수 주변 1.65→1.55·미디어 2.2→1.9, 평평한 소음 crest 1.35→1.25. 활성 프레임 2개 이하라도 6프레임 초과 + 피크가 임계값 3배 미만이면 조용한 발화로 통과. 삼성 `VOICE_RECOGNITION` 소스에서는 하드웨어 `NoiseSuppressor`·`AEC` 를 건너뛰고(`NS=off(VR)` 로그) MIC 폴백에만 붙입니다. |
+| 인식 진단 로그·알약 | `AiRouter.kt`, `HandsFreeSessionManager.kt`, `values*/strings.xml` | Whisper 성공 직후 `들린 말: … · [Whisper]` 로그. 버린 소리는 `소리 버림: <이유> (활성/전체 ms)` 로그 + 150ms 이상이면 `⚠ <이유> — 다시 말해 주세요` 를 알약·메인 화면에 잠깐 표시. 무시한 말은 `🔇 들린 말: … · 무시됨 (이유)` 로그·알약. |
+| 10분 자동 종료 레이스 수정 | `HandsFreeSessionManager.kt` | 듣기·생각·말하기 중이면 10분 자동 종료를 5초씩 최대 6번(30초) 미루고 `10분 자동 종료 대기` 로그를 남깁니다. (실제 폰 로그 18:01:28 'Speech detected' 직후 종료가 겹쳐 방금 한 말이 버려지던 문제) |
+| 단위 검사 | `tmp_gate_test`(JVM harness) | 기존 313 + 신규 89 = **402/402 통과** — `"유튜브 홈으로,"`(쉼표 포함)가 미디어 중에도 `Command(app_home)` 로 매칭·무시되지 않음, 문장부호 명령, 명령형 게이트, 대화 문장 여전히 무시, 오인식 호출어, 게이트 완화·`discardReason` 포함. |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json`, `releases/DaonVoice-app-debug.apk` | `versionCode 24`, `versionName "0.7.1"`. 같은 로컬 디버그 서명 키(SHA-256 `c9d343f0…313ca`)로 덮어쓰기 설치. lint 0 errors. |
 
 ---
 

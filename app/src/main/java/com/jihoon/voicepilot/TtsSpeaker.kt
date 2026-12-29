@@ -93,8 +93,9 @@ object TtsSpeaker {
         val clean = text.trim()
         if (clean.isEmpty()) return
         // 0.5.6: 음성으로 대답하기가 꺼져 있으면(기본 OFF) 절대 소리로 읽지 않습니다.
-        val ctx = appContext
-        if (ctx != null && !GeminiPrefs.isVoiceReplyEnabled(ctx)) return
+        // 0.7.1: 앱 Context 를 아직 모르면 소리 내지 않도록 안전하게 닫아 둡니다. (fail-closed)
+        val ctx = appContext ?: return
+        if (!GeminiPrefs.isVoiceReplyEnabled(ctx)) return
         val engine = tts ?: return
         if (!ready) return
         val locale = localeFor(lang)
@@ -130,6 +131,20 @@ object TtsSpeaker {
             }
         }
     }
+
+    /**
+     * 0.7.1: 메인 화면·플로팅 패널의 음성 출력 ON/OFF 버튼이 함께 부르는 함수.
+     * 설정을 저장하고, 끄는 순간 읽고 있던 TTS 를 즉시 멈춥니다. (Live 모드 AudioTrack 도 별도로 확인해 끊습니다)
+     */
+    fun setVoiceOutputEnabled(context: Context, enabled: Boolean) {
+        val app = context.applicationContext
+        appContext = app
+        GeminiPrefs.setVoiceReplyEnabled(app, enabled)
+        if (!enabled) stop()
+    }
+
+    /** 지금 음성 출력(TTS)이 허용돼 있는지 — 버튼 표시·진단용 */
+    fun isVoiceOutputAllowed(context: Context): Boolean = GeminiPrefs.isVoiceReplyEnabled(context)
 
     /** 읽고 있던 소리를 바로 멈춥니다. */
     fun stop() {

@@ -25,6 +25,8 @@
     <!-- 4단계: 핸즈프리 버튼·버블 색 / 상태 점 -->
     <color name="handsfree_teal">#00897B</color>
     <color name="handsfree_active">#00695C</color>
+    <!-- 0.7.1: 음성 출력 OFF(무음) 버튼 색 -->
+    <color name="voice_off">#455A64</color>
     <color name="dot_handsfree_live">#00C853</color>
     <color name="dot_handsfree_vad">#F59E0B</color>
     <color name="dot_sensitive">#F59E0B</color>

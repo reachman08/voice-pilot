@@ -269,6 +269,36 @@ class ActionExecutor(
             return LaunchResult(false, null, null)
         }
 
+        val found = findLauncherActivity(q)
+        if (found == null) {
+            VoicePilotLog.add(appContext.getString(R.string.log_launch_not_found, q))
+            return LaunchResult(false, null, null)
+        }
+
+        val info = found.first.activityInfo
+        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(info.packageName, info.name)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        }
+        return try {
+            appContext.startActivity(launchIntent)
+            val shownLabel = found.second
+            VoicePilotLog.add(appContext.getString(R.string.log_launch_ok, shownLabel, info.packageName))
+            LaunchResult(true, shownLabel, info.packageName)
+        } catch (e: Exception) {
+            VoicePilotLog.add(
+                appContext.getString(R.string.log_launch_failed, q, e.message ?: e.javaClass.simpleName)
+            )
+            LaunchResult(false, null, null)
+        }
+    }
+
+    /**
+     * 0.7.1: 앱 이름·패키지명으로 설치된 런처 앱을 찾습니다. (launchAppByNameOrPackage 와 appHome 이 함께 씀)
+     * @return (ResolveInfo, 보여 줄 라벨) 또는 못 찾으면 null
+     */
+    private fun findLauncherActivity(q: String): Pair<ResolveInfo, String>? {
         val pm = appContext.packageManager
         val launcherIntent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
         val activities: List<ResolveInfo> = try {
@@ -316,29 +346,42 @@ class ActionExecutor(
             }
         }
 
-        val found = best
-        if (found == null || bestScore <= 0) {
-            VoicePilotLog.add(appContext.getString(R.string.log_launch_not_found, q))
-            return LaunchResult(false, null, null)
-        }
+        val found = best ?: return null
+        if (bestScore <= 0) return null
+        return found to (bestLabel ?: found.activityInfo.packageName)
+    }
 
-        val info = found.activityInfo
-        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            component = ComponentName(info.packageName, info.name)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        }
-        return try {
-            appContext.startActivity(launchIntent)
-            val shownLabel = bestLabel ?: info.packageName
-            VoicePilotLog.add(appContext.getString(R.string.log_launch_ok, shownLabel, info.packageName))
-            LaunchResult(true, shownLabel, info.packageName)
+    /**
+     * 0.7.1: "유튜브 홈으로" 같은 '<앱> 홈으로' 명령을 실행합니다.
+     *  - 그 앱이 이미 화면에 있으면 앱 안의 '홈' 탭을 누릅니다.
+     *  - 다른 앱을 보고 있거나 찾지 못하면 그 앱을 먼저 엽니다.
+     */
+    fun appHome(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        val target = findLauncherActivity(q)
+        val fg = try {
+            VoicePilotAccessibilityService.currentForegroundPackage()
         } catch (e: Exception) {
-            VoicePilotLog.add(
-                appContext.getString(R.string.log_launch_failed, q, e.message ?: e.javaClass.simpleName)
-            )
-            LaunchResult(false, null, null)
+            null
         }
+        if (target != null && fg != null && fg.equals(target.first.activityInfo.packageName, ignoreCase = true)) {
+            val label = target.second
+            for (tab in HOME_TAB_LABELS) {
+                val ok = try {
+                    clickText(tab)
+                } catch (e: Exception) {
+                    false
+                }
+                if (ok) {
+                    VoicePilotLog.add(appContext.getString(R.string.log_app_home_tab_ok_fmt, label, tab))
+                    return true
+                }
+            }
+            VoicePilotLog.add(appContext.getString(R.string.log_app_home_not_found_fmt, label))
+            return false
+        }
+        return launchAppByNameOrPackage(q).success
     }
 
     /** 앱 이름 검색어를 한국어·일본어·영어 별칭과 원격 설정의 별칭(extraAppAliases)까지 넓혀 줍니다. */
@@ -1392,6 +1435,16 @@ class ActionExecutor(
                         launchAppByNameOrPackage(query).success
                     }
                 }
+                // 0.7.1: '<앱> 홈으로' — 같은 앱이면 홈 탭 클릭, 아니면 앱 열기
+                "app_home", "apphome", "open_app_home", "openapphome", "go_app_home" -> {
+                    val query = firstNonEmpty(json, "app", "name", "package", "query", "text")
+                    if (query.isEmpty()) {
+                        VoicePilotLog.add(appContext.getString(R.string.log_action_missing_param, actionJson))
+                        false
+                    } else {
+                        appHome(query)
+                    }
+                }
                 // 4.3 · 0.6.3: 화면 잠금·꺼짐 상태에서도 OS 수준에서 바로 동작하는 미디어·음량 액션
                 //   (잠금·화면 꺼짐이면 media_* 는 프로필과 상관없이 OS 미디어 키만 보냅니다)
                 "media_play", "mediaplay", "play_media", "media_resume", "resume_media" -> mediaPlay()
@@ -1544,6 +1597,9 @@ class ActionExecutor(
         private const val FEED_SWIPE_TOP_Y = 0.24f
         private const val FEED_SWIPE_BOTTOM_Y = 0.76f
         private const val FEED_SWIPE_MS = 260L
+
+        /** 0.7.1: 앱 안의 '홈' 탭을 찾을 글자들 (한국어·영어·일본어) */
+        private val HOME_TAB_LABELS = listOf("홈", "Home", "ホーム")
 
         /** 0.6.2: 광고 건너뛰기 버튼으로 찾을 글자들 (한국어·영어·일본어·중국어·스페인어·프랑스어) */
         private val SKIP_BUTTON_LABELS = listOf(

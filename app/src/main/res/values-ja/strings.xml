@@ -586,4 +586,25 @@
     <string name="handoff_notif_text_fmt">%1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_accepted_fmt">KaiVoice 引き継ぎ受信: %1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_rejected_fmt">KaiVoice 引き継ぎ拒否(%1$s): %2$s</string>
+
+    <!-- 0.7.1 · 음성 출력 1탭 ON/OFF · 인식 진단 · 유튜브 홈으로 -->
+    <string name="voice_output_btn_on">🔊 音声出力 オン — タップでオフ</string>
+    <string name="voice_output_btn_off">🔇 音声出力 オフ（無音）— タップでオン</string>
+    <string name="voice_output_short_on">🔊 音声出力：オン</string>
+    <string name="voice_output_short_off">🔇 音声出力：オフ（無音）</string>
+    <string name="voice_output_top_hint">このボタンひとつで DaonVoice のすべての音声（返答・案内・エラー通知）をすぐにオフ／オンできます。オフのときは画面上部のカメラ吹き出しだけで答えます。初期値はオフ（無音）で、設定の「音声で応答する」スイッチと同じ設定です。</string>
+    <string name="log_voice_output_on">音声出力 ON — 返答と案内を再び読み上げます</string>
+    <string name="log_voice_output_off">音声出力 OFF（無音）— 読み上げ中の音声を即停止し、すべての音声出力を止めます</string>
+    <string name="fp_speech_app_home_fmt">%1$s のホームに行きます</string>
+    <string name="log_groq_heard_fmt">聞き取った言葉：%1$s · [Whisper]</string>
+    <string name="log_hf_media_ignored_reason_fmt">背景メディア／雑音 → 静かに無視・理由 %1$s（聞こえた言葉：%2$s）</string>
+    <string name="hf_ignored_pill_fmt">🔇 聞き取った言葉：%1$s · 無視しました（%2$s）</string>
+    <string name="log_hf_vad_discarded_fmt">音を破棄：%1$s（アクティブ %2$dms / 全体 %3$dms）</string>
+    <string name="hf_vad_discarded_pill_fmt">⚠ %1$s（%2$dms）— もう一度言ってください</string>
+    <string name="hf_discard_flat_hum">一定の雑音（扇風機・エアコン）として無視</string>
+    <string name="hf_discard_transient_click">短いクリック・衝撃音として無視</string>
+    <string name="hf_discard_too_short">短すぎます</string>
+    <string name="log_hf_timeout_deferred_fmt">10分の自動終了を延期 — 聞き取り／処理中のターンが終わってから終了します（%1$d/%2$d）</string>
+    <string name="log_app_home_tab_ok_fmt">%1$s アプリ内の「%2$s」タブをタップしました</string>
+    <string name="log_app_home_not_found_fmt">%1$s アプリで「ホーム」タブが見つかりませんでした</string>
 </resources>

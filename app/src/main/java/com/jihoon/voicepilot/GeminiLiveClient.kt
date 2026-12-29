@@ -1255,9 +1255,27 @@ class GeminiLiveClient(
                     continue
                 }
                 if (suppressAudio) continue
+                // 0.7.1: 음성 출력이 꺼져 있으면(사용자가 방금 눌러 끈 경우 포함) 대기열을 비우고 소리를 내지 않습니다.
+                val voiceOutputOn = try {
+                    GeminiPrefs.isVoiceReplyEnabled(context)
+                } catch (e: Exception) {
+                    false
+                }
+                if (!voiceOutputOn) {
+                    audioQueue.clear()
+                    if (speaking) {
+                        speaking = false
+                        post { listener.onSpeakingChanged(false) }
+                    }
+                    continue
+                }
                 val generation = playbackGeneration
                 var offset = 0
-                while (offset < chunk.size && !stopped && playbackGeneration == generation) {
+                while (offset < chunk.size && !stopped && playbackGeneration == generation && try {
+                        GeminiPrefs.isVoiceReplyEnabled(context)
+                    } catch (e: Exception) {
+                        false
+                    }) {
                     val slice = minOf(OUTPUT_SLICE_BYTES, chunk.size - offset)
                     val written = try {
                         track.write(chunk, offset, slice)

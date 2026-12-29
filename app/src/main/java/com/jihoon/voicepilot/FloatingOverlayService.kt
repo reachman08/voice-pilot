@@ -69,6 +69,8 @@ class FloatingOverlayService : Service() {
     private var btnOverlayAskAi: Button? = null
     private var tvOverlayAiAnswer: TextView? = null
     private var btnOverlayHandsFree: Button? = null
+    /** 0.7.1: 플로팅 패널의 음성 출력 ON/OFF 1탭 버튼 */
+    private var btnOverlayVoiceOutput: Button? = null
 
     // ---- 0.5.6: 화면 맨 위 카메라 펀치홀에 붙는 다이나믹 아일랜드 응답 알약 ----
     private var islandReply: IslandReplyOverlay? = null
@@ -345,6 +347,9 @@ class FloatingOverlayService : Service() {
         btnOverlayAskAi = view.findViewById(R.id.btnOverlayAskAi)
         tvOverlayAiAnswer = view.findViewById(R.id.tvOverlayAiAnswer)
         btnOverlayHandsFree = view.findViewById(R.id.btnOverlayHandsFree)
+        // 0.7.1: 음성 출력 ON/OFF 1탭 버튼
+        btnOverlayVoiceOutput = view.findViewById(R.id.btnOverlayVoiceOutput)
+        btnOverlayVoiceOutput?.setOnClickListener { toggleVoiceOutputFromOverlay() }
 
         val bubble = bubbleView
         if (bubble != null) {
@@ -438,6 +443,7 @@ class FloatingOverlayService : Service() {
             btnOverlayAskAi = null
             tvOverlayAiAnswer = null
             btnOverlayHandsFree = null
+            btnOverlayVoiceOutput = null
             isRunning = false
             stopSelf()
             return
@@ -446,6 +452,7 @@ class FloatingOverlayService : Service() {
         applyClapEnabled(AudioTriggerEngine.isClapScrollEnabled(this))
         updateAiUi()
         updateHandsFreeUi()
+        refreshOverlayVoiceOutputUi()
         refreshIdleStatus()
         view.post { clampAndUpdate() }
     }
@@ -1033,8 +1040,32 @@ class FloatingOverlayService : Service() {
         expanded = true
         updateClapToggleUi()
         updateAiUi()
+        refreshOverlayVoiceOutputUi()
         overlayStatus?.text = scanPreview ?: idleStatusText()
         overlayView?.post { clampAndUpdate() }
+    }
+
+    // ------------------------------------------------------------------ 0.7.1: 음성 출력 ON/OFF (플로팅 패널)
+
+    /** 플로팅 패널의 음성 출력 버튼 — 메인 화면 맨 위 버튼·설정 스위치와 같은 설정을 바로 뒤집습니다. */
+    private fun toggleVoiceOutputFromOverlay() {
+        val newValue = !GeminiPrefs.isVoiceReplyEnabled(this)
+        // TtsSpeaker.setVoiceOutputEnabled 가 설정 저장 + 끌 때 즉시 TtsSpeaker.stop() 까지 처리합니다.
+        TtsSpeaker.setVoiceOutputEnabled(this, newValue)
+        VoicePilotLog.add(getString(if (newValue) R.string.log_voice_output_on else R.string.log_voice_output_off))
+        refreshOverlayVoiceOutputUi()
+        val label = getString(if (newValue) R.string.voice_output_short_on else R.string.voice_output_short_off)
+        setPanelStatus(label)
+        mainHandler.post { if (!destroyed) clampAndUpdate() }
+    }
+
+    /** 0.7.1: 플로팅 패널 버튼의 글자·색을 지금 설정에 맞춥니다. */
+    private fun refreshOverlayVoiceOutputUi() {
+        val button = btnOverlayVoiceOutput ?: return
+        val on = GeminiPrefs.isVoiceReplyEnabled(this)
+        button.text = getString(if (on) R.string.voice_output_short_on else R.string.voice_output_short_off)
+        button.backgroundTintList = ColorStateList.valueOf(getColor(if (on) R.color.ok else R.color.voice_off))
+        button.setTextColor(getColor(R.color.card))
     }
 
     private fun collapsePanel() {
@@ -1211,6 +1242,7 @@ class FloatingOverlayService : Service() {
         btnOverlayAskAi = null
         tvOverlayAiAnswer = null
         btnOverlayHandsFree = null
+        btnOverlayVoiceOutput = null
         val reply = islandReply
         islandReply = null
         try {

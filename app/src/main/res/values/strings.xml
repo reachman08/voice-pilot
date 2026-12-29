@@ -590,4 +590,25 @@
     <string name="handoff_notif_text_fmt">%1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_accepted_fmt">KaiVoice handoff received: %1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_rejected_fmt">KaiVoice handoff rejected (%1$s): %2$s</string>
+
+    <!-- 0.7.1 · 음성 출력 1탭 ON/OFF · 인식 진단 · 유튜브 홈으로 -->
+    <string name="voice_output_btn_on">🔊 Voice output ON — tap to turn off</string>
+    <string name="voice_output_btn_off">🔇 Voice output OFF (muted) — tap to turn on</string>
+    <string name="voice_output_short_on">🔊 Voice output: ON</string>
+    <string name="voice_output_short_off">🔇 Voice output: OFF (muted)</string>
+    <string name="voice_output_top_hint">One tap turns all DaonVoice sound (replies, notices, error alerts) on or off. When off, answers appear only in the top-camera pill. Default is off (muted); this is the same setting as the Voice replies switch in Settings.</string>
+    <string name="log_voice_output_on">Voice output ON — replies and notices are read aloud again</string>
+    <string name="log_voice_output_off">Voice output OFF (muted) — stopped current speech and blocked all voice output</string>
+    <string name="fp_speech_app_home_fmt">Going to %1$s home</string>
+    <string name="log_groq_heard_fmt">Heard: %1$s · [Whisper]</string>
+    <string name="log_hf_media_ignored_reason_fmt">Background media / noise → ignored silently · reason %1$s (heard: %2$s)</string>
+    <string name="hf_ignored_pill_fmt">🔇 Heard: %1$s · ignored (%2$s)</string>
+    <string name="log_hf_vad_discarded_fmt">Sound discarded: %1$s (active %2$dms / total %3$dms)</string>
+    <string name="hf_vad_discarded_pill_fmt">⚠ %1$s (%2$dms) — please say it again</string>
+    <string name="hf_discard_flat_hum">Ignored as steady noise (fan/AC)</string>
+    <string name="hf_discard_transient_click">Ignored as a short click/thump</string>
+    <string name="hf_discard_too_short">Too short</string>
+    <string name="log_hf_timeout_deferred_fmt">10-minute auto-stop deferred — ending after the current listening/processing turn (%1$d/%2$d)</string>
+    <string name="log_app_home_tab_ok_fmt">Tapped the \'%2$s\' tab inside the %1$s app</string>
+    <string name="log_app_home_not_found_fmt">Could not find a \'Home\' tab in the %1$s app</string>
 </resources>

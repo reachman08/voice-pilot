@@ -102,6 +102,25 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
+        <!-- 0.7.1: 음성 출력 ON/OFF 1탭 버튼 (메인 화면 버튼·설정 스위치와 양방향 동기화) -->
+        <Button
+            android:id="@+id/btnOverlayVoiceOutput"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="@color/voice_off"
+            android:minWidth="0dp"
+            android:minHeight="48dp"
+            android:paddingLeft="14dp"
+            android:paddingTop="8dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="8dp"
+            android:text="@string/voice_output_short_off"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
         <!-- 3단계: 🎤 Ask AI (누르면 녹음 시작 → 다시 누르면 전송) + Gemini 답변 자막 -->
         <Button
             android:id="@+id/btnOverlayAskAi"

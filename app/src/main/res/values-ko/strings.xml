@@ -586,4 +586,25 @@
     <string name="handoff_notif_text_fmt">%1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_accepted_fmt">KaiVoice 인계 수신: %1$s · %2$s · “%3$s”</string>
     <string name="log_handoff_rejected_fmt">KaiVoice 인계 거부(%1$s): %2$s</string>
+
+    <!-- 0.7.1 · 음성 출력 1탭 ON/OFF · 인식 진단 · 유튜브 홈으로 -->
+    <string name="voice_output_btn_on">🔊 음성 출력 켜짐 — 누르면 끄기</string>
+    <string name="voice_output_btn_off">🔇 음성 출력 꺼짐 (무음) — 누르면 켜기</string>
+    <string name="voice_output_short_on">🔊 음성 출력: 켜짐</string>
+    <string name="voice_output_short_off">🔇 음성 출력: 꺼짐 (무음)</string>
+    <string name="voice_output_top_hint">이 버튼 하나로 다온보이스의 모든 소리(답변·안내·오류 알림)를 바로 끄고 켭니다. 꺼 두면 화면 맨 위 카메라 말풍선으로만 답합니다. 기본값은 꺼짐(무음)이고, 설정의 \'음성으로 대답하기\' 스위치와 같은 설정입니다.</string>
+    <string name="log_voice_output_on">음성 출력 ON — 이제 답과 안내를 소리로도 읽습니다</string>
+    <string name="log_voice_output_off">음성 출력 OFF(무음) — 읽던 소리를 즉시 멈추고 모든 음성 출력을 막습니다</string>
+    <string name="fp_speech_app_home_fmt">%1$s 홈으로 갈게요</string>
+    <string name="log_groq_heard_fmt">들린 말: %1$s · [Whisper]</string>
+    <string name="log_hf_media_ignored_reason_fmt">배경 미디어/잡음 → 조용히 무시 · 이유 %1$s (들린 말: %2$s)</string>
+    <string name="hf_ignored_pill_fmt">🔇 들린 말: %1$s · 무시됨 (%2$s)</string>
+    <string name="log_hf_vad_discarded_fmt">소리 버림: %1$s (활성 %2$dms / 전체 %3$dms)</string>
+    <string name="hf_vad_discarded_pill_fmt">⚠ %1$s (%2$dms) — 다시 말해 주세요</string>
+    <string name="hf_discard_flat_hum">평평한 소음(팬·에어컨)이라 무시됨</string>
+    <string name="hf_discard_transient_click">짧은 클릭·충격음이라 무시됨</string>
+    <string name="hf_discard_too_short">너무 짧음</string>
+    <string name="log_hf_timeout_deferred_fmt">10분 자동 종료 대기 — 듣기/처리 중인 턴이 끝난 뒤 종료합니다 (%1$d/%2$d)</string>
+    <string name="log_app_home_tab_ok_fmt">%1$s 앱 안의 \'%2$s\' 탭을 눌렀어요</string>
+    <string name="log_app_home_not_found_fmt">%1$s 앱에서 \'홈\' 탭을 찾지 못했어요</string>
 </resources>

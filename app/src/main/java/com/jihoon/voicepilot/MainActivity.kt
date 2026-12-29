@@ -118,6 +118,9 @@ class MainActivity : Activity() {
         onVoiceReplyChanged(isChecked)
     }
 
+    // 0.7.1: 메인 화면 맨 위 큰 음성 출력 ON/OFF 1탭 버튼 (>=48dp 터치)
+    private lateinit var btnVoiceOutputToggle: Button
+
     // 0.6.5: 주변 소음 · 유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
     private lateinit var swNoiseIsolation: Switch
     private lateinit var tvNoiseIsolationStatus: TextView
@@ -326,6 +329,9 @@ class MainActivity : Activity() {
         tvVoiceReplyStatus = findViewById(R.id.tvVoiceReplyStatus)
         swVoiceReply.isChecked = GeminiPrefs.isVoiceReplyEnabled(this)
         swVoiceReply.setOnCheckedChangeListener(voiceReplyListener)
+        // 0.7.1: 맨 위 음성 출력 ON/OFF 1탭 버튼 — 스위치·플로팅 패널 버튼과 같은 설정을 양방향으로 공유
+        btnVoiceOutputToggle = findViewById(R.id.btnVoiceOutputToggle)
+        btnVoiceOutputToggle.setOnClickListener { onVoiceOutputButtonClicked() }
         // 0.6.5: 주변 소음·유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
         swNoiseIsolation = findViewById(R.id.swNoiseIsolation)
         tvNoiseIsolationStatus = findViewById(R.id.tvNoiseIsolationStatus)
@@ -1630,7 +1636,8 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- 0.5.6: 음성으로 대답하기 (기본 OFF)
 
     private fun onVoiceReplyChanged(enabled: Boolean) {
-        GeminiPrefs.setVoiceReplyEnabled(this, enabled)
+        // 0.7.1: 끄는 순간 읽고 있던 소리까지 즉시 멈춥니다. (TtsSpeaker.stop)
+        TtsSpeaker.setVoiceOutputEnabled(this, enabled)
         refreshVoiceReplyUi()
         val message = getString(
             R.string.log_voice_reply_set_fmt,
@@ -1638,6 +1645,20 @@ class MainActivity : Activity() {
         )
         VoicePilotLog.add(message)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    /** 0.7.1: 메인 화면 맨 위의 큰 음성 출력 ON/OFF 1탭 버튼 */
+    private fun onVoiceOutputButtonClicked() {
+        val newValue = !GeminiPrefs.isVoiceReplyEnabled(this)
+        TtsSpeaker.setVoiceOutputEnabled(this, newValue)
+        VoicePilotLog.add(getString(if (newValue) R.string.log_voice_output_on else R.string.log_voice_output_off))
+        Toast.makeText(
+            this,
+            getString(if (newValue) R.string.voice_output_btn_on else R.string.voice_output_btn_off),
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshVoiceReplyUi()
         refreshStatus()
     }
 
@@ -1652,6 +1673,13 @@ class MainActivity : Activity() {
         tvVoiceReplyStatus.text =
             getString(if (on) R.string.voice_reply_status_on else R.string.voice_reply_status_off)
         tvVoiceReplyStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+        // 0.7.1: 맨 위 1탭 버튼도 같은 설정을 양방향으로 따라갑니다.
+        val label = getString(if (on) R.string.voice_output_btn_on else R.string.voice_output_btn_off)
+        btnVoiceOutputToggle.text = label
+        btnVoiceOutputToggle.contentDescription = label
+        btnVoiceOutputToggle.backgroundTintList =
+            ColorStateList.valueOf(getColor(if (on) R.color.ok else R.color.voice_off))
+        btnVoiceOutputToggle.setTextColor(getColor(R.color.card))
     }
 
     // ---------------------------------------------------------------- 0.6.5: 주변 소음 · 유튜브 대화 차단

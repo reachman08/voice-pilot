@@ -150,14 +150,17 @@ object AiRouter {
             if (tr.ok && tr.text.isNotBlank()) {
                 val transcript = tr.text.trim()
                 VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, transcript.length, preMs))
+                // 0.7.1: 받아쓴 말을 로그에 바로 보여 줍니다. (인식 실패·오인식·필터 제거를 눈으로 구분)
+                VoicePilotLog.add(context.getString(R.string.log_groq_heard_fmt, transcript))
                 when (val decision = classifyTranscript(context, transcript)) {
                     is LocalCommandMatcher.VoiceDecision.Command -> {
                         VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, decision.match.label, preMs))
                         return fastPathReply(decision.match, transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
                     }
                     is LocalCommandMatcher.VoiceDecision.Ignore -> {
-                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, transcript))
-                        return silentIgnoreReply(transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                        val reason = LocalCommandMatcher.ignoreReasonLabel(decision.reason)
+                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, transcript))
+                        return silentIgnoreReply(transcript, PROVIDER_GROQ, decision.reason).copy(latencyMs = preMs)
                     }
                     is LocalCommandMatcher.VoiceDecision.Freeform -> {
                         transcriptChecked = true
@@ -195,8 +198,9 @@ object AiRouter {
                     if (heard.isNotEmpty()) {
                         when (val decision = classifyTranscript(context, heard)) {
                             is LocalCommandMatcher.VoiceDecision.Ignore -> {
-                                VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, heard))
-                                return silentIgnoreReply(heard, provider).copy(latencyMs = elapsedMs)
+                                val reason = LocalCommandMatcher.ignoreReasonLabel(decision.reason)
+                                VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, heard))
+                                return silentIgnoreReply(heard, provider, decision.reason).copy(latencyMs = elapsedMs)
                             }
                             is LocalCommandMatcher.VoiceDecision.Freeform -> {
                                 if (decision.hadWakeWord && decision.text.isNotBlank()) {
@@ -270,7 +274,7 @@ object AiRouter {
      * 0.6.5: 유튜브 대사·주변 잡음으로 판단해 조용히 무시할 때의 빈 응답.
      * AI 채팅 호출 없이 즉시 돌려주고, 말풍선·소리·액션 없이 바로 다시 듣습니다.
      */
-    private fun silentIgnoreReply(said: String, provider: String): GeminiClient.Reply = GeminiClient.Reply(
+    private fun silentIgnoreReply(said: String, provider: String, reason: String = ""): GeminiClient.Reply = GeminiClient.Reply(
         ok = true,
         lang = "",
         speech = "",
@@ -282,6 +286,7 @@ object AiRouter {
         provider = provider,
         model = SILENT_IGNORE_MODEL,
         silentIgnore = true,
+        ignoreReason = LocalCommandMatcher.ignoreReasonLabel(reason),
         gateChecked = true
     )
 
@@ -369,6 +374,7 @@ object AiRouter {
                 )
             }
             VoicePilotLog.add(context.getString(R.string.log_groq_transcribe_fmt, fresh.text.trim().length, ms))
+            VoicePilotLog.add(context.getString(R.string.log_groq_heard_fmt, fresh.text.trim()))
             fresh
         } else {
             null
@@ -387,8 +393,9 @@ object AiRouter {
                         return fastPathReply(decision.match, transcript, PROVIDER_GROQ)
                     }
                     is LocalCommandMatcher.VoiceDecision.Ignore -> {
-                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_fmt, transcript))
-                        return silentIgnoreReply(transcript, PROVIDER_GROQ)
+                        val reason = LocalCommandMatcher.ignoreReasonLabel(decision.reason)
+                        VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, transcript))
+                        return silentIgnoreReply(transcript, PROVIDER_GROQ, decision.reason)
                     }
                     is LocalCommandMatcher.VoiceDecision.Freeform -> {
                         transcript = decision.text

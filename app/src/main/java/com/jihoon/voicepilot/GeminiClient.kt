@@ -98,6 +98,8 @@ object GeminiClient {
         val latencyMs: Long = 0L,
         /** 0.6.5: 소음·유튜브 대화 차단 센서가 "유튜브 대사·주변 잡음"으로 판단해 조용히 버린 응답 */
         val silentIgnore: Boolean = false,
+        /** 0.7.1: 조용히 버린 이유 코드 (MEDIA_SPEECH / NO_WAKE_WORD / WAKE_WORD_ONLY / EMPTY) — 로그·알약 표시용 */
+        val ignoreReason: String = "",
         /** 0.6.5: 이미 Whisper 받아쓰기 단계에서 소음·호출어 게이트를 통과한 응답 (중복 차단 방지) */
         val gateChecked: Boolean = false
     )

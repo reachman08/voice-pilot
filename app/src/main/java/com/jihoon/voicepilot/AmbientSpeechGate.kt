@@ -16,14 +16,25 @@ object AmbientSpeechGate {
     /** 프레임 판정 결과 */
     enum class Verdict { ACCEPT, FLAT_HUM, TRANSIENT_CLICK, TOO_SHORT }
 
-    /** 미디어(유튜브) 재생 중 노이즈 바닥 배수 */
-    const val MEDIA_NOISE_MULTIPLIER = 2.2
+    /** 미디어(유튜브) 재생 중 노이즈 바닥 배수 (0.7.1: 2.2 → 1.9 — 조용한 한국어 목소리가 묻히지 않게 완화) */
+    const val MEDIA_NOISE_MULTIPLIER = 1.9
 
-    /** 미디어가 없을 때 배수 (기본 speechNoiseFactor 1.65 와 같음) */
-    const val AMBIENT_NOISE_MULTIPLIER = 1.65
+    /** 미디어가 없을 때 배수 (0.7.1: 1.65 → 1.55 — 작은 목소리를 덜 깎아내도록 완화) */
+    const val AMBIENT_NOISE_MULTIPLIER = 1.55
 
-    /** 평평한 소리 판정 crest(peak/mean) 기준 — 이보다 낮으면 기복 없는 팬·모터 소리로 봅니다. */
-    const val FLAT_HUM_CREST = 1.35
+    /** 평평한 소리 판정 crest(peak/mean) 기준 — 이보다 낮으면 기복 없는 팬·모터 소리로 봅니다. (0.7.1: 1.35 → 1.25) */
+    const val FLAT_HUM_CREST = 1.25
+
+    /** 0.7.1: 짧은 클릭·충격음 판정 — 피크가 임계값의 이 배수 이상이면 짧아도 충격음으로 봅니다. */
+    const val TRANSIENT_CLICK_PEAK_RATIO = 3.0
+
+    /** 0.7.1: 이 프레임 수(30ms×6 = 180ms) 이하의 아주 짧은 소리만 충격음 후보로 봅니다. */
+    const val TRANSIENT_CLICK_MAX_FRAMES = 6
+
+    /** 0.7.1: VAD 루프가 소리를 버린 이유 코드 (로그·진단 표시용) */
+    const val REASON_FLAT_HUM = "FLAT_HUM"
+    const val REASON_TRANSIENT_CLICK = "TRANSIENT_CLICK"
+    const val REASON_TOO_SHORT = "TOO_SHORT"
 
     /**
      * 동적 발화 임계값.
@@ -51,8 +62,28 @@ object AmbientSpeechGate {
         val mean = valid.average()
         val peak = valid.max()
         val activeFrames = valid.count { it >= threshold }
-        if (activeFrames <= 2) return Verdict.TRANSIENT_CLICK
+        if (activeFrames == 0) return Verdict.TRANSIENT_CLICK
+        // 0.7.1: 예전에는 활성 프레임이 2개 이하면 무조건 버렸으나, 조용하고 느린 한국어 한 단어
+        //        (예: "멈춰")는 활성 프레임이 1~2개뿐일 수 있어 정상 발화를 버렸습니다.
+        //        이제 '짧은 녹음(6프레임 이하)'이거나 '피크가 임계값의 3배 이상인 뚝/쿵 소리'만 충격음으로 버립니다.
+        val clickLike = activeFrames <= 2 &&
+            (valid.size <= TRANSIENT_CLICK_MAX_FRAMES || peak >= threshold * TRANSIENT_CLICK_PEAK_RATIO)
+        if (clickLike) return Verdict.TRANSIENT_CLICK
         if (mean > 0.0 && peak / mean < FLAT_HUM_CREST) return Verdict.FLAT_HUM
         return Verdict.ACCEPT
+    }
+
+    /** 0.7.1: VAD 루프가 발화를 버릴 때의 이유 코드. (로그·메인 화면에 표시) */
+    fun discardReason(
+        verdict: Verdict,
+        activeMs: Int,
+        totalMs: Int,
+        minActiveMs: Int,
+        minUtteranceMs: Int
+    ): String = when {
+        verdict == Verdict.FLAT_HUM -> REASON_FLAT_HUM
+        verdict == Verdict.TRANSIENT_CLICK -> REASON_TRANSIENT_CLICK
+        verdict == Verdict.TOO_SHORT || totalMs < minUtteranceMs || activeMs < minActiveMs -> REASON_TOO_SHORT
+        else -> REASON_TOO_SHORT
     }
 }

@@ -92,6 +92,9 @@ class HandsFreeSessionManager(
     /** 4.1: Live 모드에서 마지막으로 표시한 내 말 받아쓰기 (같은 문장을 반복 기록하지 않기 위해) */
     private var lastLiveHeard = ""
 
+    /** 0.7.1: 10분 자동 종료가 듣기·처리 중인 턴과 겹칠 때 미룬 횟수 */
+    private var timeoutDeferCount = 0
+
     @Volatile
     private var pausedForSensitive = false
 
@@ -140,6 +143,7 @@ class HandsFreeSessionManager(
         running = true
         switchedToVad = false
         vadErrorCount = 0
+        timeoutDeferCount = 0
         pausedForSensitive = false
         activePackage = null
         engine = Engine.NONE
@@ -442,10 +446,22 @@ class HandsFreeSessionManager(
         }
     }
 
-    private val stopTimeoutRunnable = Runnable {
-        if (!running) return@Runnable
-        val msg = context.getString(R.string.hf_stopped_timeout)
-        stop(msg, announceAfter = msg)
+    private val stopTimeoutRunnable = object : Runnable {
+        override fun run() {
+            if (!running) return
+            // 0.7.1: 말을 듣거나 생각·발화 중인 한 턴이 진행 중이면 그 턴이 끝난 뒤로 10분 자동 종료를 미룹니다.
+            //        (v0.7.0 실제 폰 로그: 'Speech detected' 바로 다음 초에 자동 종료가 겹쳐 방금 한 말이 통째로 버려짐)
+            if ((state == State.LISTENING || state == State.THINKING || state == State.SPEAKING) &&
+                timeoutDeferCount < MAX_TIMEOUT_DEFERRALS
+            ) {
+                timeoutDeferCount++
+                listener.onLog(context.getString(R.string.log_hf_timeout_deferred_fmt, timeoutDeferCount, MAX_TIMEOUT_DEFERRALS))
+                mainHandler.postDelayed(this, TIMEOUT_DEFER_MS)
+                return
+            }
+            val msg = context.getString(R.string.hf_stopped_timeout)
+            stop(msg, announceAfter = msg)
+        }
     }
 
     // ------------------------------------------------------------------ 민감 앱 보호
@@ -679,6 +695,8 @@ class HandsFreeSessionManager(
 
         private var worker: Thread? = null
         private var record: AudioRecord? = null
+        /** 0.7.1: 실제로 열린 마이크 소스 (VOICE_RECOGNITION 이면 하드웨어 NS·AEC 를 건너뜁니다) */
+        private var recordSource: Int = MediaRecorder.AudioSource.MIC
         /** 0.5.1: 가능하면 하드웨어 AGC(자동 음량 조절)를 켜 둡니다. */
         private var gainControl: AutomaticGainControl? = null
         /** 0.6.5: 하드웨어 소음 억제(NS) · 에코 제거(AEC) 센서 */
@@ -726,9 +744,11 @@ class HandsFreeSessionManager(
                 gainControl = null
             }
             // 0.6.5: 소음 차단 센서 — "주변 소음 · 유튜브 대화 차단"(기본 켜짐)이면 하드웨어 NS(소음 억제)와
-            //         AEC(에코 제거)를 붙입니다. OEM 이 VOICE_RECOGNITION 소스에서 거부해도 절대 죽지 않고
+            //         AEC(에코 제거)를 붙입니다. 다만 0.7.1: VOICE_RECOGNITION 소스는 삼성 기기에서 이미
+            //         음성 인식용 전처리가 들어가 있어, 여기에 NoiseSuppressor 를 또 붙이면 작은 한국어 목소리가
+            //         먹히는 경우가 있어 건너뜁니다. (MIC 폴백일 때만 붙임) OEM 이 거부해도 절대 죽지 않고
             //         NS=on/off, AEC=on/off 결과를 실행 로그에 남깁니다.
-            val effectsLog = attachAcousticEffects(rec)
+            val effectsLog = attachAcousticEffects(rec, recordSource)
             listener.onLog(effectsLog)
             record = rec
             alive = true
@@ -765,6 +785,7 @@ class HandsFreeSessionManager(
                     null
                 } ?: continue
                 if (rec.state == AudioRecord.STATE_INITIALIZED) {
+                    recordSource = source
                     return rec
                 }
                 try {
@@ -817,15 +838,17 @@ class HandsFreeSessionManager(
          * 0.6.5: 하드웨어 소음 억제(NoiseSuppressor) · 에코 제거(AcousticEchoCanceler)를 붙입니다.
          * 차단 설정이 꺼져 있으면 둘 다 붙이지 않습니다. 실패해도 try/catch 로 삼키고 결과를 로그 문자열로 돌려줍니다.
          */
-        private fun attachAcousticEffects(rec: AudioRecord): String {
+        private fun attachAcousticEffects(rec: AudioRecord, source: Int): String {
             val isolationOn = try {
                 GeminiPrefs.isNoiseIsolationEnabled(context)
             } catch (e: Exception) {
                 true
             }
+            // 0.7.1: VOICE_RECOGNITION 은 기기 자체 전처리 + 소프트웨어 게이트로 버티고, 하드웨어 NS·AEC 는 붙이지 않습니다.
+            val hardwareEffectsAllowed = isolationOn && source != MediaRecorder.AudioSource.VOICE_RECOGNITION
             var nsOn = false
             var aecOn = false
-            if (isolationOn) {
+            if (hardwareEffectsAllowed) {
                 try {
                     if (NoiseSuppressor.isAvailable()) {
                         val ns = NoiseSuppressor.create(rec.audioSessionId)
@@ -868,8 +891,9 @@ class HandsFreeSessionManager(
                 }
             }
             val agcLabel = if (gainControl != null) "on" else "off"
-            val nsLabel = if (nsOn) "on" else "off"
-            val aecLabel = if (aecOn) "on" else "off"
+            val skipLabel = if (isolationOn && source == MediaRecorder.AudioSource.VOICE_RECOGNITION) "off(VR)" else "off"
+            val nsLabel = if (nsOn) "on" else skipLabel
+            val aecLabel = if (aecOn) "on" else skipLabel
             val isoLabel = if (isolationOn) "on" else "off"
             return try {
                 context.getString(R.string.log_hf_acoustic_effects_fmt, nsLabel, aecLabel, agcLabel, isoLabel)
@@ -1191,7 +1215,13 @@ class HandsFreeSessionManager(
                                 postToMain { onVadUtterance(wav) }
                             } else {
                                 recalibrate = true
-                                postToMain { onVadSpeechDiscarded(wasForced) }
+                                // 0.7.1: 왜 버렸는지 이유 코드(TOO_SHORT/TRANSIENT_CLICK/FLAT_HUM)와 길이를 함께 남깁니다.
+                                val discardCode = AmbientSpeechGate.discardReason(
+                                    gateVerdict, activeMs, totalMs, MIN_ACTIVE_MS, MIN_UTTERANCE_MS
+                                )
+                                val aMs = activeMs
+                                val tMs = totalMs
+                                postToMain { onVadSpeechDiscarded(wasForced, discardCode, aMs, tMs) }
                             }
                         }
                     }
@@ -1315,8 +1345,21 @@ class HandsFreeSessionManager(
     }
 
     /** 4.2: 녹음된 소리가 너무 짧거나 말소리가 없어 버릴 때 (포커스 해제·다시 대기) */
-    private fun onVadSpeechDiscarded(wasForced: Boolean) {
+    private fun onVadSpeechDiscarded(
+        wasForced: Boolean,
+        reasonCode: String = AmbientSpeechGate.REASON_TOO_SHORT,
+        activeMs: Int = 0,
+        totalMs: Int = 0
+    ) {
         if (!running) return
+        val reasonLabel = discardReasonLabel(reasonCode)
+        // 0.7.1: 버린 이유를 실행 로그에 항상 남기고, 실제로 말하려던 소리(150ms 이상)면 알약·메인 화면에 잠깐 보여 줍니다.
+        listener.onLog(context.getString(R.string.log_hf_vad_discarded_fmt, reasonLabel, activeMs, totalMs))
+        if (totalMs >= 150) {
+            val msg = context.getString(R.string.hf_vad_discarded_pill_fmt, reasonLabel, totalMs)
+            listener.onStatus(msg)
+            notifySubtitle(msg)
+        }
         if (wasForced) {
             listener.onLog(context.getString(R.string.log_hf_force_listen_no_speech))
             listener.onStatus(context.getString(R.string.hf_status_vad_ready))
@@ -1327,6 +1370,13 @@ class HandsFreeSessionManager(
         if (!pausedForSensitive && engine == Engine.VAD) {
             setState(State.WAITING, force = true)
         }
+    }
+
+    /** 0.7.1: 게이트가 버린 이유 코드를 사람이 읽는 문구로 바꿉니다. */
+    private fun discardReasonLabel(code: String): String = when (code) {
+        AmbientSpeechGate.REASON_FLAT_HUM -> context.getString(R.string.hf_discard_flat_hum)
+        AmbientSpeechGate.REASON_TRANSIENT_CLICK -> context.getString(R.string.hf_discard_transient_click)
+        else -> context.getString(R.string.hf_discard_too_short)
     }
 
     /** VAD 가 발화 한 건(WAV)을 끝냈을 때 메인 스레드에서 불립니다. */
@@ -1436,7 +1486,12 @@ class HandsFreeSessionManager(
         //       AI 답변·말풍선·소리·액션 없이 조용히 무시하고 바로 다시 듣습니다. (0.8초 보정 대기도 건너뜀)
         if (reply.silentIgnore) {
             val ignoredText = (if (turn <= 1) reply.heard.trim() else originalHeard).ifEmpty { "-" }
-            listener.onLog(context.getString(R.string.log_hf_media_ignored_fmt, ignoredText))
+            val reason = reply.ignoreReason.ifEmpty { "IGNORED" }
+            // 0.7.1: 이유 코드를 함께 남기고, 알약·메인 화면에 잠깐 "들린 말 + 무시됨(이유)"을 보여 줍니다.
+            listener.onLog(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, ignoredText))
+            val notice = context.getString(R.string.hf_ignored_pill_fmt, ignoredText, reason)
+            listener.onStatus(notice)
+            notifySubtitle(notice)
             finishVadAfter(0L, skipCalibration = true)
             return
         }
@@ -1858,7 +1913,7 @@ class HandsFreeSessionManager(
         private const val PRE_ROLL_FRAMES = 17 // 510ms (약 500ms) — 첫 글자 잘림 방지
         private const val ONSET_FRAMES = 2 // 60ms 이상 말소리가 이어지면 시작
         private const val CALIBRATE_MS = 800L // 0.8초 — 시작 직후 바로 말해도 놓치지 않게 단축
-        private const val END_SILENCE_MS = 500 // 0.6.4: 1200 → 500 (말이 끝나면 0.5초 무음에 바로 전송 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
+        private const val END_SILENCE_MS = 750 // 0.7.1: 500 → 750 (조금 느리게/조용히 말하는 한국어 명령이 끝나기 전에 잘리는 일을 줄임 · 원격 vadSilenceMs/민감도 설정이 있으면 그 값을 씁니다)
         private const val MAX_UTTERANCE_MS = 7_000 // 4.2: 12초 → 7초 (유튜브 소음 환경에서 녹음이 너무 길게 끌리지 않게)
         // 0.6.5: 유튜브·미디어 재생 중에는 최대 발화 길이를 3.5초로 짧게 제한 (끝나지 않는 대사가 녹음기를 붙잡지 않게)
         private const val MAX_UTTERANCE_MEDIA_MS = 3_500
@@ -1868,7 +1923,7 @@ class HandsFreeSessionManager(
         private const val MEDIA_ACTIVE_POLL_MS = 300L
         private const val MAX_GATE_FRAMES = 500 // 약 15초분(3.5~7초 발화보다 충분히 큼)
         private const val FORCED_LISTEN_MAX_MS = 6_000 // 4.2: 더블탭 1회 듣기 최대 길이
-        private const val RELATIVE_END_SILENCE_MS = 450 // 0.6.4: 700 → 450 — 발화 피크 대비 에너지 급하강 시 더 빨리 종료
+        private const val RELATIVE_END_SILENCE_MS = 600 // 0.7.1: 450 → 600 — 발화 피크 대비 에너지 급하강 시 조금 더 여유 있게 종료
         private const val RELATIVE_DROP_FACTOR = 0.35 // 4.2: 발화 피크의 35% 아래로 떨어지면 배경 수준으로 간주
         private const val LIVE_FORCE_FOCUS_MS = 8_000L // 4.2: Live 모드 더블탭 시 미디어 일시정지 유지 시간
         private const val DUCK_WATCHDOG_MS = 20_000L // 0.6.0: duck(재생 소리만 잠깐 낮춤) 최대 유지 시간 — 넘으면 자동 해제
@@ -1884,6 +1939,9 @@ class HandsFreeSessionManager(
         // 0.5.1: VAD AudioRecord 일시 오류 자동 복구
         private const val VAD_ERROR_RETRY_DELAY_MS = 800L
         private const val MAX_VAD_ERROR_RETRIES = 3
+        // 0.7.1: 10분 자동 종료가 진행 중인 턴과 겹치면 5초씩 최대 6번(30초) 미룹니다.
+        private const val MAX_TIMEOUT_DEFERRALS = 6
+        private const val TIMEOUT_DEFER_MS = 5_000L
         private const val VAD_HEALTHY_FRAMES = 10 // 30ms × 10 = 약 0.3초 동안 정상으로 읽히면 복구 성공으로 간주
         // 5.0: 다중 스텝 자율 루프 · 0.6.0: Joyride 식 다단계 흐름(카메라→간판→지도→가게 확인, 편집→자르기→자막→재생)을
         //      끝까지 마칠 수 있도록 3 → 6턴으로 늘렸습니다.

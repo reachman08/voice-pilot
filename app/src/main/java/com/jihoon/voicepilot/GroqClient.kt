@@ -43,9 +43,12 @@ object GroqClient {
      *        ko/ja/en 을 고른 경우에는 그 언어에 맞는 힌트를 보강합니다.
      */
     private const val WHISPER_PROMPT_KO =
-        "유튜브, 유튜브 열어, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
+        // 0.7.1: 호출어 '다온' 계열과 짧은 한국어 명령을 힌트에 넣어 "다온/다온아/다온보이스" 오인식을 줄입니다.
+        "다온, 다온아, 다온보이스, 다온님, 헤이 다온, 오케이 다온, " +
+            "유튜브, 유튜브 열어, 유튜브 홈으로, 홈으로, 영상 재생, 재생, 일시정지, 일시 정지, 멈춰, 정지, 계속 재생, 다시 틀어, " +
+            "다음, 이전, 다음 곡, 다음 영상, 이전 곡, 이전 영상, 열기, 꺼, 끄기, 켜기, " +
             "조금만 내려, 조금만 올려, 살짝 내려, 살짝 올려, 광고 빼고, " +
-            "아래로 내려, 위로 올려, 스크롤, 전체화면, 다음 영상, 다음 곡, 다음 노래, 이전 영상, 이전 곡, 이전 노래, 넘겨, " +
+            "아래로 내려, 위로 올려, 위로, 아래로, 스크롤, 전체화면, 다음 노래, 이전 노래, 넘겨, " +
             "볼륨 올려, 볼륨 내려, 음소거, " +
             "뒤로, 뒤로 가, 뒤로가, 뒤로가기, 뒤로 가기, 뒤로 돌아가, 이전 화면, 전 화면, " +
             "홈, 알림창, 설정, 카카오톡, 라인, " +
@@ -53,7 +56,7 @@ object GroqClient {
             "맛집이야, 맛집인지 확인해줘, 간판 무슨 뜻이야, 보정해줘, 필름 느낌, 자막 추가, 여기 잘라줘."
 
     private const val WHISPER_PROMPT_JA =
-        "ユーチューブ, 再生, 一時停止, 止めて, 少し下に, 少し上に, スクロール, 全画面, " +
+        "ダオン、ダオンさん、ダオンボイス、다온, ユーチューブ, ホームに戻って, 再生, 一時停止, 止めて, 少し下に, 少し上に, スクロール, 全画面, " +
             "次の動画, 前の動画, 次の曲, 前の曲, 音量を上げて, 音量を下げて, ミュート, " +
             "戻って, 戻る, 前の画面, ひとつ戻る, ホーム, 通知, 設定, " +
             "カメラ開いて, 写真を撮って, 画面分割, スクリーンショット, コピーして, 貼り付けて, " +
@@ -69,9 +72,10 @@ object GroqClient {
     private const val WHISPER_PROMPT_AUTO =
         "Transcribe exactly what is spoken, word for word, in whatever language it is — Korean, Japanese, English, " +
             "Chinese, Spanish, French, German, etc. — and NEVER translate or change the language. " +
-            "Common voice commands in any language: YouTube, play, pause, scroll down, scroll up, back, go back, " +
+            "Wake words and common voice commands in any language: 다온, 다온아, 다온보이스, ダオン, ダオンボイス, Daon, DaonVoice, " +
+            "YouTube, play, pause, scroll down, scroll up, back, go back, home, " +
             "next song, previous song, " +
-            "일시정지, 재생, 멈춰, 아래로 내려, 위로 올려, 뒤로 가, 뒤로가기, 이전 화면, 다음 곡, 이전 곡, " +
+            "일시정지, 재생, 멈춰, 다음, 이전, 꺼, 켜, 열기, 아래로 내려, 위로 올려, 뒤로 가, 뒤로가기, 이전 화면, 다음 곡, 이전 곡, 홈으로, 유튜브 홈으로, " +
             "再生, 一時停止, 少し下に, 戻って, 前の曲, 次の曲, open camera, 카메라 열어, " +
             "split screen, 분할 화면, screenshot, 화면 캡처, 맛집, 人気, sign, 看板, edit photo, caption, subtitle."
 

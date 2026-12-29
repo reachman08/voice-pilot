@@ -28,6 +28,27 @@
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
+        <!-- 0.7.1: 음성 출력 ON/OFF 1탭 버튼 — 맨 위에서 항상 보이고 터치 영역 >= 48dp -->
+        <Button
+            android:id="@+id/btnVoiceOutputToggle"
+            style="@style/ActionButton"
+            android:layout_marginTop="12dp"
+            android:minHeight="56dp"
+            android:text="@string/voice_output_btn_off"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:backgroundTint="@color/voice_off"
+            android:textColor="@color/card" />
+
+        <TextView
+            android:id="@+id/tvVoiceOutputHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/voice_output_top_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
         <!-- 4.2: 앱 버전 & 업데이트 (맨 위) -->
         <LinearLayout style="@style/Card">
             <TextView
