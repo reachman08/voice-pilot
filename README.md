@@ -1,6 +1,7 @@
-# DaonVoice · 0.7.1 (음성 출력 1탭 ON/OFF · 음성 인식 개선 · '유튜브 홈으로,' 버그 수정 · 인식 진단)
+# DaonVoice · 0.7.2 (호출어 1탭 토글 · 8초 명령 대기 · 오타 보정 · 미래형 아이콘)
 
 말로 폰을 조작하는 안드로이드 비서 앱 **DaonVoice**(예전 이름 NoahVoice·VoicePilot)입니다.
+**0.7.2**에서는 ① 메인 화면 맨 위에 **호출어 1탭 ON/OFF 버튼**(`호출어("다온") 없이 바로 듣기` ↔ `"다온" 부를 때만 듣기`)을 넣어 설정 스위치와 양방향 동기화하고 기본값은 호출어 없이 바로 듣기(OFF)로 유지합니다. 호출어 모드 때문에 무시된 말은 알약에 `메인 화면 버튼으로 호출어 모드 끄기` 안내를 띄우고, 사용자가 설정에서 켜 둔 값은 강제로 바꾸지 않습니다. ② **호출어 8초 명령 대기(무장)**: `다온아`처럼 호출어만 말하고 멈춰도 조용히 버리지 않고(WAKE_WORD_ONLY) 초록 알약 `🟢 듣는 중 — 말씀하세요 (8초)`를 띄운 뒤, 8초 안에 말한 다음 명령을 호출어 모드에서도 그대로 받습니다(로그 `호출어 감지 → 8초간 명령 대기 (들린 말: 다온아)`). ③ **Whisper 한국어 끝음절 오인식 보정**: `유튜브 열어중/열어죠/열어주/열러줘/여려줘/여로줘` → `열어줘`, `틀어중/틀어죠` → `틀어줘`, `꺼중/꺼죠` → `꺼줘`, `켜중/켜죠` → `켜줘`, `해중/해죠` → `해줘`, `보여중/보여죠` → `보여줘`를 문장 끝의 안전한 명령 어미에서만 보수적으로 고쳐 `유튜브 열어중`이 YouTube를 바로 열게 했습니다. 앱 열기 실패는 친절한 안내로 바뀌고 앱은 종료되지 않습니다. ④ **미래형 앱 아이콘**: 두꺼운 흰 테두리를 없애고 깊은 흑요석-인디고 라디얼 배경(#060A18→#0F1A38) 위에 시안→일렉트릭 바이올렛 홀로그램 궤도 링과 빛나는 음성 파형 코어를 올린 풀블리드 적응형 아이콘으로 바꿨습니다. ⑤ **APK 파일 이름에 버전 표시**: `releases/DaonVoice-v0.7.2.apk`로 배포하고 자동 업데이트 주소도 이 파일을 가리킵니다(예전 `DaonVoice-app-debug.apk` 등 링크도 같은 바이트로 유지).
 **0.7.1**에서는 ① 메인 화면 맨 위에 **음성 출력 1탭 ON/OFF 버튼**(`🔊 음성 출력 켜짐 / 🔇 음성 출력 꺼짐 (무음)`)을 넣어 한 번 누르면 모든 소리(TTS·Live 오디오·안내·오류 알림)를 끄거나 켜고, 끄는 순간 읽던 소리를 즉시 멈춥니다(플로팅 패널에도 같은 버튼, 설정 스위치와 양방향 동기화, 기본값 꺼짐 유지). ② 실제 폰 로그에서 Whisper 가 **"유튜브 홈으로,"** 를 정확히 받아썼는데도 미디어 재생 중이라는 이유로 '배경 미디어/잡음'으로 버리던 버그를 고쳤습니다 — 끝 문장부호를 떼고 단일 명령을 먼저 확인, `<앱> 홈으로` 전용 `app_home` 동작 추가(앱 안이면 홈 탭 클릭, 아니면 앱 열기), '명령처럼 생긴 말'은 미디어 중에도 AI 로 넘김, 무시 이유 코드(`MEDIA_SPEECH`/`NO_WAKE_WORD`)를 로그·알약에 표시. ③ Whisper 힌트에 호출어 '다온' 계열과 짧은 명령을 추가하고, '다운·다원·타온' 오인식 호출어(뒤에 알려진 명령이 올 때만)를 인정하며, VAD 끝 무음 500→750ms·소음 배수 완화·조용한 짧은 발화가 '클릭'으로 버려지지 않게 조정했습니다. ④ '들린 말: …'과 소리를 버린 이유를 실행 로그와 상단 알약/메인 화면에 바로 보여 줍니다. ⑤ 10분 자동 종료가 말을 듣거나 처리하는 중에 겹치면 그 턴이 끝난 뒤로 미룹니다.
 **0.7.0**에서는 앱 이름을 **DaonVoice** 로 바꾸고(화면·알림·런처 이름·프롬프트 전부, 패키지 `com.jihoon.voicepilot`·서명 키·저장된 API 키·설정은 그대로라 덮어쓰기 설치됩니다) 예전 NoahVoice v0.6.5에서 이어서 네 가지를 더했습니다. ① **호출어 '다온'**: `다온`·`다온아`·`다온님`·`다온보이스`·`헤이 다온`·`오케이 다온`, `Daon`·`Hey Daon`·`OK Daon`·`DaonVoice`, `ダオン`·`ねえダオン`·`ダオンボイス` 를 새 기본 호출어로 넣고, 예전 호출어 `노아`·`노아야`·`노아님`·`노아보이스`·`헤이 노아`·`오케이 노아`, `Noah`·`Hey Noah`·`OK Noah`·`NoahVoice`, `ノア`·`ねえノア`·`ノアボイス` 도 근육 기억이 끊기지 않게 보조로 계속 인정합니다. 설정 토글·안내·AI 지시문도 '다온'으로 바꿨습니다. ② **KaiVoice 인계 수신기 (`NOAHVOICE-2` 계약 v1)**: `com.jihoon.voicepilot.action.HANDOFF` 브로드캐스트를 받아 `app_name`(String)·`reason`(`인식 실패`/`매칭 실패`/`오류`)·`heard_text`(trim 후 200자 이하로 제한) 필수 extras를 엄격히 검사하고, 선택 extras `timestamp_ms`(지금과 5초 이내일 때만)·`lang`(`ko`/`ja`/`en`/`auto`)·`handoff_id`(최근 64개 LRU 로 같은 인계의 무한 왕복을 막음)를 확인합니다. 받아들인 인계는 **5초 쿨다운**을 두고 실행 로그·최근 인계 1건 저장·알림으로 남깁니다. 보낸 앱은 Android 14(API 34)+ 에서 `getSentFromUid()`/`getSentFromPackage()` 로 `com.kaivoice.app` allowlist 를 검사합니다(Android 13 은 시스템이 보낸 앱을 알려 주지 않아 extras 계약 검사만 적용되는 한계가 있습니다). ③ **로컬 오류 기록**: 앱이 처리되지 않은 예외로 닫히기 직전에 `files/last_crash.txt` 에 시각·버전·기기·스레드·스택을 **이 기기 안에만** 저장하고 원래 기본 처리기로 그대로 넘깁니다. 설정 화면의 **"로컬 오류 기록 (최근 1건)"** 카드에서 **복사**하거나 다른 앱으로 **공유·내보내기** 할 수 있으며 어디로도 자동 전송하지 않습니다. ④ 0.6.5의 4겹 소음·유튜브 대화 차단, 15칸 도트 이퀄라이저 알약, Gemini·Groq 번갈아 쓰기, 잠금화면 미디어 제어, 앱별 프로필은 그대로입니다.
 
@@ -34,10 +35,25 @@ PC에 Android Studio를 설치하지 않아도, **GitHub에 올리면 GitHub Act
 - 패키지 이름: `com.jihoon.voicepilot`
 - 지원 안드로이드: **Android 13(API 33) 이상**
 - 빌드: GitHub Actions (Java 17 + Gradle 8.10.2) → `gradle assembleDebug` → `app-debug.apk`
-- 버전: **versionCode 24 / versionName 0.7.1**
-- 앱 이름: **DaonVoice** (예전 이름 NoahVoice·VoicePilot · 패키지 이름은 `com.jihoon.voicepilot` 그대로 · APK 파일은 `releases/DaonVoice-app-debug.apk` 이고 예전 링크 `releases/NoahVoice-app-debug.apk`·`releases/VoicePilot-app-debug.apk` 도 같은 파일로 계속 제공)
-- 최신 APK 바로 받기: [releases/DaonVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/DaonVoice-app-debug.apk) · [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (모두 같은 파일)
+- 버전: **versionCode 25 / versionName 0.7.2**
+- 앱 이름: **DaonVoice** (예전 이름 NoahVoice·VoicePilot · 패키지 이름은 `com.jihoon.voicepilot` 그대로 · 최신 APK는 `releases/DaonVoice-v0.7.2.apk` 이고 `releases/DaonVoice-app-debug.apk`·`releases/NoahVoice-app-debug.apk`·`releases/VoicePilot-app-debug.apk` 도 같은 파일로 계속 제공)
+- 최신 APK 바로 받기: [releases/DaonVoice-v0.7.2.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/DaonVoice-v0.7.2.apk) · [releases/DaonVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/DaonVoice-app-debug.apk) · [releases/NoahVoice-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/NoahVoice-app-debug.apk) · [releases/VoicePilot-app-debug.apk](https://github.com/reachman08/voice-pilot/raw/main/releases/VoicePilot-app-debug.apk) (모두 같은 파일)
 - 원격 규칙·설정(앱이 시작할 때 자동으로 읽음): [releases/config.json](https://github.com/reachman08/voice-pilot/raw/main/releases/config.json)
+
+---
+
+## 0.7.2 변경 사항 (호출어 1탭 토글 · 8초 명령 대기 · 오타 보정 · 미래형 아이콘)
+
+| 항목 | 파일 | 내용 |
+|---|---|---|
+| 호출어 1탭 ON/OFF 버튼 (메인 화면) | `activity_main.xml`, `MainActivity.kt`, `values*/strings.xml` | 음성 출력 버튼 바로 아래에 큰 `btnWakeWordOnlyToggle`(>=56dp) 추가. 꺼짐(기본) 초록 `호출어("다온") 없이 바로 듣기`, 켜짐 주황 `"다온" 부를 때만 듣기`. 설정의 `호출어("다온")로만 실행` 스위치와 같은 `wake_word_only_enabled` 값을 양방향 공유하고 `onResume` 에서도 다시 맞춤. 기본값은 꺼짐(호출어 없이 바로 듣기)이고 사용자가 켜 둔 값은 강제로 바꾸지 않습니다. |
+| 호출어 8초 명령 대기(무장) | `LocalCommandMatcher.kt`(`WakeWordArm`, `VoiceDecision.ArmWake`), `AiRouter.kt`, `HandsFreeSessionManager.kt`, `GeminiClient.kt`, `FloatingOverlayService.kt` | `다온`·`다온아`·`다온님`·`Daon`·`ダオン`처럼 호출어만 말하고 멈추면 `Ignore(wake_only)` 대신 `ArmWake` → 8초 무장 창(`WINDOW_MS 8000`). 초록 알약 `🟢 듣는 중 — 말씀하세요 (8초)`, 로그 `호출어 감지 → 8초간 명령 대기 (들린 말: 다온아)`. 무장 중 다음 말은 `wake_word_only_enabled` 게이트와 미디어 대화 게이트를 건너뛰고 실행되며, 명령을 처리하거나 8초가 지나면 창을 닫고 상태 점을 원래 대기 색으로 되돌립니다. TTS 무음 유지. |
+| Whisper 한국어 끝음절 보정 | `LocalCommandMatcher.kt`, `GroqClient.kt` | `normalize()` 에서 문장 맨 끝의 안전한 명령 어미만 보수적으로 교정: `열어중/열어주/열어죠/열어줘요/열러줘/여려줘/여로줘`→`열어줘`, `틀어중/틀어죠`→`틀어줘`, `꺼중/꺼죠`→`꺼줘`, `켜중/켜죠`→`켜줘`, `해중/해죠`→`해줘`, `보여중/보여죠`→`보여줘`. Whisper 힌트(ko/auto)에 `유튜브 열어줘` 추가. |
+| 앱 열기 오류 안내 | `HandsFreeSessionManager.kt`, `values*/strings.xml` | `launch_app`/`app_home` 실행이 실패하면 `앱을 열지 못했어요. 앱 이름을 다시 말씀해 주세요.` 로 친절하게 안내하고 예외는 잡아 앱이 죽지 않습니다. |
+| 호출어 모드 안내 | `HandsFreeSessionManager.kt`, `values*/strings.xml` | 호출어 모드 때문에 무시된 말(`NO_WAKE_WORD`)은 알약에 `메인 화면 버튼으로 호출어 모드 끄기`를 덧붙이고 세션당 한 번 팁 로그를 남깁니다. |
+| 미래형 적응형 아이콘 | `mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher*.xml`, `drawable/ic_launcher_monochrome.xml`, `values/colors.xml` | 흰 테두리 없이 풀블리드 흑요석-인디고 라디얼 배경(#060A18→#0F1A38) + 시안→일렉트릭 바이올렛 궤도 링 2겹 + 노드 + 빛나는 음성 파형 코어. 적응형 아이콘은 색 배경 + 고해상도 PNG 전경(mdpi~xxxhdpi), 레거시·원형 PNG도 함께 제공. 미리보기 `downloads/daonvoice-icon.png`(512×512). |
+| 버전·배포 | `app/build.gradle.kts`, `releases/config.json`, `releases/DaonVoice-v0.7.2.apk` | `versionCode 25`, `versionName "0.7.2"`. `apkUrl` → `releases/DaonVoice-v0.7.2.apk`, `latestVersionCode 25`, `latestVersionName "0.7.2"`. 같은 로컬 디버그 서명 키(SHA-256 `c9d343f0…313ca`)로 덮어쓰기 설치. |
+| 단위 검사 | `tmp_gate_test`(JVM harness) | 기존 402개 중 호출어만 말할 때의 동작 5건을 새 `ArmWake` 규칙으로 갱신 + 신규 47 = **449/449 통과**. 정확한 2단계(`다온아` → 8초 무장 → `유튜브 열어중` → `launch_app youtube`) 포함. |
 
 ---
 

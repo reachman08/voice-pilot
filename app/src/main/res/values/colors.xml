@@ -30,4 +30,6 @@
     <color name="dot_handsfree_live">#00C853</color>
     <color name="dot_handsfree_vad">#F59E0B</color>
     <color name="dot_sensitive">#F59E0B</color>
+    <!-- 0.7.2: 미래형 앱 아이콘 바탕 (깊은 흑요석-인디고) -->
+    <color name="ic_launcher_background">#060A18</color>
 </resources>

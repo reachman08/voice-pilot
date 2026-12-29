@@ -225,14 +225,23 @@ object LocalCommandMatcher {
 
         /** 유튜브 대사·주변 잡음 → 조용히 무시 (AI 호출·말풍선·소리 없음) */
         data class Ignore(val transcript: String, val reason: String) : VoiceDecision()
+
+        /**
+         * 0.7.2: 호출어("다온아"·"다온"·"Daon"·"다온님" …)만 말하고 멈춘 경우 →
+         * 8초 동안 다음 명령을 기다리는 무장(arming) 창을 엽니다. (Siri/Alexa 스타일)
+         * 조용히 버리지 않고 "🟢 듣는 중 — 말씀하세요 (8초)" 를 보여 줍니다.
+         */
+        data class ArmWake(val transcript: String) : VoiceDecision()
     }
 
     /**
      * 0.6.5: 받아쓴 말(Whisper 결과)을 다음 순서로 분류합니다.
      *
      *  1) 맨 앞에 호출어가 있으면 떼어 내고 → 단일 명령이면 [VoiceDecision.Command], 아니면 [VoiceDecision.Freeform]
+     *     · 호출어만 있고 뒤에 명령이 없으면 [VoiceDecision.ArmWake] → 8초 명령 대기 창을 엽니다. (0.7.2)
      *  2) 호출어가 없어도 알려진 단일 명령(재생·일시정지·뒤로 가·스킵·다음 곡·이전 곡 …)이면 [VoiceDecision.Command]
      *  3) (noiseIsolationOn && mediaActive) 또는 wakeWordOnlyOn 이면 → 나머지는 유튜브 대사·주변 잡음으로 보고 [VoiceDecision.Ignore]
+     *     · 단, wakeArmed=true(호출어 무장 창 8초 안)이면 두 게이트를 건너뛰고 다음 말을 그대로 받습니다. (0.7.2)
      *  4) 그 외(조용한 환경)에는 자유 발화·복합 명령을 [VoiceDecision.Freeform] 으로 AI 에게 그대로 넘깁니다.
      */
     fun classifyVoice(
@@ -240,7 +249,8 @@ object LocalCommandMatcher {
         context: Context?,
         mediaActive: Boolean,
         noiseIsolationOn: Boolean,
-        wakeWordOnlyOn: Boolean
+        wakeWordOnlyOn: Boolean,
+        wakeArmed: Boolean = false
     ): VoiceDecision {
         val text = rawText.trim()
         if (text.isEmpty()) return VoiceDecision.Ignore(text, "empty")
@@ -249,7 +259,8 @@ object LocalCommandMatcher {
         val stripped = stripWakeWord(text)
         if (stripped != null) {
             val cmdText = cleanTranscript(stripped)
-            if (cmdText.isEmpty()) return VoiceDecision.Ignore(text, "wake_only")
+            // 0.7.2: "다온아"처럼 호출어만 말하고 멈추면 버리지 않고 8초 명령 대기 창을 엽니다.
+            if (cmdText.isEmpty()) return VoiceDecision.ArmWake(text)
             val cmd = match(cmdText, context)
             if (cmd != null) return VoiceDecision.Command(cmd, hadWakeWord = true)
             return VoiceDecision.Freeform(cmdText, hadWakeWord = true)
@@ -267,8 +278,11 @@ object LocalCommandMatcher {
         val commandLike = isCommandLike(cleaned)
 
         // 3) 차단 게이트 — 호출어 전용이거나 미디어 재생 중이면 나머지는 조용히 무시 (이유 코드를 함께 남깁니다)
-        if (wakeWordOnlyOn) return VoiceDecision.Ignore(text, "wake-word-only")
-        if (noiseIsolationOn && mediaActive && !commandLike) return VoiceDecision.Ignore(text, "media-dialogue")
+        //    0.7.2: 호출어 무장 창(8초) 안이면 두 게이트를 건너뛰고 사용자의 다음 말을 그대로 받습니다.
+        if (!wakeArmed) {
+            if (wakeWordOnlyOn) return VoiceDecision.Ignore(text, "wake-word-only")
+            if (noiseIsolationOn && mediaActive && !commandLike) return VoiceDecision.Ignore(text, "media-dialogue")
+        }
 
         // 4) 조용한 환경 또는 명령처럼 생긴 말 → 자유 발화·복합 명령을 AI 로
         return VoiceDecision.Freeform(cleaned.ifEmpty { text }, hadWakeWord = false)
@@ -384,8 +398,28 @@ object LocalCommandMatcher {
         s = s.replace("유튜버실행", "유튜브실행")
         s = s.replace("유튜버틀", "유튜브틀")
         s = s.replace("유튜버앱", "유튜브앱")
+        // 0.7.2: Whisper 한국어 끝음절 오인식 보정 — 문장 맨 끝의 '안전한 명령 어미'에서만 바꿉니다.
+        //        실제 폰 버그: "유튜브 열어줘" → "유튜브 열어중" (열어중/열어죠/열러줘…)
+        for ((wrong, fixed) in KO_WHISPER_SUFFIX_FIXES) {
+            if (s.endsWith(wrong)) {
+                s = s.substring(0, s.length - wrong.length) + fixed
+                break
+            }
+        }
         return s
     }
+
+    /** 0.7.2: Whisper 가 한국어 명령 끝을 잘못 받아쓴 형태 → 바른 명령 어미. (문장 끝에서만 적용) */
+    private val KO_WHISPER_SUFFIX_FIXES = listOf(
+        "열어줘요" to "열어줘",
+        "열어중" to "열어줘", "열어주" to "열어줘", "열어죠" to "열어줘",
+        "열러줘" to "열어줘", "여려줘" to "열어줘", "여로줘" to "열어줘",
+        "틀어중" to "틀어줘", "틀어죠" to "틀어줘",
+        "꺼중" to "꺼줘", "꺼죠" to "꺼줘",
+        "켜중" to "켜줘", "켜죠" to "켜줘",
+        "해중" to "해줘", "해죠" to "해줘",
+        "보여중" to "보여줘", "보여죠" to "보여줘"
+    )
 
     /** "해줘 / 주세요 / 해 / 라 / して / ください / please" 같은 끝맺음 말을 떼어 본 변형들 */
     private fun coreVariants(normalized: String): List<String> {
@@ -899,3 +933,39 @@ object LocalCommandMatcher {
         return null
     }
 }
+
+/**
+ * 0.7.2: 호출어("다온아"·"다온"·"Daon"·"다온님" …)만 말하고 멈췄을 때 여는 8초 명령 대기 창(무장/arming).
+ *
+ * Siri/Alexa 처럼 "다온아" → (8초 안에) "유튜브 열어줘" 두 단계로 말해도 바로 실행되게 합니다.
+ * 순수 Kotlin — 시간(nowMs)을 인자로 받아 JVM 단위 테스트에서 그대로 검증할 수 있습니다.
+ * 실제 시계는 호출하는 쪽(AiRouter·HandsFreeSessionManager)이 SystemClock.uptimeMillis() 를 넘깁니다.
+ */
+object WakeWordArm {
+    /** 호출어 뒤 다음 명령을 기다리는 시간 (ms) */
+    const val WINDOW_MS = 8_000L
+
+    @Volatile
+    private var armedUntilMs: Long = 0L
+
+    /** 지금부터 WINDOW_MS 동안 다음 말을 받도록 무장하고, 끝나는 시각을 돌려줍니다. */
+    fun arm(nowMs: Long): Long {
+        armedUntilMs = nowMs + WINDOW_MS
+        return armedUntilMs
+    }
+
+    /** nowMs 가 무장 창 안인지 */
+    fun isArmed(nowMs: Long): Boolean = armedUntilMs > 0L && nowMs < armedUntilMs
+
+    /** 남은 시간(ms). 무장 창 밖이면 0 */
+    fun remainingMs(nowMs: Long): Long = if (isArmed(nowMs)) armedUntilMs - nowMs else 0L
+
+    /** 무장 창을 즉시 닫습니다. (명령을 처리했거나 세션이 끝났을 때) */
+    fun clear() {
+        armedUntilMs = 0L
+    }
+
+    /** 무장 창이 끝나는 시각(테스트·디버그용) */
+    fun armedUntil(): Long = armedUntilMs
+}
+

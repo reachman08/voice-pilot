@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 
 /**
  * NoahVoice 0.5.4: Gemini 와 Groq 를 번갈아 쓰거나 자동으로 대체하는 라우터.
@@ -39,6 +40,9 @@ object AiRouter {
 
     /** 0.6.5: 소음·유튜브 대화 차단 센서가 조용히 버린 응답의 모델 이름 (로그용) */
     private const val SILENT_IGNORE_MODEL = "소음 차단"
+
+    /** 0.7.2: 호출어("다온아")만 말해 8초 명령 대기 창을 연 응답의 모델 이름 (로그용) */
+    private const val WAKE_ARM_MODEL = "호출어 대기"
 
     /** Gemini 또는 Groq API 키가 하나라도 저장되어 있는지 */
     fun hasAnyKey(context: Context): Boolean = GeminiPrefs.hasAnyKey(context)
@@ -154,8 +158,13 @@ object AiRouter {
                 VoicePilotLog.add(context.getString(R.string.log_groq_heard_fmt, transcript))
                 when (val decision = classifyTranscript(context, transcript)) {
                     is LocalCommandMatcher.VoiceDecision.Command -> {
+                        WakeWordArm.clear()
                         VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, decision.match.label, preMs))
                         return fastPathReply(decision.match, transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.ArmWake -> {
+                        // 0.7.2: 호출어만 말하고 멈춤 → 8초 명령 대기 창을 엽니다. (AI 호출·소리 없음)
+                        return wakeArmReply(transcript, PROVIDER_GROQ).copy(latencyMs = preMs)
                     }
                     is LocalCommandMatcher.VoiceDecision.Ignore -> {
                         val reason = LocalCommandMatcher.ignoreReasonLabel(decision.reason)
@@ -163,6 +172,8 @@ object AiRouter {
                         return silentIgnoreReply(transcript, PROVIDER_GROQ, decision.reason).copy(latencyMs = preMs)
                     }
                     is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                        // 호출어 무장 창 안에서 받은 다음 말은 명령으로 처리했으므로 창을 닫습니다.
+                        WakeWordArm.clear()
                         transcriptChecked = true
                         // 호출어를 떼어 낸 문장이면 AI 에게는 그 문장만 넘깁니다.
                         preTranscript = if (decision.text != transcript) tr.copy(text = decision.text) else tr
@@ -202,7 +213,11 @@ object AiRouter {
                                 VoicePilotLog.add(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, heard))
                                 return silentIgnoreReply(heard, provider, decision.reason).copy(latencyMs = elapsedMs)
                             }
+                            is LocalCommandMatcher.VoiceDecision.ArmWake -> {
+                                return wakeArmReply(heard, provider).copy(latencyMs = elapsedMs)
+                            }
                             is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                                WakeWordArm.clear()
                                 if (decision.hadWakeWord && decision.text.isNotBlank()) {
                                     tagged = tagged.copy(heard = decision.text.take(200))
                                 }
@@ -266,7 +281,30 @@ object AiRouter {
             context = context,
             mediaActive = isMediaActive(context),
             noiseIsolationOn = noiseOn,
-            wakeWordOnlyOn = wakeOnly
+            wakeWordOnlyOn = wakeOnly,
+            wakeArmed = WakeWordArm.isArmed(SystemClock.uptimeMillis())
+        )
+    }
+
+    /**
+     * 0.7.2: 호출어("다온아")만 말하고 멈춘 경우 — 8초 명령 대기 창을 엽니다.
+     * AI 호출·소리·액션 없이 이 응답만 돌려주고, 핸즈프리가 "🟢 듣는 중 — 말씀하세요 (8초)" 를 표시합니다.
+     */
+    private fun wakeArmReply(said: String, provider: String): GeminiClient.Reply {
+        WakeWordArm.arm(SystemClock.uptimeMillis())
+        return GeminiClient.Reply(
+            ok = true,
+            lang = "",
+            speech = "",
+            actionJson = null,
+            heard = said.take(200),
+            stop = false,
+            actionsJson = emptyList(),
+            continueLoop = false,
+            provider = provider,
+            model = WAKE_ARM_MODEL,
+            wakeArmed = true,
+            gateChecked = true
         )
     }
 
@@ -389,8 +427,12 @@ object AiRouter {
                 gateCheckedHere = true
                 when (val decision = classifyTranscript(context, transcript)) {
                     is LocalCommandMatcher.VoiceDecision.Command -> {
+                        WakeWordArm.clear()
                         VoicePilotLog.add(context.getString(R.string.log_local_fastpath_fmt, decision.match.label, 0L))
                         return fastPathReply(decision.match, transcript, PROVIDER_GROQ)
+                    }
+                    is LocalCommandMatcher.VoiceDecision.ArmWake -> {
+                        return wakeArmReply(transcript, PROVIDER_GROQ)
                     }
                     is LocalCommandMatcher.VoiceDecision.Ignore -> {
                         val reason = LocalCommandMatcher.ignoreReasonLabel(decision.reason)
@@ -398,6 +440,7 @@ object AiRouter {
                         return silentIgnoreReply(transcript, PROVIDER_GROQ, decision.reason)
                     }
                     is LocalCommandMatcher.VoiceDecision.Freeform -> {
+                        WakeWordArm.clear()
                         transcript = decision.text
                     }
                 }

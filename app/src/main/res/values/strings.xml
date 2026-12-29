@@ -611,4 +611,15 @@
     <string name="log_hf_timeout_deferred_fmt">10-minute auto-stop deferred — ending after the current listening/processing turn (%1$d/%2$d)</string>
     <string name="log_app_home_tab_ok_fmt">Tapped the \'%2$s\' tab inside the %1$s app</string>
     <string name="log_app_home_not_found_fmt">Could not find a \'Home\' tab in the %1$s app</string>
+    <!-- 0.7.2 · wake-word 1-tap toggle · 8s wake arming window · Whisper suffix fix · error notice -->
+    <string name="wake_only_btn_off">Listen directly — no wake word ("Daon")</string>
+    <string name="wake_only_btn_on">Listen only when I say "Daon"</string>
+    <string name="wake_only_top_hint">Default: listen directly without a wake word. Tap this button to switch to "Daon" wake-word mode — then say "Daon" and your command within 8 seconds, and it runs right away. This is the same setting as the Run only on wake word switch in Settings.</string>
+    <string name="log_wake_only_btn_on">Wake-word mode ON — say "Daon", then your command within 8 seconds</string>
+    <string name="log_wake_only_btn_off">Wake-word mode OFF — you can speak directly without saying "Daon"</string>
+    <string name="wake_armed_pill_fmt">🟢 Listening — go ahead (8s)</string>
+    <string name="log_wake_armed_fmt">Wake word detected → waiting 8s for a command (heard: %1$s)</string>
+    <string name="hf_ignored_no_wake_pill_fmt">🔇 Heard: %1$s · ignored (%2$s) — tap the main-screen button to turn off wake-word mode</string>
+    <string name="log_wake_only_off_hint">Tip: one tap on the top main-screen button (Listen directly — no wake word) turns wake-word mode off</string>
+    <string name="overlay_app_open_fail_fmt">Could not open the app. Please say the app name again.</string>
 </resources>

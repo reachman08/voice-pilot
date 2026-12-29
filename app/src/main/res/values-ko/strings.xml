@@ -607,4 +607,15 @@
     <string name="log_hf_timeout_deferred_fmt">10분 자동 종료 대기 — 듣기/처리 중인 턴이 끝난 뒤 종료합니다 (%1$d/%2$d)</string>
     <string name="log_app_home_tab_ok_fmt">%1$s 앱 안의 \'%2$s\' 탭을 눌렀어요</string>
     <string name="log_app_home_not_found_fmt">%1$s 앱에서 \'홈\' 탭을 찾지 못했어요</string>
+    <!-- 0.7.2 · 호출어 1탭 토글 · 호출어 8초 명령 대기 · Whisper 끝음절 보정 · 오류 안내 -->
+    <string name="wake_only_btn_off">호출어(\"다온\") 없이 바로 듣기</string>
+    <string name="wake_only_btn_on">\"다온\" 부를 때만 듣기</string>
+    <string name="wake_only_top_hint">기본값은 호출어 없이 바로 듣기입니다. 이 버튼을 누르면 \"다온\" 부를 때만 듣기로 바뀌고, 그때는 \"다온\"이라고 부른 뒤 8초 안에 말한 명령을 바로 실행합니다. 설정의 호출어로만 실행 스위치와 같은 설정입니다.</string>
+    <string name="log_wake_only_btn_on">호출어 모드 ON — \"다온\"이라고 부른 뒤 8초 안에 명령을 말하세요</string>
+    <string name="log_wake_only_btn_off">호출어 모드 OFF — 이제 \"다온\" 없이 바로 말해도 듣습니다</string>
+    <string name="wake_armed_pill_fmt">🟢 듣는 중 — 말씀하세요 (8초)</string>
+    <string name="log_wake_armed_fmt">호출어 감지 → 8초간 명령 대기 (들린 말: %1$s)</string>
+    <string name="hf_ignored_no_wake_pill_fmt">🔇 들린 말: %1$s · 무시됨 (%2$s) — 메인 화면 버튼으로 호출어 모드 끄기</string>
+    <string name="log_wake_only_off_hint">팁: 메인 화면 맨 위의 호출어 없이 바로 듣기 버튼 한 번으로 호출어 모드를 끌 수 있습니다</string>
+    <string name="overlay_app_open_fail_fmt">앱을 열지 못했어요. 앱 이름을 다시 말씀해 주세요.</string>
 </resources>

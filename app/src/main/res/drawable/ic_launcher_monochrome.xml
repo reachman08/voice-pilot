@@ -1,20 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NoahVoice 0.6.0: 단색(테마) 아이콘 레이어 — 보이스 오브 링 + 파형 리본 -->
+<!-- DaonVoice 0.7.2: 단색(테마) 아이콘 레이어 — 궤도 링 + 끊긴 안쪽 궤도 호 + 음성 파형 코어 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M28,54 A26,26 0 1,1 80,54 A26,26 0 1,1 28,54 Z"
+
+    <!-- 바깥 궤도 링 (반지름 28) -->
+    <path android:pathData="M26,54 A28,28 0 1,1 82,54 A28,28 0 1,1 26,54 Z"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.4"
+        android:strokeWidth="2.6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
-    <path android:pathData="M36,54 C41,54 41.5,42 46.5,42 C51.5,42 50.5,66 55.5,66 C60.5,66 59.5,46 64.5,46 C68.5,46 69,54 72,54"
+
+    <!-- 안쪽 궤도 호 2개 (반지름 21) -->
+    <path android:pathData="M34.67,45.80 A21,21 0 0,1 61.87,34.53"
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3.8"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path android:pathData="M73.33,62.20 A21,21 0 0,1 46.13,73.47"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- 궤도 위 작은 노드 -->
+    <path android:pathData="M73.47,46.13 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0"
+        android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M34.53,61.87 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0"
+        android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M54,33 m-1.15,0 a1.15,1.15 0 1,0 2.3,0 a1.15,1.15 0 1,0 -2.3,0"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- 음성 파형 코어 -->
+    <path android:pathData="M36,54 L42,54 L45,48.5 L48,60.5 L51,42.5 L57,65.5 L60,47 L63,59.5 L66,54 L72,54"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>

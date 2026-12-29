@@ -95,6 +95,21 @@ class HandsFreeSessionManager(
     /** 0.7.1: 10분 자동 종료가 듣기·처리 중인 턴과 겹칠 때 미룬 횟수 */
     private var timeoutDeferCount = 0
 
+    /** 0.7.2: 호출어 무장 창이 8초 뒤 저절로 닫혔을 때 대기 표시를 되돌리는 예약 */
+    private val wakeArmExpiryRunnable = Runnable {
+        if (!running) return@Runnable
+        if (!WakeWordArm.isArmed(SystemClock.uptimeMillis())) {
+            WakeWordArm.clear()
+            if (engine == Engine.VAD && state == State.WAITING && !TtsSpeaker.isSpeaking) {
+                listener.onStatus(context.getString(R.string.hf_status_vad_ready))
+                setState(State.WAITING, force = true)
+            }
+        }
+    }
+
+    /** 0.7.2: 호출어 모드가 켜져 있어 무시될 때 한 번만 안내하는 팁 */
+    private var wakeOnlyHintLogged = false
+
     @Volatile
     private var pausedForSensitive = false
 
@@ -144,6 +159,8 @@ class HandsFreeSessionManager(
         switchedToVad = false
         vadErrorCount = 0
         timeoutDeferCount = 0
+        WakeWordArm.clear()
+        wakeOnlyHintLogged = false
         pausedForSensitive = false
         activePackage = null
         engine = Engine.NONE
@@ -187,6 +204,7 @@ class HandsFreeSessionManager(
         running = false
         liveInputLevel = 0f
         mainHandler.removeCallbacksAndMessages(null)
+        WakeWordArm.clear()
         // 4.3: 세션이 끝나면 화면 꺼짐 대기용 WAKE_LOCK 을 즉시 반환합니다.
         releaseWakeLock()
         unregisterScreenReceiver()
@@ -1489,9 +1507,32 @@ class HandsFreeSessionManager(
             val reason = reply.ignoreReason.ifEmpty { "IGNORED" }
             // 0.7.1: 이유 코드를 함께 남기고, 알약·메인 화면에 잠깐 "들린 말 + 무시됨(이유)"을 보여 줍니다.
             listener.onLog(context.getString(R.string.log_hf_media_ignored_reason_fmt, reason, ignoredText))
-            val notice = context.getString(R.string.hf_ignored_pill_fmt, ignoredText, reason)
+            // 0.7.2: 호출어 모드 때문에 버린 말이면 "메인 화면 버튼으로 끌 수 있다"는 안내를 알약에 담고, 로그에 한 번 팁을 남깁니다.
+            val notice = if (reason == "NO_WAKE_WORD") {
+                if (!wakeOnlyHintLogged) {
+                    wakeOnlyHintLogged = true
+                    listener.onLog(context.getString(R.string.log_wake_only_off_hint))
+                }
+                context.getString(R.string.hf_ignored_no_wake_pill_fmt, ignoredText, reason)
+            } else {
+                context.getString(R.string.hf_ignored_pill_fmt, ignoredText, reason)
+            }
             listener.onStatus(notice)
             notifySubtitle(notice)
+            finishVadAfter(0L, skipCalibration = true)
+            return
+        }
+
+        // 0.7.2: 호출어("다온아")만 말하고 멈춤 → 조용히 버리지 않고 8초 명령 대기 창을 엽니다. (Siri/Alexa 스타일)
+        //        무장 창 안의 다음 말은 호출어 모드(wake_word_only_enabled)여도 그대로 받습니다. (TTS 무음 유지)
+        if (reply.wakeArmed) {
+            val wakeHeard = (if (turn <= 1) reply.heard.trim() else originalHeard).ifEmpty { "-" }
+            val armedUntil = WakeWordArm.arm(SystemClock.uptimeMillis())
+            listener.onLog(context.getString(R.string.log_wake_armed_fmt, wakeHeard))
+            val notice = context.getString(R.string.wake_armed_pill_fmt)
+            listener.onStatus(notice)
+            notifySubtitle(notice)
+            scheduleWakeArmExpiry(armedUntil)
             finishVadAfter(0L, skipCalibration = true)
             return
         }
@@ -1685,7 +1726,7 @@ class HandsFreeSessionManager(
                 val msg = if (ok) {
                     context.getString(R.string.overlay_ai_action_ok_fmt, actionLabel(actionJson))
                 } else {
-                    context.getString(R.string.overlay_ai_action_fail_fmt, actionLabel(actionJson))
+                    actionFailMessage(actionJson)
                 }
                 listener.onStatus(msg)
                 notifySubtitle(
@@ -1725,7 +1766,7 @@ class HandsFreeSessionManager(
                     val msg = if (ok) {
                         context.getString(R.string.overlay_ai_action_ok_fmt, actionLabel(actionJson))
                     } else {
-                        context.getString(R.string.overlay_ai_action_fail_fmt, actionLabel(actionJson))
+                        actionFailMessage(actionJson)
                     }
                     listener.onStatus(msg)
                 }
@@ -1864,6 +1905,23 @@ class HandsFreeSessionManager(
         } catch (e: Exception) {
             actionJson
         }
+    }
+
+    /** 0.7.2: 앱 열기 실패는 친절한 한글 안내로, 나머지는 기존 실행 실패 문구로 보여 줍니다. */
+    private fun actionFailMessage(actionJson: String): String {
+        val label = actionLabel(actionJson)
+        return if (label == "launch_app" || label == "app_home") {
+            context.getString(R.string.overlay_app_open_fail_fmt)
+        } else {
+            context.getString(R.string.overlay_ai_action_fail_fmt, label)
+        }
+    }
+
+    /** 0.7.2: 8초 뒤 무장 창이 저절로 닫히면 상태 점을 원래 대기 색으로 돌리고 안내를 바꿉니다. */
+    private fun scheduleWakeArmExpiry(untilMs: Long) {
+        mainHandler.removeCallbacks(wakeArmExpiryRunnable)
+        val delay = (untilMs - SystemClock.uptimeMillis()).coerceAtLeast(0L) + 60L
+        mainHandler.postDelayed(wakeArmExpiryRunnable, delay)
     }
 
     companion object {

@@ -847,6 +847,8 @@ class FloatingOverlayService : Service() {
     /** 응답 알약의 앞쪽 상태 점 색: 듣기·대기=초록, 처리·응답=파랑, 경고=주황, 정지=빨강 */
     private fun replyStatusColor(text: String): Int {
         val lower = text.lowercase()
+        // 0.7.2: 호출어 무장 창("🟢 듣는 중 — 말씀하세요 (8초)")은 처리 중이어도 초록(듣는 중)으로 보여 줍니다.
+        if (text.contains("🟢")) return IslandReplyOverlay.COLOR_LISTENING
         val warnText = text.contains("⚠") || text.startsWith("❌") ||
             lower.contains("error") || text.contains("오류") || text.contains("エラー") ||
             text.contains("실패") || text.contains("失敗") || text.contains("없")
@@ -1132,8 +1134,15 @@ class FloatingOverlayService : Service() {
         // 0.5.4 상태 점 색:
         //  초록(#00C853) = 음성 인식·듣는 중 / 파랑(#2979FF) = 처리·생각·말하는 중·동작 실행
         //  빨강(#EF4444) = 정지·꺼짐 / 주황(#F59E0B) = 오류·주의·일시정지·VAD 대기(폴백)
+        // 0.7.2: 호출어 무장 창(8초)이 열려 있으면 VAD 대기(주황)여도 듣는 중(초록)으로 빛납니다.
+        val wakeArmedNow = handsFreeManager != null && WakeWordArm.isArmed(SystemClock.uptimeMillis())
         val colorRes = when {
-            handsFreeManager != null -> when (handsFreeState) {
+            handsFreeManager != null -> if (wakeArmedNow &&
+                (handsFreeState == HandsFreeSessionManager.State.WAITING ||
+                    handsFreeState == HandsFreeSessionManager.State.LISTENING)
+            ) {
+                R.color.dot_listening
+            } else when (handsFreeState) {
                 HandsFreeSessionManager.State.LISTENING -> R.color.dot_handsfree_live
                 HandsFreeSessionManager.State.THINKING,
                 HandsFreeSessionManager.State.SPEAKING -> R.color.dot_thinking
@@ -1160,7 +1169,8 @@ class FloatingOverlayService : Service() {
             val hf = handsFreeManager != null
             val hfListening = hf && (
                 handsFreeState == HandsFreeSessionManager.State.LISTENING ||
-                    handsFreeState == HandsFreeSessionManager.State.WAITING
+                    handsFreeState == HandsFreeSessionManager.State.WAITING ||
+                    wakeArmedNow
                 )
             val hfThinking = hf && (
                 handsFreeState == HandsFreeSessionManager.State.THINKING ||

@@ -607,4 +607,15 @@
     <string name="log_hf_timeout_deferred_fmt">10分の自動終了を延期 — 聞き取り／処理中のターンが終わってから終了します（%1$d/%2$d）</string>
     <string name="log_app_home_tab_ok_fmt">%1$s アプリ内の「%2$s」タブをタップしました</string>
     <string name="log_app_home_not_found_fmt">%1$s アプリで「ホーム」タブが見つかりませんでした</string>
+    <!-- 0.7.2 · 呼び出しワード 1タップ切替 · 8秒コマンド待機 · Whisper 語尾補正 · エラー案内 -->
+    <string name="wake_only_btn_off">呼び出しワード（「ダオン」）なしですぐ聞く</string>
+    <string name="wake_only_btn_on">「ダオン」と呼んだときだけ聞く</string>
+    <string name="wake_only_top_hint">初期値は呼び出しワードなしですぐ聞く設定です。このボタンを押すと「ダオン」と呼んだときだけ聞くに変わり、「ダオン」と呼んでから8秒以内に話した命令をすぐ実行します。設定の「呼び出しワードのみで実行」スイッチと同じ設定です。</string>
+    <string name="log_wake_only_btn_on">呼び出しワードモード ON — 「ダオン」と呼んでから8秒以内に命令を話してください</string>
+    <string name="log_wake_only_btn_off">呼び出しワードモード OFF — 「ダオン」なしで直接話しても聞き取ります</string>
+    <string name="wake_armed_pill_fmt">🟢 聞いています — お話しください（8秒）</string>
+    <string name="log_wake_armed_fmt">呼び出しワードを検出 → 8秒間コマンド待機（聞こえた言葉：%1$s）</string>
+    <string name="hf_ignored_no_wake_pill_fmt">🔇 聞き取った言葉：%1$s · 無視しました（%2$s） — メイン画面のボタンで呼び出しワードモードをオフ</string>
+    <string name="log_wake_only_off_hint">ヒント：メイン画面の一番上のボタン（呼び出しワードなしですぐ聞く）を1回押すだけで呼び出しワードモードをオフにできます</string>
+    <string name="overlay_app_open_fail_fmt">アプリを開けませんでした。アプリ名をもう一度言ってください。</string>
 </resources>

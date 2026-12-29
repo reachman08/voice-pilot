@@ -120,6 +120,8 @@ class MainActivity : Activity() {
 
     // 0.7.1: 메인 화면 맨 위 큰 음성 출력 ON/OFF 1탭 버튼 (>=48dp 터치)
     private lateinit var btnVoiceOutputToggle: Button
+    // 0.7.2: 메인 화면 호출어 모드 ON/OFF 1탭 버튼 — 설정 스위치와 양방향 동기화
+    private lateinit var btnWakeWordOnlyToggle: Button
 
     // 0.6.5: 주변 소음 · 유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
     private lateinit var swNoiseIsolation: Switch
@@ -332,6 +334,9 @@ class MainActivity : Activity() {
         // 0.7.1: 맨 위 음성 출력 ON/OFF 1탭 버튼 — 스위치·플로팅 패널 버튼과 같은 설정을 양방향으로 공유
         btnVoiceOutputToggle = findViewById(R.id.btnVoiceOutputToggle)
         btnVoiceOutputToggle.setOnClickListener { onVoiceOutputButtonClicked() }
+        // 0.7.2: 맨 위 호출어 모드("다온" 부를 때만 듣기) 1탭 버튼 — 설정 스위치와 같은 설정을 양방향으로 공유
+        btnWakeWordOnlyToggle = findViewById(R.id.btnWakeWordOnlyToggle)
+        btnWakeWordOnlyToggle.setOnClickListener { onWakeWordOnlyButtonClicked() }
         // 0.6.5: 주변 소음·유튜브 대화 차단 (기본 켜짐) · 호출어("노아")로만 실행 (기본 꺼짐)
         swNoiseIsolation = findViewById(R.id.swNoiseIsolation)
         tvNoiseIsolationStatus = findViewById(R.id.tvNoiseIsolationStatus)
@@ -1732,6 +1737,30 @@ class MainActivity : Activity() {
         tvWakeWordOnlyStatus.text =
             getString(if (on) R.string.wake_word_only_status_on else R.string.wake_word_only_status_off)
         tvWakeWordOnlyStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
+        // 0.7.2: 맨 위 1탭 버튼도 같은 설정을 양방향으로 따라갑니다. (현재 모드를 보여 주고, 누르면 반대로 바뀝니다)
+        val label = getString(if (on) R.string.wake_only_btn_on else R.string.wake_only_btn_off)
+        btnWakeWordOnlyToggle.text = label
+        btnWakeWordOnlyToggle.contentDescription = label
+        btnWakeWordOnlyToggle.backgroundTintList =
+            ColorStateList.valueOf(getColor(if (on) R.color.accent else R.color.ok))
+        btnWakeWordOnlyToggle.setTextColor(getColor(R.color.card))
+    }
+
+    /** 0.7.2: 메인 화면 맨 위 호출어 모드 ON/OFF 1탭 버튼 */
+    private fun onWakeWordOnlyButtonClicked() {
+        val newValue = !GeminiPrefs.isWakeWordOnlyEnabled(this)
+        GeminiPrefs.setWakeWordOnlyEnabled(this, newValue)
+        if (!newValue) WakeWordArm.clear()
+        VoicePilotLog.add(
+            getString(if (newValue) R.string.log_wake_only_btn_on else R.string.log_wake_only_btn_off)
+        )
+        Toast.makeText(
+            this,
+            getString(if (newValue) R.string.wake_only_btn_on else R.string.wake_only_btn_off),
+            Toast.LENGTH_SHORT
+        ).show()
+        refreshWakeWordOnlyUi()
+        refreshStatus()
     }
 
     // ---------------------------------------------------------------- 4.3: 화면 꺼짐 중에도 유지 (배터리 제한 없음)
