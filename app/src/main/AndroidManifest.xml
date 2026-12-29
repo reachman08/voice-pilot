@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 다른 앱 위에 플로팅 버튼을 띄우기 위한 권한 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -35,9 +36,12 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- 0.7.0: 인계를 보내는 KaiVoice 앱(com.kaivoice.app)의 패키지 이름을 확인할 수 있게 합니다 -->
+        <package android:name="com.kaivoice.app" />
     </queries>
 
     <application
+        android:name=".DaonVoiceApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -85,6 +89,18 @@
             android:name=".ScreenCaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- 0.7.0: KaiVoice → DaonVoice 인계 수신기 (NOAHVOICE-2 계약 v1)
+             action: com.jihoon.voicepilot.action.HANDOFF · 보낸 앱 allowlist(com.kaivoice.app)는 코드에서 검사 -->
+        <receiver
+            android:name=".HandoffReceiver"
+            android:exported="true"
+            android:label="@string/app_name"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.jihoon.voicepilot.action.HANDOFF" />
+            </intent-filter>
+        </receiver>
 
         <!-- 4.2: 내려받은 APK 를 설치 화면에 안전하게 넘겨주는 FileProvider -->
         <provider

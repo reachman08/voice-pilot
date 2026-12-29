@@ -270,8 +270,9 @@ object GeminiPrefs {
      */
     fun wakeWordInstruction(context: Context): String {
         if (!isWakeWordMode(context) && !isWakeWordOnlyEnabled(context)) return ""
-        return "Wake-word mode is ON: ONLY execute commands or answer when the user addresses '노아' " +
-            "(or 'Noah', '노아야', '헤이 노아', 'Hey Noah', 'ノア', 'ねえノア', 'ノアボイス'). If the speech does not contain the wake word " +
+        return "Wake-word mode is ON: ONLY execute commands or answer when the user addresses '다온' " +
+            "(or 'Daon', '다온아', '헤이 다온', 'Hey Daon', 'ダオン', or the old wake words '노아', '노아야', " +
+            "'헤이 노아', 'Noah', 'Hey Noah', 'ノア', 'ねえノア', 'ノアボイス'). If the speech does not contain the wake word " +
             "(such as background YouTube dialogue), ignore it silently (`speech: \"\"`, `action: null`)."
     }
 
@@ -296,8 +297,8 @@ object GeminiPrefs {
     }
 
     /**
-     * 0.6.5: "호출어(\"노아\")로만 실행" — 기본값 false(꺼짐).
-     * 켜면 미디어가 재생 중이지 않아도 말 맨 앞에 호출어(노아·Noah·ノア …)가 있는 명령만 실행합니다.
+     * 0.6.5: "호출어(\"다온\")로만 실행" — 기본값 false(꺼짐).
+     * 켜면 미디어가 재생 중이지 않아도 말 맨 앞에 호출어(다온·Daon·ダオン, 예전 호출어 노아·Noah·ノア …)가 있는 명령만 실행합니다.
      * (알려진 단일 기기·미디어 명령은 호출어 없이도 즉시 실행됩니다)
      */
     fun isWakeWordOnlyEnabled(context: Context): Boolean =
@@ -319,8 +320,8 @@ object GeminiPrefs {
         return "AMBIENT NOISE / MEDIA-DIALOGUE ISOLATION IS ON: only respond to the user's near-field voice " +
             "(a person speaking directly to the phone). Distant TV, fan noise or YouTube/video dialogue is NOT " +
             "a request — never act on it. Short known device commands (재생, 일시정지, 멈춰, 뒤로 가, 스킵, 다음 곡, " +
-            "이전 곡 …) and speech that starts with the wake word ('노아', '노아야', '헤이 노아', 'Noah', 'Hey Noah', " +
-            "'ノア', 'ねえノア') are always for you and must be executed."
+            "이전 곡 …) and speech that starts with the wake word ('다온', '다온아', '헤이 다온', 'Daon', 'Hey Daon', " +
+            "'ダオン', or the old '노아', '노아야', '헤이 노아', 'Noah', 'Hey Noah', 'ノア', 'ねえノア') are always for you and must be executed."
     }
 
     /** Context 없이 부르는 버전 (GeminiClient 전용) */

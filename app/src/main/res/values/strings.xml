@@ -5,26 +5,26 @@
   (e.g. values-zh, values-es, values-fr) and translate the values.
 -->
 <resources>
-    <string name="app_name">NoahVoice</string>
-    <string name="accessibility_service_label">NoahVoice Screen Reader &amp; Touch</string>
-    <string name="accessibility_service_description">Lets NoahVoice read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 4: screen reading, local actions, Gemini AI questions and hands-free voice control)</string>
+    <string name="app_name">DaonVoice</string>
+    <string name="accessibility_service_label">DaonVoice Screen Reader &amp; Touch</string>
+    <string name="accessibility_service_description">Lets DaonVoice read buttons and text on the current screen and tap, swipe, scroll, type or open apps on your behalf. (Step 4: screen reading, local actions, Gemini AI questions and hands-free voice control)</string>
 
     <!-- Main screen -->
-    <string name="main_title">NoahVoice · Step 4</string>
+    <string name="main_title">DaonVoice · Step 4</string>
     <string name="main_subtitle">An assistant app that controls your phone by voice. Turn on the permissions below, save your Gemini API key, then start button-free hands-free mode (Step 4) or ask by voice or text in the Step 3 card.</string>
 
     <string name="section1_title">1. Display over other apps (floating button)</string>
     <string name="btn_open_overlay_settings">Open Display over other apps settings</string>
 
     <string name="section2_title">2. Accessibility service (read screen &amp; tap)</string>
-    <string name="section2_hint">In the settings list, find NoahVoice Screen Reader &amp; Touch and turn it on.</string>
+    <string name="section2_hint">In the settings list, find DaonVoice Screen Reader &amp; Touch and turn it on.</string>
     <string name="btn_open_accessibility_settings">Open accessibility settings</string>
 
     <string name="section3_title">3. Microphone &amp; notification permissions</string>
     <string name="btn_request_permissions">Request microphone &amp; notification permissions</string>
 
     <string name="section4_title">4. Screen capture test (1 frame)</string>
-    <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — NoahVoice captures one frame, checks its size, and stops right away.</string>
+    <string name="section4_hint">Tapping this opens the screen-sharing consent dialog. Tap Start now — DaonVoice captures one frame, checks its size, and stops right away.</string>
     <string name="btn_capture_test">One-frame screen capture test</string>
 
     <string name="section5_title">Floating controller (mini NV bubble over other apps)</string>
@@ -49,7 +49,7 @@
     <string name="label_type_test">Type test (tap the result box first to place the cursor)</string>
     <string name="hint_type_source">Text to type</string>
     <string name="hint_type_target">Tap here to place the cursor, then press the Type test button</string>
-    <string name="type_test_default_text">Hello NoahVoice 123</string>
+    <string name="type_test_default_text">Hello DaonVoice 123</string>
     <string name="btn_type_test">Type test</string>
 
     <string name="section7_title">Run log</string>
@@ -75,8 +75,8 @@
 
     <!-- Floating overlay -->
     <string name="overlay_bubble_label">NV</string>
-    <string name="overlay_bubble_desc">NoahVoice mini bubble. Tap to expand, drag to move.</string>
-    <string name="overlay_drag_handle">⠿ NoahVoice (drag to move)</string>
+    <string name="overlay_bubble_desc">DaonVoice mini bubble. Tap to expand, drag to move.</string>
+    <string name="overlay_drag_handle">⠿ DaonVoice (drag to move)</string>
     <string name="overlay_ready">Ready</string>
     <string name="overlay_scanning">Reading screen…</string>
     <string name="btn_scan_short">Scan UI</string>
@@ -93,21 +93,21 @@
     <string name="overlay_action_failed">Action failed (turn on the accessibility service)</string>
     <string name="overlay_clap_scrolled">Clap detected → scrolled down ↓</string>
     <string name="overlay_clap_scroll_failed">Clap detected (scroll failed: check accessibility service)</string>
-    <string name="overlay_channel_name">NoahVoice floating controller</string>
+    <string name="overlay_channel_name">DaonVoice floating controller</string>
     <string name="overlay_channel_desc">Floating bubble and microphone sensing status</string>
-    <string name="overlay_notification_title">NoahVoice floating controller</string>
+    <string name="overlay_notification_title">DaonVoice floating controller</string>
     <string name="overlay_notification_text">The floating bubble is shown over your apps.</string>
     <string name="overlay_notification_text_mic">Floating bubble and microphone sensing are on. Nothing is recorded or saved.</string>
 
     <!-- Screen capture service -->
-    <string name="capture_channel_name">NoahVoice screen capture</string>
+    <string name="capture_channel_name">DaonVoice screen capture</string>
     <string name="capture_channel_desc">Shows screen capture test status</string>
-    <string name="capture_notification_title">NoahVoice screen capture</string>
+    <string name="capture_notification_title">DaonVoice screen capture</string>
     <string name="capture_notification_preparing">Preparing screen capture…</string>
     <string name="capture_notification_waiting">Capturing screen… (waiting for the first frame)</string>
 
     <!-- Toast messages -->
-    <string name="toast_accessibility_hint">In the list, find NoahVoice Screen Reader &amp; Touch and turn it on.</string>
+    <string name="toast_accessibility_hint">In the list, find DaonVoice Screen Reader &amp; Touch and turn it on.</string>
     <string name="toast_permissions_already">Microphone and notification permissions are already allowed.</string>
     <string name="toast_overlay_first">Please turn on Display over other apps first.</string>
     <string name="toast_floating_already_running">The floating controller is already running.</string>
@@ -313,7 +313,7 @@
 
     <!-- Step 4 · Button-free hands-free mode -->
     <string name="step4_section_title">Step 4 · Button-free hands-free mode</string>
-    <string name="step4_section_hint">Once you start hands-free mode, just speak — no button presses. NoahVoice listens, sees the screen, operates the phone (tap, scroll, type, open apps, back, home) and answers aloud. It stops by itself after 10 minutes.</string>
+    <string name="step4_section_hint">Once you start hands-free mode, just speak — no button presses. DaonVoice listens, sees the screen, operates the phone (tap, scroll, type, open apps, back, home) and answers aloud. It stops by itself after 10 minutes.</string>
     <string name="step4_section_hint2">Safety: stops automatically after 10 minutes; pauses automatically (no screen sharing or actions) when a banking, payment or password app is in front; long-press the NV bubble or tap Stop to end immediately.</string>
     <string name="label_live_model">Live model (WebSocket, default: gemini-2.5-flash-native-audio-preview-09-2025)</string>
     <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
@@ -388,7 +388,7 @@
     <string name="update_status_downloading_unknown">Downloading…</string>
     <string name="update_status_downloaded">Download complete — opening the install screen</string>
     <string name="update_status_download_failed_fmt">Download failed: %1$s</string>
-    <string name="update_status_need_install_permission">Install permission is needed — allow \'Install unknown apps\' for NoahVoice in the settings, then come back.</string>
+    <string name="update_status_need_install_permission">Install permission is needed — allow \'Install unknown apps\' for DaonVoice in the settings, then come back.</string>
     <string name="update_status_install_failed">Could not open the install screen</string>
     <string name="update_rules_fmt">Remote rules applied — %1$d app aliases · %2$d extra rule chars</string>
     <string name="update_rules_offline_fmt">Using saved rules (%1$s)</string>
@@ -433,7 +433,7 @@
     <string name="lang_ko">Korean (ko)</string>
     <string name="lang_ja">Japanese (ja)</string>
     <string name="lang_en">English (en)</string>
-    <string name="voice_language_hint">If you pick a language, NoahVoice ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
+    <string name="voice_language_hint">If you pick a language, DaonVoice ignores YouTube or other background speech in other languages and only reacts to your commands in that language.</string>
     <string name="log_command_language_set_fmt">Command language: %1$s</string>
     <string name="log_hf_media_ignored_fmt">Background media / noise → ignored silently (heard: %1$s)</string>
     <!-- 0.6.5 · Ambient noise & YouTube dialogue blocking sensors -->
@@ -448,7 +448,7 @@
     <string name="battery_opt_status_on">Unrestricted battery: allowed ✅ — stays ready even when the screen is off</string>
     <string name="battery_opt_status_off">Unrestricted battery: not allowed yet — may stop when the screen turns off</string>
     <string name="btn_open_battery_settings">Open battery optimization settings</string>
-    <string name="screen_off_keep_hint">While hands-free is on, the CPU and microphone stay awake even with the screen off. Tap this button, find NoahVoice in the list, and set it to Unrestricted (do not optimize battery). Samsung: Settings → Battery → Background usage limits → Never sleeping apps</string>
+    <string name="screen_off_keep_hint">While hands-free is on, the CPU and microphone stay awake even with the screen off. Tap this button, find DaonVoice in the list, and set it to Unrestricted (do not optimize battery). Samsung: Settings → Battery → Background usage limits → Never sleeping apps</string>
     <string name="battery_settings_open_failed">Could not open the settings screen. Please open Settings → Battery → background usage limits manually.</string>
     <string name="log_battery_settings_opened">Opening battery optimization exception settings</string>
 
@@ -467,26 +467,26 @@
     <string name="log_hf_user_present">Unlocked — hands-free continues</string>
 
     <!-- 4.3 · Wake-word mode ("Noah") -->
-    <string name="label_wake_word_mode">Wake-word mode (react only when \'Noah\' comes first)</string>
-    <string name="wake_word_switch_label">Use \'Noah\' wake-word mode</string>
+    <string name="label_wake_word_mode">Wake-word mode (react only when \'Daon\' comes first)</string>
+    <string name="wake_word_switch_label">Use \'Daon\' wake-word mode</string>
     <string name="wake_word_on">On</string>
     <string name="wake_word_off">Off</string>
-    <string name="wake_word_status_on">Wake-word mode: ON — reacts only to commands that include \'Noah\'</string>
+    <string name="wake_word_status_on">Wake-word mode: ON — reacts only to commands that include \'Daon\'</string>
     <string name="wake_word_status_off">Wake-word mode: OFF — reacts to all speech</string>
-    <string name="wake_word_hint">Turn this on to use it completely hands-free while watching Korean YouTube. It reacts only when you put \'Noah\' (or Noah, ノア, 파일럿, Pilot) before your command, such as \'Noah pause\', and silently ignores YouTube dialogue.</string>
+    <string name="wake_word_hint">Turn this on to use it completely hands-free while watching Korean YouTube. It reacts only when you put \'Daon\' (or Daon, 다온아, ダオン, or the old wake word \'Noah\') before your command, such as \'Daon pause\', and silently ignores YouTube dialogue.</string>
     <string name="log_wake_word_set_fmt">Wake-word mode: %1$s</string>
     <!-- 0.6.5 · Ambient noise · YouTube dialogue blocking · wake-word-only gate -->
     <string name="label_noise_isolation_mode">Ambient noise · YouTube dialogue blocking</string>
     <string name="noise_isolation_switch_label">Block ambient noise &amp; YouTube dialogue</string>
     <string name="noise_isolation_status_on">Noise blocking: ON — hardware noise suppression &amp; echo cancellation + adaptive speech gate + media dialogue filter</string>
     <string name="noise_isolation_status_off">Noise blocking: OFF — reacts to all nearby sound as before</string>
-    <string name="noise_isolation_hint">On by default. Hardware NS/AEC sensors, an adaptive noise-floor speech gate and a media dialogue filter work together so YouTube dialogue or room noise no longer triggers NoahVoice. While media is playing, only short device commands (pause, play, back, skip, next, previous …) or speech starting with the wake word are accepted — everything else is silently ignored without calling the AI. Turn off only if recognition feels too strict in a quiet room.</string>
+    <string name="noise_isolation_hint">On by default. Hardware NS/AEC sensors, an adaptive noise-floor speech gate and a media dialogue filter work together so YouTube dialogue or room noise no longer triggers DaonVoice. While media is playing, only short device commands (pause, play, back, skip, next, previous …) or speech starting with the wake word are accepted — everything else is silently ignored without calling the AI. Turn off only if recognition feels too strict in a quiet room.</string>
     <string name="log_noise_isolation_set_fmt">Ambient noise · YouTube dialogue blocking: %1$s</string>
-    <string name="label_wake_word_only_mode">Run only on wake word (\"Noah\")</string>
-    <string name="wake_word_only_switch_label">Run only when the wake word (\"Noah\") comes first</string>
-    <string name="wake_word_only_status_on">Wake word only: ON — only speech starting with \"Noah\" (or a short device command) runs</string>
+    <string name="label_wake_word_only_mode">Run only on wake word (\"Daon\")</string>
+    <string name="wake_word_only_switch_label">Run only when the wake word (\"Daon\") comes first</string>
+    <string name="wake_word_only_status_on">Wake word only: ON — only speech starting with \"Daon\" (or the old \"Noah\", or a short device command) runs</string>
     <string name="wake_word_only_status_off">Wake word only: OFF — free speech is also heard when no media is playing</string>
-    <string name="wake_word_only_hint">Use in a noisy café or a room with a TV. Even when no media is playing, only commands that start with the wake word (\"Noah\", \"노아\", \"ノア\", \"Hey Noah\" …) reach the AI; short known device commands such as pause/play/back still work without it. Everything else is silently ignored.</string>
+    <string name="wake_word_only_hint">Use in a noisy café or a room with a TV. Even when no media is playing, only commands that start with the wake word (\"Daon\", \"다온\", \"다온아\", \"ダオン\", \"Hey Daon\", and the old \"Noah\" …) reach the AI; short known device commands such as pause/play/back still work without it. Everything else is silently ignored.</string>
     <string name="log_wake_word_only_set_fmt">Wake word only: %1$s</string>
     <!-- 5.0 · Universal phone control: click by text, normalized coordinates, settings, URL, autonomous loop -->
     <string name="log_click_text_not_found">No on-screen text or button found for: %1$s</string>
@@ -519,7 +519,7 @@
     <string name="voice_reply_switch_label">Speak replies aloud</string>
     <string name="voice_reply_status_on">Voice replies: ON — reads replies aloud and also shows the top-camera pill</string>
     <string name="voice_reply_status_off">Voice replies: OFF — silent; answers appear only in the Dynamic Island-style top-camera pill</string>
-    <string name="voice_reply_hint">Off by default so NoahVoice never disturbs people around you. When off, answers are shown silently in the matte-black pill that drops from the front camera at the top of the screen. Turn this on only if you also want replies read out loud.</string>
+    <string name="voice_reply_hint">Off by default so DaonVoice never disturbs people around you. When off, answers are shown silently in the matte-black pill that drops from the front camera at the top of the screen. Turn this on only if you also want replies read out loud.</string>
     <string name="log_voice_reply_set_fmt">Voice replies: %1$s</string>
 
     <!-- 0.5.7 · Teleporting pointer cursor · local fast-path voice commands -->
@@ -574,4 +574,20 @@
     <string name="log_place_check_fail_fmt">Place check \"%1$s\" failed (%2$s) → opening Google Maps instead</string>
     <string name="place_check_pill_fmt">🍽️ %1$s · %2$s</string>
     <string name="place_check_fallback_pill">🍽️ %1$s · opening Google Maps to check</string>
+    <!-- 0.7.0 · local crash log · KaiVoice handoff receiver -->
+    <string name="crash_card_title">Local error log (latest 1)</string>
+    <string name="crash_status_none">No saved crash log.</string>
+    <string name="crash_status_found_fmt">Crash log saved · %1$s · %2$d chars</string>
+    <string name="crash_btn_copy">Copy crash log</string>
+    <string name="crash_btn_share">Share / export crash log</string>
+    <string name="crash_hint">When the app closes unexpectedly, the last crash is saved on this device only (never uploaded). You can copy it or share it to ask for help.</string>
+    <string name="crash_toast_copied">Crash log copied to clipboard.</string>
+    <string name="crash_toast_none">There is no crash log to copy.</string>
+    <string name="crash_share_chooser_title">Share crash log</string>
+    <string name="crash_share_subject">DaonVoice crash log</string>
+    <string name="handoff_channel_name">KaiVoice handoff</string>
+    <string name="handoff_notif_title">Handed off to DaonVoice</string>
+    <string name="handoff_notif_text_fmt">%1$s · %2$s · “%3$s”</string>
+    <string name="log_handoff_accepted_fmt">KaiVoice handoff received: %1$s · %2$s · “%3$s”</string>
+    <string name="log_handoff_rejected_fmt">KaiVoice handoff rejected (%1$s): %2$s</string>
 </resources>

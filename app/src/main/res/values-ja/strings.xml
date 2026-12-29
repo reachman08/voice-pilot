@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 日本語（端末の言語が日本語のときに自動で使われます） -->
 <resources>
-    <string name="app_name">NoahVoice</string>
-    <string name="accessibility_service_label">NoahVoice 画面読み取り・タップ</string>
-    <string name="accessibility_service_description">NoahVoice が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ4：画面読み取り・ローカル操作・Gemini AI 質問・ハンズフリー音声操作）</string>
+    <string name="app_name">DaonVoice</string>
+    <string name="accessibility_service_label">DaonVoice 画面読み取り・タップ</string>
+    <string name="accessibility_service_description">DaonVoice が現在の画面のボタンや文字を読み取り、代わりにタップ・スワイプ・スクロール・入力・アプリ起動ができるようにします。（ステップ4：画面読み取り・ローカル操作・Gemini AI 質問・ハンズフリー音声操作）</string>
 
     <!-- メイン画面 -->
-    <string name="main_title">NoahVoice · ステップ4</string>
+    <string name="main_title">DaonVoice · ステップ4</string>
     <string name="main_subtitle">声でスマホを操作するアシスタントアプリです。下の権限をオンにして Gemini API キーを保存し、ステップ4のボタン不要ハンズフリーモードを開始するか、ステップ3カードで声や文字で聞いてみましょう。</string>
 
     <string name="section1_title">1. 他のアプリの上に表示（フローティングボタン）</string>
     <string name="btn_open_overlay_settings">「他のアプリの上に表示」設定を開く</string>
 
     <string name="section2_title">2. ユーザー補助サービス（画面の読み取り・タップ）</string>
-    <string name="section2_hint">設定の一覧で「NoahVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="section2_hint">設定の一覧で「DaonVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
     <string name="btn_open_accessibility_settings">ユーザー補助設定を開く</string>
 
     <string name="section3_title">3. マイク・通知の権限</string>
@@ -45,7 +45,7 @@
     <string name="label_type_test">入力テスト（先に結果欄を押してカーソルを置いてください）</string>
     <string name="hint_type_source">入力する文字</string>
     <string name="hint_type_target">ここを押してカーソルを置き、「入力テスト」を押してください</string>
-    <string name="type_test_default_text">Hello NoahVoice 123</string>
+    <string name="type_test_default_text">Hello DaonVoice 123</string>
     <string name="btn_type_test">入力テスト</string>
 
     <string name="section7_title">実行ログ</string>
@@ -71,8 +71,8 @@
 
     <!-- フローティングバブル・パネル -->
     <string name="overlay_bubble_label">NV</string>
-    <string name="overlay_bubble_desc">NoahVoice ミニバブル。押して開き、ドラッグで移動します。</string>
-    <string name="overlay_drag_handle">⠿ NoahVoice（ドラッグで移動）</string>
+    <string name="overlay_bubble_desc">DaonVoice ミニバブル。押して開き、ドラッグで移動します。</string>
+    <string name="overlay_drag_handle">⠿ DaonVoice（ドラッグで移動）</string>
     <string name="overlay_ready">待機中</string>
     <string name="overlay_scanning">画面を読み取り中…</string>
     <string name="btn_scan_short">UI スキャン</string>
@@ -89,21 +89,21 @@
     <string name="overlay_action_failed">実行できません（ユーザー補助サービスをオンにしてください）</string>
     <string name="overlay_clap_scrolled">拍手を検知 → 下へスクロール ↓</string>
     <string name="overlay_clap_scroll_failed">拍手を検知（スクロール失敗：ユーザー補助サービスを確認）</string>
-    <string name="overlay_channel_name">NoahVoice フローティングコントローラー</string>
+    <string name="overlay_channel_name">DaonVoice フローティングコントローラー</string>
     <string name="overlay_channel_desc">フローティングバブルとマイク検知の状態表示</string>
-    <string name="overlay_notification_title">NoahVoice フローティングコントローラー</string>
+    <string name="overlay_notification_title">DaonVoice フローティングコントローラー</string>
     <string name="overlay_notification_text">フローティングボタンが画面に表示されています。</string>
     <string name="overlay_notification_text_mic">フローティングボタンとマイクの音検知がオンです。録音は保存されません。</string>
 
     <!-- 画面キャプチャサービス -->
-    <string name="capture_channel_name">NoahVoice 画面キャプチャ</string>
+    <string name="capture_channel_name">DaonVoice 画面キャプチャ</string>
     <string name="capture_channel_desc">画面キャプチャテストの状態表示</string>
-    <string name="capture_notification_title">NoahVoice 画面キャプチャ</string>
+    <string name="capture_notification_title">DaonVoice 画面キャプチャ</string>
     <string name="capture_notification_preparing">画面キャプチャを準備中…</string>
     <string name="capture_notification_waiting">画面をキャプチャ中…（最初のフレームを待っています）</string>
 
     <!-- トースト -->
-    <string name="toast_accessibility_hint">一覧で「NoahVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
+    <string name="toast_accessibility_hint">一覧で「DaonVoice 画面読み取り・タップ」を見つけてオンにしてください。</string>
     <string name="toast_permissions_already">マイクと通知の権限はすでに許可されています。</string>
     <string name="toast_overlay_first">先に「他のアプリの上に表示」の権限をオンにしてください。</string>
     <string name="toast_floating_already_running">フローティングコントローラーはすでに表示されています。</string>
@@ -309,7 +309,7 @@
 
     <!-- Step 4 · Button-free hands-free mode -->
     <string name="step4_section_title">ステップ4 · ボタン不要のハンズフリーモード</string>
-    <string name="step4_section_hint">ハンズフリーモードを一度オンにすれば、ボタンを押さずに話すだけ。NoahVoice が聞いて、画面を見て、スマホを操作（タップ・スクロール・入力・アプリ起動・戻る・ホーム）し、声で答えます。10分たつと自動で終了します。</string>
+    <string name="step4_section_hint">ハンズフリーモードを一度オンにすれば、ボタンを押さずに話すだけ。DaonVoice が聞いて、画面を見て、スマホを操作（タップ・スクロール・入力・アプリ起動・戻る・ホーム）し、声で答えます。10分たつと自動で終了します。</string>
     <string name="step4_section_hint2">安全装置：10分後に自動終了・銀行・決済・パスワードアプリが前面にあると画面送信と操作を自動で停止・NV バブルを長押しするか停止を押すといつでも即終了。</string>
     <string name="label_live_model">Live モデル（WebSocket、既定：gemini-2.5-flash-native-audio-preview-09-2025）</string>
     <string name="hint_live_model">gemini-2.5-flash-native-audio-preview-09-2025</string>
@@ -384,7 +384,7 @@
     <string name="update_status_downloading_unknown">ダウンロード中…</string>
     <string name="update_status_downloaded">ダウンロード完了 — インストール画面を開きます</string>
     <string name="update_status_download_failed_fmt">ダウンロード失敗：%1$s</string>
-    <string name="update_status_need_install_permission">インストールの許可が必要です — 設定で NoahVoice の「不明なアプリのインストール」を許可して戻ってきてください。</string>
+    <string name="update_status_need_install_permission">インストールの許可が必要です — 設定で DaonVoice の「不明なアプリのインストール」を許可して戻ってきてください。</string>
     <string name="update_status_install_failed">インストール画面を開けませんでした</string>
     <string name="update_rules_fmt">リモートルールを適用 — アプリ別名 %1$d件・追加ルール %2$d文字</string>
     <string name="update_rules_offline_fmt">保存済みのルールを使用中（%1$s）</string>
@@ -444,7 +444,7 @@
     <string name="battery_opt_status_on">バッテリー制限なし：許可済み ✅ — 画面が消えても待機を続けます</string>
     <string name="battery_opt_status_off">バッテリー制限なし：まだ未許可 — 画面が消えると停止することがあります</string>
     <string name="btn_open_battery_settings">バッテリー制限なしの設定を開く</string>
-    <string name="screen_off_keep_hint">ハンズフリー中は画面が消えても CPU とマイクを起きて待機させます。このボタンを押し、一覧から NoahVoice を探して \'制限なし（バッテリー最適化の対象外）\' に変えてください。Galaxy：設定 → バッテリー → バックグラウンド使用制限 → スリープしないアプリ</string>
+    <string name="screen_off_keep_hint">ハンズフリー中は画面が消えても CPU とマイクを起きて待機させます。このボタンを押し、一覧から DaonVoice を探して \'制限なし（バッテリー最適化の対象外）\' に変えてください。Galaxy：設定 → バッテリー → バックグラウンド使用制限 → スリープしないアプリ</string>
     <string name="battery_settings_open_failed">設定画面を開けませんでした。設定アプリからバッテリー → バックグラウンド使用制限を直接お探しください。</string>
     <string name="log_battery_settings_opened">バッテリー最適化の除外設定画面を開きます</string>
 
@@ -462,27 +462,27 @@
     <string name="log_hf_screen_on">画面オン — ハンズフリー継続</string>
     <string name="log_hf_user_present">ロック解除 — ハンズフリー継続</string>
 
-    <!-- 4.3 · 呼び出しワードモード（「ノア」） -->
-    <string name="label_wake_word_mode">呼び出しワードモード（文の前に「ノア」を付けたときだけ反応）</string>
-    <string name="wake_word_switch_label">「ノア」呼び出しワードモードを使う</string>
+    <!-- 4.3 · 呼び出しワードモード（「ダオン」） -->
+    <string name="label_wake_word_mode">呼び出しワードモード（文の前に「ダオン」を付けたときだけ反応）</string>
+    <string name="wake_word_switch_label">「ダオン」呼び出しワードモードを使う</string>
     <string name="wake_word_on">オン</string>
     <string name="wake_word_off">オフ</string>
-    <string name="wake_word_status_on">呼び出しワードモード：オン — 「ノア」を含む命令にだけ反応します</string>
+    <string name="wake_word_status_on">呼び出しワードモード：オン — 「ダオン」を含む命令にだけ反応します</string>
     <string name="wake_word_status_off">呼び出しワードモード：オフ — すべての言葉に反応します</string>
-    <string name="wake_word_hint">韓国語の YouTube を見ながら完全に手を触れずに使いたいときにオンにします。「ノア 再生して」のように命令の前に「ノア」（Noah・ノア・ファイルパイロット・Pilot）を付けた言葉にだけ反応し、YouTube のセリフは静かに無視します。</string>
+    <string name="wake_word_hint">韓国語の YouTube を見ながら完全に手を触れずに使いたいときにオンにします。「ダオン 再生して」のように命令の前に「ダオン」（Daon・ダオンア・ダオン、旧呼び出しワード「ノア」も引き続き有効）を付けた言葉にだけ反応し、YouTube のセリフは静かに無視します。</string>
     <string name="log_wake_word_set_fmt">呼び出しワードモード：%1$s</string>
     <!-- 0.6.5 · 周囲の雑音・YouTube 会話の遮断・呼び出しワードのみで実行 -->
     <string name="label_noise_isolation_mode">周囲の雑音・YouTube の会話を遮断</string>
     <string name="noise_isolation_switch_label">周囲の雑音・YouTube の会話を遮断</string>
     <string name="noise_isolation_status_on">雑音遮断：オン — ハードウェアのノイズ抑制・エコー除去 ＋ 適応型音声ゲート ＋ メディア会話フィルター</string>
     <string name="noise_isolation_status_off">雑音遮断：オフ — 周囲の音に以前と同じように反応します</string>
-    <string name="noise_isolation_hint">初期設定はオンです。ハードウェアの NS・AEC センサー、周囲の雑音の床を追いかける動的しきい値、メディア会話フィルターが一緒に働き、YouTube のセリフや部屋の音に反応しなくなります。メディア再生中は一時停止・再生・戻る・スキップ・次の曲・前の曲のような短い端末コマンドか、呼び出しワード（「ノア」）で始まる言葉だけを受け付け、それ以外は AI を呼ばずに静かに捨てます。静かな部屋で厳しすぎると感じたときだけオフにしてください。</string>
+    <string name="noise_isolation_hint">初期設定はオンです。ハードウェアの NS・AEC センサー、周囲の雑音の床を追いかける動的しきい値、メディア会話フィルターが一緒に働き、YouTube のセリフや部屋の音に反応しなくなります。メディア再生中は一時停止・再生・戻る・スキップ・次の曲・前の曲のような短い端末コマンドか、呼び出しワード（「ダオン」「ノア」）で始まる言葉だけを受け付け、それ以外は AI を呼ばずに静かに捨てます。静かな部屋で厳しすぎると感じたときだけオフにしてください。</string>
     <string name="log_noise_isolation_set_fmt">周囲の雑音・YouTube の会話を遮断：%1$s</string>
-    <string name="label_wake_word_only_mode">呼び出しワード（「ノア」）のみで実行</string>
-    <string name="wake_word_only_switch_label">呼び出しワード（「ノア」）のみで実行</string>
-    <string name="wake_word_only_status_on">呼び出しワードのみ：オン — 「ノア」で始まる言葉（または短い端末コマンド）だけを実行します</string>
+    <string name="label_wake_word_only_mode">呼び出しワード（「ダオン」）のみで実行</string>
+    <string name="wake_word_only_switch_label">呼び出しワード（「ダオン」）のみで実行</string>
+    <string name="wake_word_only_status_on">呼び出しワードのみ：オン — 「ダオン」（または旧「ノア」）で始まる言葉（または短い端末コマンド）だけを実行します</string>
     <string name="wake_word_only_status_off">呼び出しワードのみ：オフ — メディア再生中でなければ自由な発話も聞き取ります</string>
-    <string name="wake_word_only_hint">騒がしいカフェやテレビがついている部屋で使います。メディアが再生中でなくても、言葉の前に呼び出しワード（ノア・ノアヤ・ヘイ ノア・Noah・Hey Noah・ノア・ねえノア）が付いた命令だけが AI に届きます。一時停止・再生・戻るのような短い端末コマンドは呼び出しワードなしでもすぐ動きます。それ以外は静かに捨てます。</string>
+    <string name="wake_word_only_hint">騒がしいカフェやテレビがついている部屋で使います。メディアが再生中でなくても、言葉の前に呼び出しワード（ダオン・ダオンア・ヘイ ダオン・Daon・Hey Daon、旧呼び出しワード ノア・ねえノア も有効）が付いた命令だけが AI に届きます。一時停止・再生・戻るのような短い端末コマンドは呼び出しワードなしでもすぐ動きます。それ以外は静かに捨てます。</string>
     <string name="log_wake_word_only_set_fmt">呼び出しワードのみ：%1$s</string>
     <!-- 5.0 · 汎用スマホ操作：名前ベースのタップ・正規化座標・設定・URL・自律ループ -->
     <string name="log_click_text_not_found">画面で文字・ボタンが見つかりません: %1$s</string>
@@ -570,4 +570,20 @@
     <string name="log_place_check_fail_fmt">お店チェック「%1$s」失敗(%2$s) → グーグルマップで代わりに開きます</string>
     <string name="place_check_pill_fmt">🍽️ %1$s · %2$s</string>
     <string name="place_check_fallback_pill">🍽️ %1$s · 検索確認ができないため地図で探します</string>
+    <!-- 0.7.0 · ローカルエラー記録 · KaiVoice 引き継ぎ受信 -->
+    <string name="crash_card_title">ローカルエラー記録（最新1件）</string>
+    <string name="crash_status_none">保存されたエラー記録はありません。</string>
+    <string name="crash_status_found_fmt">エラー記録あり · %1$s · %2$d文字</string>
+    <string name="crash_btn_copy">エラー記録をコピー</string>
+    <string name="crash_btn_share">エラー記録を共有・書き出し</string>
+    <string name="crash_hint">アプリが突然終了したとき、最後のエラー1件をこの端末内にだけ保存します（外部には送信しません）。コピーや共有で相談に使えます。</string>
+    <string name="crash_toast_copied">エラー記録をクリップボードにコピーしました。</string>
+    <string name="crash_toast_none">コピーできるエラー記録がありません。</string>
+    <string name="crash_share_chooser_title">エラー記録を共有</string>
+    <string name="crash_share_subject">DaonVoice エラー記録</string>
+    <string name="handoff_channel_name">KaiVoice 引き継ぎ</string>
+    <string name="handoff_notif_title">DaonVoice に引き継がれました</string>
+    <string name="handoff_notif_text_fmt">%1$s · %2$s · “%3$s”</string>
+    <string name="log_handoff_accepted_fmt">KaiVoice 引き継ぎ受信: %1$s · %2$s · “%3$s”</string>
+    <string name="log_handoff_rejected_fmt">KaiVoice 引き継ぎ拒否(%1$s): %2$s</string>
 </resources>

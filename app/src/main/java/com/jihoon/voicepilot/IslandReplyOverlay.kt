@@ -237,7 +237,7 @@ class IslandReplyOverlay(
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 fitInsetsTypes = 0
-                title = "NoahVoiceReplyPill"
+                title = "DaonVoiceReplyPill"
             }
             cancelAnimator()
             view.resetToStart(metrics)

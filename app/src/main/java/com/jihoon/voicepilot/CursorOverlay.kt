@@ -137,7 +137,7 @@ object CursorOverlay {
                 y = 0
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 alpha = WINDOW_ALPHA
-                title = "NoahVoiceCursor"
+                title = "DaonVoiceCursor"
             }
             val view = CursorView(ctx) { removeOnMain() }
             wm.addView(view, params)

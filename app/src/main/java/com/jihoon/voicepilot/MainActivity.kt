@@ -2,6 +2,8 @@ package com.jihoon.voicepilot
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -128,6 +130,11 @@ class MainActivity : Activity() {
         onWakeWordOnlyChanged(isChecked)
     }
 
+    // 0.7.0: 로컬 오류 기록 (최근 1건) — 복사 · 공유/내보내기
+    private lateinit var tvCrashStatus: TextView
+    private lateinit var btnCrashCopy: Button
+    private lateinit var btnCrashShare: Button
+
     private var aiBusy = false
     private var geminiStatusOverride: String? = null
     private var geminiStatusOk: Boolean? = null
@@ -247,6 +254,13 @@ class MainActivity : Activity() {
             refreshStatus()
         }
 
+        // 0.7.0: 로컬 오류 기록 카드 (복사 · 공유/내보내기)
+        tvCrashStatus = findViewById(R.id.tvCrashStatus)
+        btnCrashCopy = findViewById(R.id.btnCrashCopy)
+        btnCrashShare = findViewById(R.id.btnCrashShare)
+        btnCrashCopy.setOnClickListener { copyCrashLog() }
+        btnCrashShare.setOnClickListener { shareCrashLog() }
+
         // 2단계 로컬 동작 테스트
         findViewById<Button>(R.id.btnScrollTestDelayed).setOnClickListener {
             scrollDelayed()
@@ -334,6 +348,7 @@ class MainActivity : Activity() {
         refreshVoiceReplyUi()
         refreshNoiseIsolationUi()
         refreshWakeWordOnlyUi()
+        refreshCrashUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         checkRemoteAndUpdate(manual = false)
@@ -350,6 +365,7 @@ class MainActivity : Activity() {
         refreshVoiceReplyUi()
         refreshNoiseIsolationUi()
         refreshWakeWordOnlyUi()
+        refreshCrashUi()
         refreshBatteryOptimizationUi()
         refreshProviderModeUi()
         continuePendingInstall()
@@ -1526,7 +1542,65 @@ class MainActivity : Activity() {
         )
     }
 
-    // ---------------------------------------------------------------- 4.3: 호출어 모드 ("노아")
+    // ---------------------------------------------------------------- 0.7.0: 로컬 오류 기록 (최근 1건)
+
+    private fun refreshCrashUi() {
+        val text = CrashLogger.read(this)
+        if (text == null) {
+            tvCrashStatus.text = getString(R.string.crash_status_none)
+            tvCrashStatus.setTextColor(getColor(R.color.text_secondary))
+            btnCrashCopy.isEnabled = false
+            btnCrashShare.isEnabled = false
+            return
+        }
+        tvCrashStatus.text = getString(
+            R.string.crash_status_found_fmt,
+            CrashLogger.recordedAtLabel(text),
+            text.length
+        )
+        tvCrashStatus.setTextColor(getColor(R.color.bad))
+        btnCrashCopy.isEnabled = true
+        btnCrashShare.isEnabled = true
+    }
+
+    private fun copyCrashLog() {
+        val text = CrashLogger.read(this)
+        if (text == null) {
+            Toast.makeText(this, R.string.crash_toast_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val clipboard = getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(
+                ClipData.newPlainText(getString(R.string.crash_share_subject), CrashLogger.shareText(text))
+            )
+            Toast.makeText(this, R.string.crash_toast_copied, Toast.LENGTH_SHORT).show()
+            VoicePilotLog.add(getString(R.string.crash_toast_copied))
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.crash_toast_none), Toast.LENGTH_SHORT).show()
+        }
+        refreshStatus()
+    }
+
+    private fun shareCrashLog() {
+        val text = CrashLogger.read(this)
+        if (text == null) {
+            Toast.makeText(this, R.string.crash_toast_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_share_subject))
+                putExtra(Intent.EXTRA_TEXT, CrashLogger.shareText(text))
+            }
+            startActivity(Intent.createChooser(send, getString(R.string.crash_share_chooser_title)))
+        } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.crash_toast_none), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // ---------------------------------------------------------------- 4.3: 호출어 모드 ("다온")
 
     private fun onWakeWordModeChanged(enabled: Boolean) {
         GeminiPrefs.setWakeWordMode(this, enabled)
@@ -1606,7 +1680,7 @@ class MainActivity : Activity() {
         tvNoiseIsolationStatus.setTextColor(getColor(if (on) R.color.ok else R.color.text_secondary))
     }
 
-    // ---------------------------------------------------------------- 0.6.5: 호출어("노아")로만 실행
+    // ---------------------------------------------------------------- 0.6.5: 호출어("다온")로만 실행
 
     private fun onWakeWordOnlyChanged(enabled: Boolean) {
         GeminiPrefs.setWakeWordOnlyEnabled(this, enabled)

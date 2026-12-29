@@ -1906,20 +1906,21 @@ class HandsFreeSessionManager(
         /**
          * 0.5.4: 이름을 NoahVoice 로 바꿨습니다. "노아보이스 꺼/종료", "noah voice off", "ノアボイス終了" 와
          *       예전 이름("보이스파일럿 꺼/종료", "quit voicepilot") 둘 다 인정합니다.
+         * 0.7.0: 새 이름 DaonVoice("다온보이스 꺼/종료", "daon voice off", "ダオンボイス終了")도 인정합니다.
          * 0.5.1: 말로 핸즈프리를 끄는 것은 '핸즈프리/보이스파일럿 자체를 끄는' 명확한 표현만 인정합니다.
-         * 예) "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼",
-         *     "stop hands free", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ノアボイス終了".
+         * 예) "핸즈프리 종료", "핸즈프리 정지", "핸즈프리 꺼", "다온보이스 종료", "다온보이스 꺼", "노아보이스 종료", "노아보이스 꺼", "보이스파일럿 종료", "보이스파일럿 꺼",
+         *     "stop hands free", "quit daonvoice", "quit noahvoice", "quit voicepilot", "ハンズフリー終了", "ダオンボイス終了", "ノアボイス終了".
          * "정지", "그만", "스톱", "stop", "영상 정지", "그만해" 같은 짧은 단어나 미디어·동작 정지 명령은
          * 더 이상 핸즈프리를 끄지 않습니다. (유튜브 대사에 섞여도 세션이 꺼지지 않게)
          */
         private val STOP_PHRASE_REGEX = Regex(
             "(?i)(" +
-                "(?:핸즈프리|핸드프리|노아\\s*보이스|noah\\s*voice|보이스\\s*파일럿|voice\\s*pilot|hands?[\\s-]*free|ハンズフリー|ノア\\s*ボイス|ボイス\\s*パイロット)" +
+                "(?:핸즈프리|핸드프리|다온\\s*보이스|daon\\s*voice|노아\\s*보이스|noah\\s*voice|보이스\\s*파일럿|voice\\s*pilot|hands?[\\s-]*free|ハンズフリー|ダオン\\s*ボイス|ノア\\s*ボイス|ボイス\\s*パイロット)" +
                 "(?:\\s*(?:모드|mode))?" +
                 "(?:\\s*(?:를|을|を))?" +
                 "\\s*(?:종료|정지|중지|그만|꺼|끄|해제|멈춰|stop|quit|exit|end|off|disable|終了|停止|やめ|止め|オフ)" +
                 "|" +
-                "(?:stop|quit|exit|end|turn\\s+off|disable)\\s+(?:the\\s+)?(?:hands?[\\s-]*free|noah\\s*voice|voice\\s*pilot)" +
+                "(?:stop|quit|exit|end|turn\\s+off|disable)\\s+(?:the\\s+)?(?:hands?[\\s-]*free|daon\\s*voice|noah\\s*voice|voice\\s*pilot)" +
                 ")"
         )
 
@@ -1932,7 +1933,7 @@ class HandsFreeSessionManager(
         }
 
         /**
-         * 0.5.1: 사용자가 핸즈프리·NoahVoice(예전 이름 VoicePilot) 자체를 끄라고 명확히 말했는지 확인합니다.
+         * 0.5.1: 사용자가 핸즈프리·DaonVoice(예전 이름 NoahVoice·VoicePilot) 자체를 끄라고 명확히 말했는지 확인합니다.
          * 짧은 단어("정지", "그만", "스톱", "stop")만으로는 false 를 돌려줍니다.
          */
         fun containsStopWord(text: String): Boolean {

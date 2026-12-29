@@ -100,7 +100,7 @@ object AiRouter {
                 GeminiClient.Reply(false, error = e.message ?: e.javaClass.simpleName)
             }
             mainHandler.post { callback(reply) }
-        }, "NoahVoiceAiRouter")
+        }, "DaonVoiceAiRouter")
         thread.isDaemon = true
         thread.start()
     }

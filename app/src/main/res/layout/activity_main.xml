@@ -389,7 +389,7 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
-            <!-- 4.3: 호출어 모드 ("노아"라고 말할 때만 반응) -->
+            <!-- 4.3: 호출어 모드 ("다온"이라고 말할 때만 반응) -->
             <TextView
                 style="@style/FieldLabel"
                 android:text="@string/label_wake_word_mode" />
@@ -441,7 +441,7 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
-            <!-- 0.6.5: 호출어(노아)로만 실행 (기본 꺼짐) -->
+            <!-- 0.6.5: 호출어(다온)로만 실행 (기본 꺼짐) -->
             <TextView
                 style="@style/FieldLabel"
                 android:text="@string/label_wake_word_only_mode" />
@@ -784,6 +784,36 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="@string/section6_hint"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- 0.7.0: 로컬 오류 기록 (최근 1건) — 복사 · 공유/내보내기 -->
+        <LinearLayout style="@style/Card">
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/crash_card_title" />
+
+            <TextView
+                android:id="@+id/tvCrashStatus"
+                style="@style/StatusText"
+                android:text="@string/crash_status_none" />
+
+            <Button
+                android:id="@+id/btnCrashCopy"
+                style="@style/ActionButton"
+                android:text="@string/crash_btn_copy" />
+
+            <Button
+                android:id="@+id/btnCrashShare"
+                style="@style/ActionButton"
+                android:text="@string/crash_btn_share" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/crash_hint"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>

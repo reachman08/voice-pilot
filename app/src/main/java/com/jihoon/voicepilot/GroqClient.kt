@@ -120,7 +120,7 @@ object GroqClient {
                 ping(key, cleanModel)
             }
             mainHandler.post { callback(result) }
-        }, "NoahVoiceGroqTest")
+        }, "DaonVoiceGroqTest")
         thread.isDaemon = true
         thread.start()
     }
@@ -320,7 +320,7 @@ object GroqClient {
         hint: String,
         verbose: Boolean
     ): Transcription {
-        val boundary = "----NoahVoiceBoundary" + System.currentTimeMillis()
+        val boundary = "----DaonVoiceBoundary" + System.currentTimeMillis()
         val multipart = buildTranscriptionBody(
             boundary = boundary,
             model = model,
@@ -532,7 +532,7 @@ object GroqClient {
             "Always carry out every part of a compound command, never only the first part.\n" +
             "- YouTube play/pause: prefer {\"type\":\"media_pause\"} for \"일시정지\", \"일시 정지\", \"멈춰\", \"영상 멈춰\", \"정지해\", \"pause\" and {\"type\":\"media_play\"} for \"재생해\", \"틀어줘\", \"계속 재생\", \"play\" directly — they work whether YouTube is fullscreen, in the background, or the screen is off. " +
             "Only if the video keeps playing, tap the video center with {\"type\":\"click_pct\",\"x_pct\":500,\"y_pct\":400} and \"continue_loop\":true, then click the visible pause button (\"일시정지\" / \"Pause\") or the fullscreen button on the next turn.\n" +
-            "- \"일시정지\", \"멈춰\", \"정지해\", \"pause\" must NEVER set \"stop\": true. \"stop\" is only for ending hands-free mode (\"핸즈프리 종료\", \"노아보이스 꺼\").\n" +
+            "- \"일시정지\", \"멈춰\", \"정지해\", \"pause\" must NEVER set \"stop\": true. \"stop\" is only for ending hands-free mode (\"핸즈프리 종료\", \"다온보이스 꺼\").\n" +
             "0.5.8 small scroll: \"조금만 아래로 내려\", \"조금만 내려\", \"살짝 내려\", \"조금 아래로\", \"조금 더 내려\", \"조금만 스크롤\", \"scroll down a little\", \"scroll down slightly\", \"少し下に\", \"ちょっと下\" → {\"type\":\"scroll_down_small\"}; " +
             "\"조금만 위로 올려\", \"조금만 올려\", \"살짝 올려\", \"조금 위로\", \"조금 더 올려\", \"scroll up a little\", \"scroll up slightly\", \"少し上に\", \"ちょっと上\" → {\"type\":\"scroll_up_small\"}. " +
             "Plain \"아래로 내려\"/\"위로 올려\" stay scroll_down/scroll_up. {\"type\":\"scroll_down\",\"amount\":\"small\"} is also accepted.\n" +

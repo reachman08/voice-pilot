@@ -161,16 +161,23 @@ object LocalCommandMatcher {
         return ch in ".,!?:;~·…-—–'\"“”‘’「」『』、。，！？・"
     }
 
-    /** 호출어 목록을 글자·숫자만 남기고 소문자로 바꿔 긴 것부터 정렬한 것 */
+    /** 호출어 목록을 글자·숫자만 남기고 소문자로 바꿔 긴 것부터 정렬한 것 (0.7.0: '다온' 기본 + 예전 '노아' 보조) */
     private val WAKE_PREFIX_COMPACT: List<String> by lazy {
         val raw = listOf(
-            // 한국어
+            // 한국어 — 0.7.0 기본 호출어 '다온'
+            "헤이 다온", "헤이다온", "오케이 다온", "오케이다온", "다온보이스", "다온 보이스",
+            "다온님", "다온아", "다온",
+            // 영어 — 0.7.0 기본 호출어 'Daon'
+            "hey daon", "hey, daon", "ok daon", "okay daon", "ok, daon", "daon voice",
+            "daonvoice", "daon",
+            // 일본어 — 0.7.0 기본 호출어 'ダオン'
+            "ヘイダオン", "ねえダオン", "ねえ ダオン", "だおんぼいす", "ダオンボイス", "ダオンさん",
+            "だおんや", "ダオンや", "だおん", "ダオン",
+            // 예전 호출어 '노아' — 근육 기억이 끊기지 않게 보조로 계속 인정 (0.6.5)
             "헤이 노아", "헤이노아", "오케이 노아", "오케이노아", "노아보이스", "노아 보이스",
             "노아님", "노아야", "노아",
-            // 영어
             "hey noah", "hey, noah", "ok noah", "okay noah", "ok, noah", "noah voice",
             "noahvoice", "noah",
-            // 일본어
             "ヘイノア", "ねえノア", "ねえ ノア", "のあぼいす", "ノアボイス", "ノアさん",
             "のあや", "ノアや", "のあ", "ノア"
         )
@@ -661,7 +668,7 @@ object LocalCommandMatcher {
         AppAlias("설정", "설정", listOf("설정", "셋팅", "settings", "setting", "設定", "せってい")),
         AppAlias("크롬", "크롬", listOf("크롬", "chrome", "クローム")),
         AppAlias("카메라", "카메라", listOf("카메라", "camera", "カメラ")),
-        AppAlias("노아보이스", "노아보이스", listOf("노아보이스", "noahvoice", "보이스파일럿", "voicepilot", "ノアボイス")),
+        AppAlias("다온보이스", "다온보이스", listOf("다온보이스", "daonvoice", "다온", "daon", "ダオンボイス", "ノアボイス", "노아보이스", "noahvoice", "보이스파일럿", "voicepilot")),
         AppAlias("지도", "지도", listOf("지도", "구글 지도", "맵", "maps", "google maps", "マップ", "地図", "グーグルマップ")),
         AppAlias("갤러리", "갤러리", listOf("갤러리", "사진", "photos", "gallery", "ギャラリー", "フォト")),
         AppAlias("시계", "시계", listOf("시계", "clock", "時計")),
